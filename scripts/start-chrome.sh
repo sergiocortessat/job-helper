@@ -17,7 +17,7 @@ readonly DEFAULT_CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Goog
 chrome_bin="${CHROME_BIN:-$DEFAULT_CHROME_BIN}"
 profile_dir="${CHROME_PROFILE_DIR:-$HOME/.job-helper/chrome-profile}"
 
-if [[ ! -x "$chrome_bin" ]]; then
+if [[ ! -f "$chrome_bin" || ! -x "$chrome_bin" ]]; then
   echo "error: no se encontró el ejecutable de Chrome en: $chrome_bin" >&2
   echo "Instala Google Chrome o indica su ruta con CHROME_BIN." >&2
   exit 1

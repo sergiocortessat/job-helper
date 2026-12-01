@@ -83,7 +83,7 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 | `CHROME_BIN` | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` | Ruta del ejecutable de Chrome. |
 | `CHROME_PROFILE_DIR` | `$HOME/.job-helper/chrome-profile` | Directorio del perfil dedicado. Se crea si no existe. |
 
-Si el ejecutable no está en la ruta, el script termina con error y dice qué ruta buscó.
+`CHROME_BIN` tiene que apuntar al binario, no a la carpeta `Google Chrome.app`. Si en la ruta no hay un fichero ejecutable, el script termina con error y dice qué ruta buscó.
 
 En la ventana que se abre, inicia sesión en LinkedIn a mano. El proyecto nunca inicia sesión por ti ni lanza el Chromium de Playwright: se conecta a este Chrome por CDP. La sesión queda guardada en el perfil dedicado.
 

@@ -68,6 +68,20 @@ def test_fails_when_chrome_missing(tmp_path: Path) -> None:
     assert not profile.exists()
 
 
+def test_fails_when_chrome_bin_is_directory(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    app_dir = tmp_path / "Google Chrome.app"
+    app_dir.mkdir()
+    profile = tmp_path / "profile"
+
+    result = run_script({"CHROME_BIN": str(app_dir), "CHROME_PROFILE_DIR": str(profile)}, home)
+
+    assert result.returncode == 1
+    assert str(app_dir) in result.stderr
+    assert not profile.exists()
+
+
 def test_creates_profile_dir(tmp_path: Path) -> None:
     fake, log = make_fake_chrome(tmp_path)
     profile = tmp_path / "nested" / "profile"
