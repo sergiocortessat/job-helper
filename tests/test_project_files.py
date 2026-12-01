@@ -1,0 +1,193 @@
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+
+PERSONAL_PATHS = [
+    ".env",
+    "config/profile.md",
+    "config/criteria.yaml",
+    "data/",
+    "data/jobs.json",
+    ".venv/",
+    "__pycache__/",
+    "src/job_helper/__pycache__/module.cpython-312.pyc",
+    ".pytest_cache/",
+    ".ruff_cache/",
+    ".ipynb_checkpoints/",
+]
+
+SHARED_PATHS = [
+    ".env.example",
+    "templates/profile.example.md",
+    "templates/criteria.example.yaml",
+]
+
+PLAYWRIGHT_LAUNCH = re.compile(r"\.\s*(launch|launch_persistent_context)\s*\(")
+
+
+def is_ignored(path: str) -> bool:
+    result = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", path],
+        cwd=ROOT,
+        check=False,
+    )
+    assert result.returncode in (0, 1), f"git check-ignore falló con {path}"
+    return result.returncode == 0
+
+
+@pytest.mark.parametrize("path", PERSONAL_PATHS)
+def test_personal_files_are_ignored(path):
+    assert is_ignored(path)
+
+
+@pytest.mark.parametrize("path", SHARED_PATHS)
+def test_templates_are_not_ignored(path):
+    assert not is_ignored(path)
+
+
+def test_compose_ollama_service():
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    ollama = [
+        service
+        for service in services.values()
+        if str(service.get("image", "")).startswith("ollama/ollama")
+    ]
+    assert len(ollama) == 1
+    service = ollama[0]
+
+    image, _, tag = service["image"].partition(":")
+    assert image == "ollama/ollama"
+    assert tag
+    assert tag != "latest"
+
+    ports = [str(port) for port in service["ports"]]
+    assert ports == ["127.0.0.1:11434:11434"]
+
+    assert "~/.ollama:/root/.ollama" in service["volumes"]
+
+
+def read_env_example() -> dict[str, str]:
+    values = {}
+    for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        assert sep, f"línea sin '=' en .env.example: {line}"
+        values[key.strip()] = value.strip()
+    return values
+
+
+def test_env_example_keys():
+    values = read_env_example()
+
+    assert values.get("OLLAMA_BASE_URL")
+    assert values["OLLAMA_MODEL"] == "qwen3.5:9b"
+    assert values["CHROME_CDP_URL"] == "http://127.0.0.1:9222"
+
+
+def test_no_playwright_browser_launch():
+    sources = [
+        path
+        for folder in ("src", "scripts")
+        if (ROOT / folder).is_dir()
+        for path in (ROOT / folder).rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in sources
+        if PLAYWRIGHT_LAUNCH.search(path.read_text(encoding="utf-8", errors="ignore"))
+    ]
+    assert offenders == []
+
+
+EXCLUSION_KEYS = {
+    "title_keywords",
+    "description_keywords",
+    "technologies",
+    "required_languages",
+    "seniority",
+    "companies",
+    "sectors",
+    "contract_types",
+}
+
+RUBRIC_WEIGHTS = {
+    "stack": 35,
+    "seniority": 20,
+    "workplace_location": 15,
+    "salary": 12,
+    "company_trust": 10,
+    "company_size": 8,
+}
+
+PROFILE_SECTIONS = [
+    "Resumen",
+    "Experiencia (resumida)",
+    "Stack principal",
+    "Stack secundario",
+    "Stack que no quiero",
+    "Lo que busco",
+    "Lo que no busco",
+    "Idiomas",
+    "Notas para el evaluador",
+]
+
+
+def assert_range(value, low, high):
+    assert value == {"min": low, "max": high}
+    assert value["min"] < value["max"]
+
+
+def test_criteria_template_structure():
+    criteria = yaml.safe_load(
+        (ROOT / "templates" / "criteria.example.yaml").read_text(encoding="utf-8")
+    )
+    assert set(criteria) >= {
+        "searches",
+        "exclusions",
+        "rubric",
+        "thresholds",
+        "limits",
+        "pacing",
+    }
+
+    assert isinstance(criteria["searches"], list)
+    assert criteria["searches"]
+
+    exclusions = criteria["exclusions"]
+    assert set(exclusions) == EXCLUSION_KEYS
+    for key in EXCLUSION_KEYS:
+        assert isinstance(exclusions[key], list), key
+        assert all(isinstance(item, str) for item in exclusions[key]), key
+
+    weights = criteria["rubric"]["weights"]
+    assert weights == RUBRIC_WEIGHTS
+    assert sum(weights.values()) == 100
+
+    assert criteria["thresholds"] == {"min_score": 65, "top_n": 5}
+    assert criteria["limits"] == {
+        "max_searches": 3,
+        "max_cards_per_search": 25,
+        "max_jobs_opened": 20,
+        "max_company_pages": 8,
+    }
+
+    pacing = criteria["pacing"]
+    assert_range(pacing["typing_ms_per_char"], 90, 240)
+    assert_range(pacing["between_actions_s"], 4, 12)
+    assert pacing["long_pause"]["every_n_opens"] == 6
+    assert_range(pacing["long_pause"]["seconds"], 30, 60)
+
+
+def test_profile_template_sections():
+    text = (ROOT / "templates" / "profile.example.md").read_text(encoding="utf-8")
+    headings = [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
+    assert headings == PROFILE_SECTIONS
