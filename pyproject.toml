@@ -1,0 +1,69 @@
+[project]
+name = "job-helper"
+version = "0.1.0"
+description = "Shortlist diaria de ofertas de LinkedIn, local y con coste cero."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "langchain-ollama>=1.2.0",
+    "langgraph>=1.2.25",
+    "playwright>=1.65.2",
+    "pyyaml>=6.0.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = [".*", "apm_modules", "build", "dist", "node_modules", "venv", "*.egg"]
+
+[tool.importlinter]
+root_package = "job_helper"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Capas: presentación e infraestructura > aplicación > dominio"
+type = "layers"
+containers = ["job_helper"]
+layers = [
+    "(presentation) | (infrastructure)",
+    "(application)",
+    "(domain)",
+]
+
+[[tool.importlinter.contracts]]
+name = "LangChain, LangGraph y Playwright solo desde infraestructura"
+type = "forbidden"
+# Orígenes con comodín: import-linter falla si un origen literal no existe todavía, y
+# "*.domain" solo coincide con job_helper.domain (job_helper es el único paquete raíz).
+# Sin la capa no coincide nada y el contrato pasa; cuando exista, se comprueba con sus
+# submódulos. Las capas del contrato de capas son opcionales por la misma razón.
+source_modules = [
+    "*.domain",
+    "*.application",
+    "*.presentation",
+]
+forbidden_modules = [
+    "playwright",
+    "langchain",
+    "langchain_core",
+    "langchain_ollama",
+    "langgraph",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.17",
+    "jupyter>=1.1.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

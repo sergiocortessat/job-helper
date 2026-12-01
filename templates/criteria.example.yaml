@@ -1,0 +1,79 @@
+# Criterios de ejemplo para una persona ficticia (Irene Valdecasas Mur).
+# Copia este fichero a config/criteria.yaml y ajústalo a tu búsqueda.
+
+searches:
+  - keywords: "Backend Python"
+    location: "España"
+    workplace: [remote, hybrid]
+  - keywords: "FastAPI developer"
+    location: "España"
+    workplace: [remote]
+  - keywords: "Python PostgreSQL AWS"
+    location: "Valencia, Comunidad Valenciana, España"
+    workplace: [hybrid]
+
+exclusions:
+  title_keywords:
+    - "PHP"
+    - "Frontend"
+    - "Prácticas"
+    - "Becario"
+  description_keywords:
+    - "guardias 24/7"
+    - "on-call 24/7"
+    - "turnos rotativos"
+    - "100% presencial"
+  technologies:
+    - "PHP"
+    - "Laravel"
+    - "Symfony"
+    - "WordPress"
+    - "COBOL"
+  required_languages:
+    - "alemán"
+    - "francés"
+  seniority:
+    - "internship"
+    - "entry level"
+    - "director"
+  companies:
+    - "Apuestas Ficticias del Turia S.L."
+  sectors:
+    - "apuestas"
+    - "criptomonedas"
+  contract_types:
+    - "prácticas"
+    - "obra y servicio"
+    - "autónomo"
+
+rubric:
+  weights:
+    stack: 35
+    seniority: 20
+    workplace_location: 15
+    salary: 12
+    company_trust: 10
+    company_size: 8
+
+thresholds:
+  min_score: 65
+  top_n: 5
+
+limits:
+  max_searches: 3
+  max_cards_per_search: 25
+  max_jobs_opened: 20
+  max_company_pages: 8
+
+pacing:
+  typing_ms_per_char:
+    min: 90
+    max: 240
+  between_actions_s:
+    min: 4
+    max: 12
+  long_pause:
+    every_n_opens: 6
+    seconds:
+      min: 30
+      max: 60

@@ -1,0 +1,26 @@
+
+# APM dependencies
+apm_modules/
+.cursor/
+.claude/
+
+
+.env
+
+# Configuración personal y datos generados
+config/profile.md
+config/criteria.yaml
+data/
+
+# Entorno virtual de uv
+.venv
+
+# Cachés de Python, pytest, Ruff e import-linter
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+
+# Jupyter
+.ipynb_checkpoints
