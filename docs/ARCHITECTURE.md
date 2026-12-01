@@ -73,7 +73,13 @@ Contratos:
 1. **Capas** (`layers`): `presentation | infrastructure` > `application` > `domain`. Presentación e infraestructura son independientes entre sí. Las capas son opcionales mientras no existan.
 2. **Librerías externas** (`forbidden`): `playwright`, `langchain`, `langchain_core`, `langchain_ollama` y `langgraph` no se importan desde `domain`, `application` ni `presentation`. Solo `infrastructure` las usa. `bootstrap.py` queda fuera de la prohibición. Los orígenes se escriben con comodín (`*.domain`, `*.application`, `*.presentation`) porque import-linter falla si un origen literal no existe todavía. Como `job_helper` es el único paquete raíz, cada comodín solo coincide con su capa: mientras la capa no existe el contrato pasa, y cuando exista se comprueba con sus submódulos.
 
-**R-EST-06 (DEF)** Pendiente: el proyecto no tiene integración continua. Hasta que la tenga, `uv run lint-imports` se ejecuta a mano con el resto de comandos de calidad. Cuando exista, DEBERÍA verificar en ella las reglas R-GEN-04, R-DOM-01, R-PRE-04, R-SHR-01 y R-EST-02 con una herramienta automática de análisis de dependencias del ecosistema del proyecto, configurada con contratos de capas y de importaciones prohibidas sobre las rutas del mapa.
+**R-EST-06 (DEF)** `.github/workflows/ci.yml` ejecuta `uv run lint-imports`, con el resto de comandos de calidad, en cada push y cada pull request. Los dos contratos comprueban:
+
+- R-GEN-04: las dependencias entre capas van solo hacia dentro.
+- R-DOM-01: `domain` no importa las capas exteriores ni las librerías del contrato `forbidden`.
+- R-PRE-04, solo en parte: `presentation` no importa `infrastructure`. El import de `domain` desde `presentation` se revisa a mano (ver R-PRE-04 en «Excepciones y decisiones»).
+
+R-SHR-01 y R-EST-02 no aplican: el proyecto no tiene shared ni módulos (ver R-EST-07 en «Excepciones y decisiones»).
 
 ## Excepciones y decisiones
 

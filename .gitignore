@@ -1,6 +1,7 @@
 
 # APM dependencies
 apm_modules/
+.agents/
 .cursor/
 .claude/
 

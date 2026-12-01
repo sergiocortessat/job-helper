@@ -97,3 +97,5 @@ uv run lint-imports
 ```
 
 Los cuatro tienen que terminar en verde. `lint-imports` comprueba las fronteras entre capas descritas en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#verificación-de-fronteras).
+
+La CI de GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) ejecuta los mismos comandos en cada push y cada pull request, en un entorno limpio instalado desde `uv.lock` con `uv sync --locked`.
