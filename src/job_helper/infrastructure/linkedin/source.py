@@ -1,0 +1,100 @@
+"""`LinkedInJobSource`: implementa `JobSource` sobre una pestaña ya conectada al Chrome."""
+
+from typing import Any
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Page
+
+from job_helper.domain.criteria import Limits, ResolvedSearch
+from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.infrastructure.linkedin.pacing import HumanPacer
+from job_helper.infrastructure.linkedin.parsing import parse_card, parse_company, parse_detail
+from job_helper.infrastructure.linkedin.selectors import (
+    CARDS_SCRIPT,
+    COMPANY_SCRIPT,
+    DETAIL_SCRIPT,
+    KEYWORDS_BOX,
+    LOCATION_BOX,
+)
+from job_helper.infrastructure.linkedin.urls import (
+    JOBS_HOME,
+    company_about_url,
+    is_login_wall,
+    job_url,
+    with_workplace_filter,
+)
+from job_helper.shared.errors import LimitReachedError, LoginRequiredError, PageStructureError
+
+RESULTS_URL_PATTERN = "**/jobs/search*"
+
+
+class LinkedInJobSource:
+    """Lee ofertas de LinkedIn con una pestaña ya abierta, sin login ni navegador propio.
+
+    De la página solo usa `goto`, `url`, `locator`, `wait_for_url` y `evaluate`.
+    Los límites se comprueban antes de navegar.
+    """
+
+    def __init__(self, page: Page, pacer: HumanPacer, limits: Limits) -> None:
+        self._page = page
+        self._pacer = pacer
+        self._limits = limits
+        self.jobs_opened = 0
+        self.company_pages = 0
+
+    def _check_login(self) -> None:
+        if is_login_wall(self._page.url):
+            raise LoginRequiredError()
+
+    def _goto(self, url: str) -> None:
+        self._page.goto(url)
+        self._check_login()
+        self._pacer.pause()
+
+    def _evaluate(self, script: str) -> Any:
+        return self._page.evaluate(script)
+
+    def search(self, search: ResolvedSearch) -> list[JobPosting]:
+        """Escribe la búsqueda con ritmo humano, filtra por modalidad y lee las tarjetas."""
+        self._goto(JOBS_HOME)
+        keywords = self._page.locator(KEYWORDS_BOX)
+        keywords.click()
+        keywords.fill("")
+        self._pacer.type_text(keywords, search.keywords)
+        self._pacer.pause()
+        location = self._page.locator(LOCATION_BOX)
+        location.click()
+        location.fill("")
+        self._pacer.type_text(location, search.location)
+        self._pacer.pause()
+        location.press("Enter")
+        try:
+            self._page.wait_for_url(RESULTS_URL_PATTERN)
+        except PlaywrightError as error:
+            self._check_login()
+            raise PageStructureError("resultados de búsqueda", ["results_url"]) from error
+        self._check_login()
+        self._goto(with_workplace_filter(self._page.url, search.workplace))
+        raw_cards = self._evaluate(CARDS_SCRIPT) or []
+        cards = raw_cards[: self._limits.max_cards_per_search]
+        return [parse_card(raw) for raw in cards]
+
+    def open_job(self, posting: JobPosting) -> JobPosting:
+        """Abre la oferta y la completa con su detalle. Cuenta contra `max_jobs_opened`."""
+        if self.jobs_opened >= self._limits.max_jobs_opened:
+            raise LimitReachedError("limits.max_jobs_opened", self._limits.max_jobs_opened)
+        self.jobs_opened += 1
+        self._goto(job_url(posting.job_id))
+        raw = self._evaluate(DETAIL_SCRIPT)
+        self._pacer.after_open()
+        return parse_detail(posting, raw or {})
+
+    def company_signals(self, posting: JobPosting) -> CompanySignals:
+        """Lee la página «About» de la empresa. Cuenta contra `max_company_pages`."""
+        if posting.company_url is None:
+            return CompanySignals()
+        if self.company_pages >= self._limits.max_company_pages:
+            raise LimitReachedError("limits.max_company_pages", self._limits.max_company_pages)
+        self.company_pages += 1
+        self._goto(company_about_url(posting.company_url))
+        return parse_company(self._evaluate(COMPANY_SCRIPT))

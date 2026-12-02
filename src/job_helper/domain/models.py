@@ -24,6 +24,7 @@ class JobPosting(BaseModel):
     sector: str | None = None
     is_repost: bool
     url: str
+    company_url: str | None = None
 
 
 class CompanySignals(BaseModel):

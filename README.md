@@ -109,6 +109,31 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 En la ventana que se abre, inicia sesión en LinkedIn a mano. El proyecto nunca inicia sesión por ti ni lanza el Chromium de Playwright: se conecta a este Chrome por CDP. La sesión queda guardada en el perfil dedicado.
 
+Pon la interfaz de LinkedIn en inglés. El adaptador localiza las cajas de búsqueda por su etiqueta en inglés y lee las etiquetas en inglés de las tarjetas, del detalle de la oferta y de la página de la empresa («Seniority level», «Employment type», «Industries», «Reposted», «Verified», «employees», «Founded»). Con otro idioma, la búsqueda no encuentra sus cajas, y la modalidad, la seniority, el tipo de contrato, el sector y las señales de empresa quedan sin leer.
+
+#### Cómo usa el adaptador esta sesión
+
+El adaptador de LinkedIn (`src/job_helper/infrastructure/linkedin/`) solo se conecta por CDP, en la dirección de `CHROME_CDP_URL` (por defecto `http://127.0.0.1:9222`). Abre una pestaña nueva en el contexto de la sesión ya iniciada y nunca cierra el navegador ni el contexto. Si no hay un Chrome escuchando en esa dirección, o el Chrome no tiene ningún contexto abierto, falla con `BROWSER_UNAVAILABLE`. Si LinkedIn redirige a una página de inicio de sesión, registro o verificación, falla con `LOGIN_REQUIRED`: inicia sesión a mano en el Chrome de `scripts/start-chrome.sh` y vuelve a intentarlo.
+
+En cada búsqueda escribe las palabras clave y la ubicación en las cajas de búsqueda de LinkedIn, letra a letra, y después añade a la URL de resultados el filtro de modalidad de `searches[].workplace`. Lee las tarjetas de resultados. Aparte, abre una oferta para leer su detalle y la página «About» de su empresa para leer sus señales (verificada, número de empleados y año de fundación).
+
+Las secciones `limits` y `pacing` de `criteria.yaml` gobiernan cuánto abre y a qué ritmo:
+
+| Clave | Qué controla |
+| --- | --- |
+| `limits.max_cards_per_search` | Tarjetas que se leen de cada búsqueda; el resto se ignora. |
+| `limits.max_jobs_opened` | Ofertas que se abren en una ejecución. Al llegar al tope, abrir otra falla con `LIMIT_REACHED`. |
+| `limits.max_company_pages` | Páginas de empresa que se abren en una ejecución. Al llegar al tope, abrir otra falla con `LIMIT_REACHED`. Una oferta sin enlace a su empresa no abre página ni cuenta. |
+| `pacing.typing_ms_per_char` | Pausa aleatoria, en milisegundos, entre cada carácter escrito. |
+| `pacing.between_actions_s` | Pausa aleatoria, en segundos, tras cada navegación y entre las acciones de la búsqueda. |
+| `pacing.long_pause` | Pausa larga, de `seconds` segundos sorteados, cada `every_n_opens` ofertas abiertas. |
+
+Si la página no tiene la estructura esperada (falta un campo obligatorio de una tarjeta, la descripción de una oferta o la sección «About» de una empresa, o la búsqueda no llega a la página de resultados), el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta.
+
+El adaptador todavía no se usa desde ningún sitio: el notebook (entrega 4) lo conectará y leerá `CHROME_CDP_URL` del `.env`. La prueba contra LinkedIn real llega con él; hasta entonces, los tests usan páginas falsas y no abren navegador ni red.
+
+> **Aviso.** Automatizar LinkedIn va contra sus condiciones de uso y puede acabar en restricciones de la cuenta. El proyecto lo hace a bajo volumen, con los límites y el ritmo de `criteria.yaml` y la sesión iniciada a mano, y su uso es responsabilidad de la persona que lo ejecuta.
+
 ## Calidad
 
 ```bash

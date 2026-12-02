@@ -1,7 +1,15 @@
 import pytest
 from pydantic import BaseModel, ValidationError, field_validator
 
-from job_helper.shared.errors import ErrorDetail, InvalidCriteriaError, JobHelperError
+from job_helper.shared.errors import (
+    BrowserUnavailableError,
+    ErrorDetail,
+    InvalidCriteriaError,
+    JobHelperError,
+    LimitReachedError,
+    LoginRequiredError,
+    PageStructureError,
+)
 
 
 class _Rubric(BaseModel):
@@ -77,3 +85,39 @@ def test_error_detail_is_frozen():
     assert detail.value is None
     with pytest.raises(ValidationError):
         detail.message = "otro"
+
+
+def test_linkedin_errors_kind_and_code():
+    cases = [
+        (
+            BrowserUnavailableError("http://127.0.0.1:9222", "rechazada"),
+            "UNAVAILABLE",
+            "BROWSER_UNAVAILABLE",
+        ),
+        (LoginRequiredError(), "UNAUTHENTICATED", "LOGIN_REQUIRED"),
+        (LimitReachedError("limits.max_jobs_opened", 5), "LIMIT", "LIMIT_REACHED"),
+        (PageStructureError("job", ["title", "company"]), "UNEXPECTED", "PAGE_STRUCTURE"),
+    ]
+
+    for error, kind, code in cases:
+        assert isinstance(error, JobHelperError)
+        assert error.kind == kind
+        assert error.code == code
+
+
+def test_linkedin_errors_keep_details():
+    browser = BrowserUnavailableError("http://127.0.0.1:9222", "rechazada")
+    assert browser.cdp_url == "http://127.0.0.1:9222"
+    assert [(d.field, d.value) for d in browser.details] == [("cdp_url", "http://127.0.0.1:9222")]
+
+    limit = LimitReachedError("limits.max_jobs_opened", 5)
+    assert [(d.field, d.value) for d in limit.details] == [("limits.max_jobs_opened", 5)]
+    assert "limits.max_jobs_opened" in str(limit)
+
+    page = PageStructureError("job", ["title", "company"])
+    assert [d.field for d in page.details] == ["title", "company"]
+    assert "job" in str(page)
+
+    login = LoginRequiredError()
+    assert login.details == []
+    assert "start-chrome.sh" in str(login)
