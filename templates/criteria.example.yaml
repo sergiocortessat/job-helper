@@ -1,37 +1,45 @@
 # Criterios de ejemplo para una persona ficticia (Irene Valdecasas Mur).
 # Copia este fichero a config/criteria.yaml y ajústalo a tu búsqueda.
 
+# Cada ubicación de una búsqueda se compara con el nombre y los alias de
+# estos grupos; si casa, se buscan las ubicaciones de LinkedIn del grupo.
+# Si no casa con ninguno, se usa el texto tal cual.
+locations:
+  europa:
+    aliases: [Europa, Europe, EU, UE, Unión Europea, European Union, EMEA]
+    linkedin: European Union
+  polonia:
+    aliases: [Polonia, Poland, Polska]
+    linkedin: Poland
+
 searches:
   - keywords: "Backend Python"
-    location: "España"
-    workplace: [remote, hybrid]
-  - keywords: "FastAPI developer"
-    location: "España"
+    location: "Europe"
     workplace: [remote]
+  - keywords: "FastAPI developer"
+    location: "Polonia"
+    workplace: [remoto]
   - keywords: "Python PostgreSQL AWS"
-    location: "Valencia, Comunidad Valenciana, España"
-    workplace: [hybrid]
+    location: "España"
+    workplace: [remote, híbrido]
 
+# Cada entrada es un término o una lista de sinónimos; basta con que uno coincida.
 exclusions:
   title_keywords:
     - "PHP"
     - "Frontend"
-    - "Prácticas"
-    - "Becario"
+    - [prácticas, internship, intern]
+    - [becario, trainee]
   description_keywords:
-    - "guardias 24/7"
-    - "on-call 24/7"
-    - "turnos rotativos"
-    - "100% presencial"
+    - [guardias 24/7, on-call 24/7]
+    - [turnos rotativos, rotating shifts]
+    - [100% presencial, fully on-site]
   technologies:
     - "PHP"
     - "Laravel"
     - "Symfony"
     - "WordPress"
     - "COBOL"
-  required_languages:
-    - "alemán"
-    - "francés"
   seniority:
     - "internship"
     - "entry level"
@@ -39,12 +47,17 @@ exclusions:
   companies:
     - "Apuestas Ficticias del Turia S.L."
   sectors:
-    - "apuestas"
-    - "criptomonedas"
+    - [apuestas, gambling, betting]
+    - [criptomonedas, crypto]
   contract_types:
     - "prácticas"
     - "obra y servicio"
-    - "autónomo"
+    - [autónomo, freelance, contractor]
+
+# Idiomas que aceptas. Una oferta que exige otro idioma se descarta;
+# si solo lo valora como extra, no.
+languages:
+  accepted: [español, inglés]
 
 rubric:
   weights:

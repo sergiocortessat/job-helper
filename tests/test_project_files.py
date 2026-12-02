@@ -112,7 +112,6 @@ EXCLUSION_KEYS = {
     "title_keywords",
     "description_keywords",
     "technologies",
-    "required_languages",
     "seniority",
     "companies",
     "sectors",
@@ -146,6 +145,16 @@ def assert_range(value, low, high):
     assert value["min"] < value["max"]
 
 
+def is_term_or_group(item) -> bool:
+    if isinstance(item, str):
+        return bool(item.strip())
+    return (
+        isinstance(item, list)
+        and bool(item)
+        and all(isinstance(term, str) and term.strip() for term in item)
+    )
+
+
 def test_criteria_template_structure():
     criteria = yaml.safe_load(
         (ROOT / "templates" / "criteria.example.yaml").read_text(encoding="utf-8")
@@ -153,6 +162,7 @@ def test_criteria_template_structure():
     assert set(criteria) >= {
         "searches",
         "exclusions",
+        "languages",
         "rubric",
         "thresholds",
         "limits",
@@ -166,7 +176,11 @@ def test_criteria_template_structure():
     assert set(exclusions) == EXCLUSION_KEYS
     for key in EXCLUSION_KEYS:
         assert isinstance(exclusions[key], list), key
-        assert all(isinstance(item, str) for item in exclusions[key]), key
+        assert all(is_term_or_group(item) for item in exclusions[key]), key
+
+    assert set(criteria["locations"]) >= {"europa", "polonia"}
+
+    assert criteria["languages"] == {"accepted": ["español", "inglés"]}
 
     weights = criteria["rubric"]["weights"]
     assert weights == RUBRIC_WEIGHTS
