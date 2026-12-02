@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from job_helper.domain.criteria import Criteria
+from job_helper.domain.criteria import Criteria, TermGroup
 from job_helper.domain.languages import (
     EXTRA_MARKS,
     LANGUAGES,
@@ -22,7 +22,7 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
     solo en el título.
     """
     exclusions = criteria.exclusions
-    field_rules: tuple[tuple[str, tuple[str | None, ...], list[str]], ...] = (
+    field_rules: tuple[tuple[str, tuple[str | None, ...], list[TermGroup]], ...] = (
         ("companies", (posting.company,), exclusions.companies),
         ("title_keywords", (posting.title,), exclusions.title_keywords),
         ("contract_types", (posting.contract_type,), exclusions.contract_types),
@@ -43,12 +43,16 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
     return None
 
 
-def _first_match(texts: Iterable[str | None], terms: Iterable[str]) -> str | None:
-    """Devuelve el primer término que aparece en alguno de los textos que no son `None`."""
+def _first_match(texts: Iterable[str | None], groups: Iterable[TermGroup]) -> str | None:
+    """Devuelve el primer término de un grupo cuyo algún término aparece en los textos.
+
+    Los textos `None` se ignoran. Devuelve el primer término del grupo que coincide,
+    tal como está en los criterios.
+    """
     present = [text for text in texts if text is not None]
-    for term in terms:
-        if any(contains_term(text, term) for text in present):
-            return term
+    for group in groups:
+        if any(contains_term(text, term) for term in group for text in present):
+            return group[0]
     return None
 
 

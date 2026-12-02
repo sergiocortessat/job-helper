@@ -203,3 +203,39 @@ def test_none_description_still_checks_technologies_in_title():
     job = posting(title="Backend Python con WordPress", description=None)
 
     assert find_exclusion(job, CRITERIA) == Exclusion(rule="technologies", matched="WordPress")
+
+
+def criteria_with(field: str, entries: list) -> Criteria:
+    data = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+    data["exclusions"] = {field: entries}
+    return Criteria.model_validate(data)
+
+
+def test_group_synonym_excludes_with_first_term():
+    criteria = criteria_with("title_keywords", ["PHP", ["prácticas", "internship", "intern"]])
+
+    result = find_exclusion(posting(title="Python Internship"), criteria)
+
+    assert result == Exclusion(rule="title_keywords", matched="prácticas")
+
+
+def test_group_without_variant_does_not_exclude():
+    criteria = criteria_with("description_keywords", [["guardias 24/7", "on-call 24/7"]])
+
+    result = find_exclusion(posting(description="Equipo con horario de oficina."), criteria)
+
+    assert result is None
+
+
+def test_group_matches_whole_words_only():
+    criteria = criteria_with("title_keywords", [["prácticas", "internship", "intern"]])
+
+    assert find_exclusion(posting(title="Internal Tools Developer"), criteria) is None
+
+
+def test_group_with_repeated_terms_reports_first_term():
+    criteria = criteria_with("title_keywords", [["intern", "intern", "internship"]])
+
+    result = find_exclusion(posting(title="Python Internship"), criteria)
+
+    assert result == Exclusion(rule="title_keywords", matched="intern")

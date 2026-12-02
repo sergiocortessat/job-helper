@@ -7,7 +7,7 @@ El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquet
 ```text
 src/job_helper/
   shared/          piezas genéricas sin negocio: text, errors
-  domain/          lógica pura sin entrada/salida: models, criteria, languages, exclusions, rubric
+  domain/          lógica pura sin entrada/salida: models, criteria, languages, workplace, exclusions, rubric
   application/     casos de uso y puertos (interfaces)
   infrastructure/  config_files, linkedin/, ollama_scorer, sqlite_store
   presentation/    helpers finos del notebook
@@ -22,7 +22,7 @@ Hoy existen `shared/`, `domain/`, `application/` (`ports`) e `infrastructure/` (
 | --- | --- | --- |
 | Presentación | `notebooks/`, `src/job_helper/presentation/` | Las celdas del notebook son delgadas: validan la forma, llaman a un caso de uso y muestran el resultado. `presentation/` guarda los helpers que usan esas celdas. |
 | Aplicación | `src/job_helper/application/` | Casos de uso y puertos (navegador, LLM, almacén, reloj). |
-| Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio: `models` (oferta, notas, exclusión y oferta puntuada), `criteria` (esquema y validación de `criteria.yaml`), `languages` (vocabulario de idiomas y marcas de requisito y de extra), `exclusions` (reglas de descarte) y `rubric` (total ponderado y ranking). Sin entrada/salida. |
+| Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio: `models` (oferta, notas, exclusión y oferta puntuada), `criteria` (esquema y validación de `criteria.yaml`, con los grupos de sinónimos de las exclusiones, la resolución de cada `location` a las ubicaciones de LinkedIn de `locations` en `resolve_searches` y el presupuesto de búsquedas resueltas frente a `limits.max_searches`), `languages` (vocabulario de idiomas y marcas de requisito y de extra), `workplace` (vocabulario de modalidades de trabajo y su traducción al valor canónico), `exclusions` (reglas de descarte; un grupo descarta si coincide cualquiera de sus términos) y `rubric` (total ponderado y ranking). Sin entrada/salida. |
 | Infraestructura | `src/job_helper/infrastructure/` | `config_files` (lectura de `config/`), `linkedin/` (Playwright por CDP), `ollama_scorer` (Ollama vía LangChain y LangGraph), `sqlite_store` (escritura en `data/`). |
 | Shared | `src/job_helper/shared/` | `text` (normalización sin mayúsculas ni tildes, búsqueda por palabra completa y partición en frases) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
 | Platform | No hay | La configuración del entorno (`.env`) la lee la infraestructura y la entrega la raíz de composición. |

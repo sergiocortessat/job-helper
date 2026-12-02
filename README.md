@@ -70,6 +70,22 @@ Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/profi
 
 En `criteria.yaml`, `exclusions` lista los términos que descartan una oferta antes de puntuarla: empresas, palabras del título y de la descripción, tecnologías, seniority, sectores y tipos de contrato. Un término coincide por palabra completa, sin distinguir mayúsculas ni tildes: `PHP` descarta `Backend PHP Senior`, pero no `Experiencia con PHPUnit`.
 
+Cada entrada de `exclusions` es un término o una lista de sinónimos, por ejemplo `[prácticas, internship, intern]`. Basta con que coincida uno de ellos para descartar la oferta, y el descarte se anota con el primer término de la lista. Una lista vacía o un término vacío es un error de validación.
+
+`searches[].workplace` lista las modalidades de cada búsqueda y acepta sinónimos en español y en inglés, sin distinguir mayúsculas ni tildes. Se guardan como uno de los tres valores canónicos, sin repetidos:
+
+| Valor canónico | Sinónimos |
+| --- | --- |
+| `remote` | `remote`, `remoto`, `en remoto`, `teletrabajo` |
+| `hybrid` | `hybrid`, `híbrido` |
+| `on_site` | `on_site`, `on-site`, `on site`, `onsite`, `presencial` |
+
+Un valor fuera de esta tabla es un error que nombra el valor y los valores aceptados. Una lista vacía (`workplace: []`) también es un error. La modalidad no descarta ofertas.
+
+La sección opcional `locations` agrupa los nombres de una misma ubicación. Cada grupo tiene `aliases` (lista de textos) y `linkedin`, un texto o una lista de textos con las ubicaciones que se buscan en LinkedIn. La `location` de cada búsqueda se compara, sin distinguir mayúsculas ni tildes, con el nombre de cada grupo y sus alias: si casa, la búsqueda se hace en las ubicaciones de `linkedin` del grupo; si no casa con ninguno, el texto va tal cual a LinkedIn. `linkedin` no puede ser una lista vacía, y un texto vacío o en blanco en `aliases` o en `linkedin` es un error de validación. Un mismo nombre o alias en dos grupos es un error. Las ubicaciones no descartan ofertas.
+
+Cada par búsqueda × ubicación de LinkedIn cuenta como una búsqueda contra `limits.max_searches`; los alias no suman. Una búsqueda cuyo grupo tiene `linkedin: [Germany, Austria]` cuenta dos. Si el total pasa del límite, la carga falla con un error que dice cuántas búsquedas suman y cuál es el límite.
+
 `languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con marcas como `imprescindible`, `fluent` o `C1`, se descarta. Si solo lo valora como extra (`valorable`, `se valorará`, `plus`), no. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
 
 Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
