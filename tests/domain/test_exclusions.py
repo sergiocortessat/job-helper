@@ -1,0 +1,205 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from job_helper.domain.criteria import Criteria
+from job_helper.domain.exclusions import find_exclusion
+from job_helper.domain.models import Exclusion, JobPosting
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = ROOT / "templates" / "criteria.example.yaml"
+
+CRITERIA = Criteria.model_validate(yaml.safe_load(TEMPLATE.read_text(encoding="utf-8")))
+
+BASE = {
+    "job_id": "4100000001",
+    "title": "Backend Python",
+    "company": "Nubes Ficticias de Valencia S.L.",
+    "location": "Valencia, Comunidad Valenciana, España",
+    "workplace": "hybrid",
+    "description": "Desarrollo de APIs con FastAPI y PostgreSQL en AWS.",
+    "salary_text": None,
+    "seniority": "mid-senior level",
+    "contract_type": "indefinido",
+    "sector": "software",
+    "is_repost": False,
+    "url": "https://example.com/jobs/4100000001",
+}
+
+
+def posting(**changes) -> JobPosting:
+    return JobPosting(**{**BASE, **changes})
+
+
+def test_base_posting_is_not_excluded():
+    assert find_exclusion(posting(), CRITERIA) is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "rule", "matched"),
+    [
+        (
+            {"company": "Apuestas Ficticias del Turia S.L."},
+            "companies",
+            "Apuestas Ficticias del Turia S.L.",
+        ),
+        ({"title": "Desarrollador PHP"}, "title_keywords", "PHP"),
+        ({"contract_type": "Prácticas"}, "contract_types", "prácticas"),
+        ({"seniority": "Internship"}, "seniority", "internship"),
+        ({"sector": "Apuestas"}, "sectors", "apuestas"),
+        (
+            {"description": "Mantenimiento de un monolito Laravel con FastAPI al lado."},
+            "technologies",
+            "Laravel",
+        ),
+        ({"title": "Senior Laravel Developer"}, "technologies", "Laravel"),
+        ({"title": "Senior Laravel Developer", "description": None}, "technologies", "Laravel"),
+        (
+            {"description": "Equipo de soporte con turnos rotativos en fin de semana."},
+            "description_keywords",
+            "turnos rotativos",
+        ),
+        ({"description": "Alemán imprescindible."}, "languages", "alemán"),
+    ],
+    ids=[
+        "companies",
+        "title_keywords",
+        "contract_types",
+        "seniority",
+        "sectors",
+        "technologies-description",
+        "technologies-title",
+        "technologies-title-no-description",
+        "description_keywords",
+        "languages",
+    ],
+)
+def test_rule_excludes(changes, rule, matched):
+    assert find_exclusion(posting(**changes), CRITERIA) == Exclusion(rule=rule, matched=matched)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"company": "Apuestas Seguras Software S.L.U."},
+        {"title": "Backend Python"},
+        {"contract_type": "indefinido"},
+        {"seniority": "mid-senior level"},
+        {"sector": "banca"},
+        {"description": "Tests con PHPUnit migrados a pytest."},
+        {"description": "Sin guardias ni turnos de noche."},
+        {"description": "Equipo distribuido entre Valencia y Berlín. Hablamos alemán en el café."},
+    ],
+    ids=[
+        "companies",
+        "title_keywords",
+        "contract_types",
+        "seniority",
+        "sectors",
+        "technologies",
+        "description_keywords",
+        "languages",
+    ],
+)
+def test_rule_does_not_exclude(changes):
+    assert find_exclusion(posting(**changes), CRITERIA) is None
+
+
+def test_rule_order():
+    job = posting(company="Apuestas Ficticias del Turia S.L.", title="Desarrollador PHP")
+
+    assert find_exclusion(job, CRITERIA).rule == "companies"
+
+
+def test_rule_order_follows_the_table():
+    job = posting(
+        title="Senior Laravel Developer",
+        contract_type="autónomo",
+        seniority="director",
+        sector="criptomonedas",
+        description="Turnos rotativos. Alemán imprescindible.",
+    )
+    expected = [
+        ("contract_types", {}),
+        ("seniority", {"contract_type": "indefinido"}),
+        ("sectors", {"seniority": "mid-senior level"}),
+        ("technologies", {"sector": "software"}),
+        ("description_keywords", {"title": "Backend Python"}),
+        ("languages", {"description": "Alemán imprescindible."}),
+    ]
+    for rule, fix in expected:
+        job = job.model_copy(update=fix)
+        assert find_exclusion(job, CRITERIA).rule == rule
+
+
+def test_none_fields_skip_rules():
+    job = posting(description=None, contract_type=None, seniority=None, sector=None)
+
+    assert find_exclusion(job, CRITERIA) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "matched"),
+    [
+        ("Alemán imprescindible.", "alemán"),
+        ("Fluent German required.", "german"),
+        ("Backend con FastAPI. Francés nativo obligatorio para el cliente.", "francés"),
+    ],
+)
+def test_required_language_excludes(sentence, matched):
+    exclusion = find_exclusion(posting(description=sentence), CRITERIA)
+
+    assert exclusion == Exclusion(rule="languages", matched=matched)
+
+
+@pytest.mark.parametrize("sentence", ["Se valorará francés.", "German is a plus."])
+def test_extra_language_does_not_exclude(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["Inglés C1 imprescindible.", "Fluent English required.", "Español nativo obligatorio."],
+)
+def test_accepted_language_never_excludes(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+def test_accepting_one_name_accepts_both():
+    criteria = CRITERIA.model_copy(
+        update={"languages": CRITERIA.languages.model_copy(update={"accepted": ["german"]})}
+    )
+
+    assert find_exclusion(posting(description="Alemán imprescindible."), criteria) is None
+    assert find_exclusion(posting(description="Fluent English required."), criteria) == Exclusion(
+        rule="languages", matched="english"
+    )
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["Alemán imprescindible, nativo valorable.", "German required, French is a plus."],
+)
+def test_requirement_and_extra_in_same_sentence_does_not_exclude(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+def test_extra_in_another_sentence_does_not_save_the_requirement():
+    description = "Alemán imprescindible. Se valorará experiencia en AWS."
+
+    assert find_exclusion(posting(description=description), CRITERIA) == Exclusion(
+        rule="languages", matched="alemán"
+    )
+
+
+def test_none_description_skips_description_rules():
+    job = posting(title="Backend Python", description=None)
+
+    assert find_exclusion(job, CRITERIA) is None
+
+
+def test_none_description_still_checks_technologies_in_title():
+    job = posting(title="Backend Python con WordPress", description=None)
+
+    assert find_exclusion(job, CRITERIA) == Exclusion(rule="technologies", matched="WordPress")

@@ -578,6 +578,7 @@ dependencies = [
     { name = "langchain-ollama" },
     { name = "langgraph" },
     { name = "playwright" },
+    { name = "pydantic" },
     { name = "pyyaml" },
 ]
 
@@ -594,6 +595,7 @@ requires-dist = [
     { name = "langchain-ollama", specifier = ">=1.2.0" },
     { name = "langgraph", specifier = ">=1.2.25" },
     { name = "playwright", specifier = ">=1.65.2" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 

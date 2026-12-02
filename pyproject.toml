@@ -8,6 +8,7 @@ dependencies = [
     "langchain-ollama>=1.2.0",
     "langgraph>=1.2.25",
     "playwright>=1.65.2",
+    "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
 ]
 
@@ -31,13 +32,14 @@ root_package = "job_helper"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Capas: presentación e infraestructura > aplicación > dominio"
+name = "Capas: presentación e infraestructura > aplicación > dominio > shared"
 type = "layers"
 containers = ["job_helper"]
 layers = [
     "(presentation) | (infrastructure)",
     "(application)",
     "(domain)",
+    "(shared)",
 ]
 
 [[tool.importlinter.contracts]]
@@ -51,6 +53,7 @@ source_modules = [
     "*.domain",
     "*.application",
     "*.presentation",
+    "*.shared",
 ]
 forbidden_modules = [
     "playwright",

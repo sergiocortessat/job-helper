@@ -29,9 +29,6 @@ exclusions:
     - "Symfony"
     - "WordPress"
     - "COBOL"
-  required_languages:
-    - "alemán"
-    - "francés"
   seniority:
     - "internship"
     - "entry level"
@@ -45,6 +42,11 @@ exclusions:
     - "prácticas"
     - "obra y servicio"
     - "autónomo"
+
+# Idiomas que aceptas. Una oferta que exige otro idioma se descarta;
+# si solo lo valora como extra, no.
+languages:
+  accepted: [español, inglés]
 
 rubric:
   weights:

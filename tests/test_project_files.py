@@ -112,7 +112,6 @@ EXCLUSION_KEYS = {
     "title_keywords",
     "description_keywords",
     "technologies",
-    "required_languages",
     "seniority",
     "companies",
     "sectors",
@@ -153,6 +152,7 @@ def test_criteria_template_structure():
     assert set(criteria) >= {
         "searches",
         "exclusions",
+        "languages",
         "rubric",
         "thresholds",
         "limits",
@@ -167,6 +167,8 @@ def test_criteria_template_structure():
     for key in EXCLUSION_KEYS:
         assert isinstance(exclusions[key], list), key
         assert all(isinstance(item, str) for item in exclusions[key]), key
+
+    assert criteria["languages"] == {"accepted": ["español", "inglés"]}
 
     weights = criteria["rubric"]["weights"]
     assert weights == RUBRIC_WEIGHTS

@@ -68,6 +68,12 @@ cp templates/criteria.example.yaml config/criteria.yaml
 
 Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/profile.md`, `config/criteria.yaml` y `data/` no van a git.
 
+En `criteria.yaml`, `exclusions` lista los términos que descartan una oferta antes de puntuarla: empresas, palabras del título y de la descripción, tecnologías, seniority, sectores y tipos de contrato. Un término coincide por palabra completa, sin distinguir mayúsculas ni tildes: `PHP` descarta `Backend PHP Senior`, pero no `Experiencia con PHPUnit`.
+
+`languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con marcas como `imprescindible`, `fluent` o `C1`, se descarta. Si solo lo valora como extra (`valorable`, `se valorará`, `plus`), no. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
+
+Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
+
 Las plantillas describen a una persona ficticia, inventada como ejemplo: no son datos de nadie real.
 
 ### 5. Chrome y sesión de LinkedIn
