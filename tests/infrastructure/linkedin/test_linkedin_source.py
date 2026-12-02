@@ -1,0 +1,247 @@
+"""Tests de `infrastructure/linkedin/source.py` con página, locator y pacer falsos."""
+
+import inspect
+from typing import Any
+
+import pytest
+from playwright.sync_api import Error as PlaywrightError
+
+from job_helper.application.ports import JobSource
+from job_helper.domain.criteria import IntRange, Limits, LongPause, Pacing, ResolvedSearch
+from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.infrastructure.linkedin.pacing import HumanPacer
+from job_helper.infrastructure.linkedin.selectors import (
+    CARDS_SCRIPT,
+    COMPANY_SCRIPT,
+    DETAIL_SCRIPT,
+    KEYWORDS_BOX,
+    LOCATION_BOX,
+)
+from job_helper.infrastructure.linkedin.source import LinkedInJobSource
+from job_helper.shared.errors import LimitReachedError, LoginRequiredError, PageStructureError
+
+RESULTS = "https://www.linkedin.com/jobs/search/?keywords=python&location=Spain"
+LOGIN = "https://www.linkedin.com/authwall?trk=x"
+
+
+class FakeLocator:
+    def __init__(self, name: str, events: list[tuple[Any, ...]]) -> None:
+        self._name = name
+        self._events = events
+
+    def click(self) -> None:
+        self._events.append(("click", self._name))
+
+    def fill(self, text: str) -> None:
+        self._events.append(("fill", self._name, text))
+
+    def press(self, key: str) -> None:
+        self._events.append(("press", self._name, key))
+
+    def press_sequentially(self, text: str) -> None:
+        self._events.append(("type", self._name, text))
+
+
+class FakePage:
+    def __init__(
+        self,
+        events: list[tuple[Any, ...]],
+        cards: list[dict[str, Any]] | None = None,
+        login_after_goto: bool = False,
+        results_timeout: bool = False,
+    ) -> None:
+        self._events = events
+        self.url = "about:blank"
+        self.cards = cards or []
+        self.login_after_goto = login_after_goto
+        self.results_timeout = results_timeout
+
+    def goto(self, url: str) -> None:
+        self._events.append(("goto", url))
+        self.url = LOGIN if self.login_after_goto else url
+
+    def locator(self, selector: str) -> FakeLocator:
+        return FakeLocator(selector, self._events)
+
+    def wait_for_url(self, pattern: str) -> None:
+        self._events.append(("wait_for_url", pattern))
+        if self.results_timeout:
+            raise PlaywrightError("timeout")
+        self.url = RESULTS
+
+    def evaluate(self, script: str) -> Any:
+        self._events.append(("evaluate", script))
+        if script == CARDS_SCRIPT:
+            return self.cards
+        if script == DETAIL_SCRIPT:
+            return {"description": "Texto", "criteria": {}, "flags": []}
+        if script == COMPANY_SCRIPT:
+            return {"labels": ["Verified", "Founded 2010"]}
+        raise AssertionError(script)
+
+
+def _pacer(events: list[tuple[Any, ...]]) -> HumanPacer:
+    pacing = Pacing(
+        typing_ms_per_char=IntRange(min=50, max=150),
+        between_actions_s=IntRange(min=2, max=5),
+        long_pause=LongPause(every_n_opens=100, seconds=IntRange(min=30, max=60)),
+    )
+
+    class Rng:
+        def uniform(self, a: float, b: float) -> float:
+            return b
+
+    return HumanPacer(pacing, Rng(), lambda s: events.append(("sleep", s)))
+
+
+def _limits(cards: int = 25, opened: int = 10, companies: int = 10) -> Limits:
+    return Limits(
+        max_searches=5,
+        max_cards_per_search=cards,
+        max_jobs_opened=opened,
+        max_company_pages=companies,
+    )
+
+
+def _card(n: int) -> dict[str, Any]:
+    return {
+        "job_id": str(n),
+        "title": f"Dev {n}",
+        "company": "Acme",
+        "company_url": "https://www.linkedin.com/company/acme/",
+        "location": "Madrid",
+        "workplace": None,
+        "flags": [],
+    }
+
+
+def _posting(company_url: str | None = "https://www.linkedin.com/company/acme/") -> JobPosting:
+    return JobPosting(
+        job_id="42",
+        title="Dev",
+        company="Acme",
+        location="Madrid",
+        workplace="remote",
+        is_repost=False,
+        url="https://www.linkedin.com/jobs/view/42/",
+        company_url=company_url,
+    )
+
+
+def _source(
+    page: FakePage, events: list[tuple[Any, ...]], limits: Limits | None = None
+) -> LinkedInJobSource:
+    return LinkedInJobSource(page, _pacer(events), limits or _limits())  # type: ignore[arg-type]
+
+
+def _gotos(events: list[tuple[Any, ...]]) -> list[str]:
+    return [e[1] for e in events if e[0] == "goto"]
+
+
+def test_search_types_then_filters() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, cards=[_card(1)]), events)
+    search = ResolvedSearch(keywords="py", location="Spain", workplace=("remote", "hybrid"))
+
+    result = source.search(search)
+
+    assert [p.job_id for p in result] == ["1"]
+    kinds = [e[0] for e in events]
+    # Orden: escribir keywords -> pausa -> escribir ubicación -> Enter -> URL con f_WT
+    type_kw = events.index(("type", KEYWORDS_BOX, "p"))
+    type_loc = events.index(("type", LOCATION_BOX, "S"))
+    enter = events.index(("press", LOCATION_BOX, "Enter"))
+    last_goto = max(i for i, e in enumerate(events) if e[0] == "goto")
+    assert type_kw < type_loc < enter < last_goto
+    assert kinds[type_kw:type_loc].count("sleep") >= 1
+    assert events[last_goto][1] == RESULTS + "&f_WT=2,3"
+    assert events.index(("evaluate", CARDS_SCRIPT)) > last_goto
+    # Letra a letra
+    assert [e[2] for e in events if e[:2] == ("type", KEYWORDS_BOX)] == ["p", "y"]
+    assert [e[2] for e in events if e[:2] == ("type", LOCATION_BOX)] == list("Spain")
+    # Ubicación vaciada antes de escribir
+    assert events.index(("fill", LOCATION_BOX, "")) < type_loc
+
+
+def test_search_clears_keywords_box_before_typing() -> None:
+    """La caja de keywords se vacía antes de escribir, por si LinkedIn la trae rellena."""
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events), events)
+    source.search(ResolvedSearch(keywords="py", location="Spain", workplace=()))
+    clear = events.index(("fill", KEYWORDS_BOX, ""))
+    first_type = next(i for i, e in enumerate(events) if e[:2] == ("type", KEYWORDS_BOX))
+    assert clear < first_type
+
+
+def test_search_results_timeout_is_page_structure_error() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, results_timeout=True), events)
+    with pytest.raises(PageStructureError):
+        source.search(ResolvedSearch(keywords="py", location="Spain", workplace=()))
+
+
+def test_search_caps_cards() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, cards=[_card(n) for n in range(1, 8)])
+    source = _source(page, events, _limits(cards=3))
+
+    result = source.search(ResolvedSearch(keywords="py", location="Spain", workplace=()))
+
+    assert [p.job_id for p in result] == ["1", "2", "3"]
+
+
+def test_open_job_limit() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events), events, _limits(opened=2))
+
+    for _ in range(2):
+        opened = source.open_job(_posting())
+        assert opened.description == "Texto"
+    gotos_before = len(_gotos(events))
+
+    with pytest.raises(LimitReachedError):
+        source.open_job(_posting())
+
+    assert len(_gotos(events)) == gotos_before
+    assert source.jobs_opened == 2
+
+
+def test_company_signals_limit() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events), events, _limits(companies=2))
+
+    # Sin company_url: señales vacías, sin navegar ni contar
+    assert source.company_signals(_posting(company_url=None)) == CompanySignals()
+    assert _gotos(events) == []
+    assert source.company_pages == 0
+
+    for _ in range(2):
+        assert source.company_signals(_posting()).verified is True
+    gotos_before = len(_gotos(events))
+
+    with pytest.raises(LimitReachedError):
+        source.company_signals(_posting())
+
+    assert len(_gotos(events)) == gotos_before
+    assert _gotos(events)[0] == "https://www.linkedin.com/company/acme/about/"
+
+
+@pytest.mark.parametrize("operation", ["search", "open_job", "company_signals"])
+def test_login_wall_raises(operation: str) -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, login_after_goto=True), events)
+
+    with pytest.raises(LoginRequiredError):
+        if operation == "search":
+            source.search(ResolvedSearch(keywords="py", location="Spain", workplace=()))
+        elif operation == "open_job":
+            source.open_job(_posting())
+        else:
+            source.company_signals(_posting())
+
+
+def test_implements_job_source() -> None:
+    for name in ("search", "open_job", "company_signals"):
+        port = inspect.signature(getattr(JobSource, name))
+        impl = inspect.signature(getattr(LinkedInJobSource, name))
+        assert list(impl.parameters) == list(port.parameters)

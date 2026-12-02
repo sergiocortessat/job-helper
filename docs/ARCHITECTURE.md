@@ -8,7 +8,7 @@ El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquet
 src/job_helper/
   shared/          piezas genéricas sin negocio: text, errors
   domain/          lógica pura sin entrada/salida: models, criteria, languages, workplace, exclusions, rubric
-  application/     casos de uso y puertos (interfaces)
+  application/     casos de uso y puertos (interfaces): ports
   infrastructure/  config_files, linkedin/, ollama_scorer, sqlite_store
   presentation/    helpers finos del notebook
   bootstrap.py     raíz de composición
@@ -16,20 +16,35 @@ notebooks/daily.ipynb
 tests/
 ```
 
-Hoy existen `shared/`, `domain/`, `application/` (`ports`) e `infrastructure/` (`config_files`, `sqlite_store`). `presentation/`, `bootstrap.py`, `notebooks/`, `linkedin/` y `ollama_scorer` todavía no existen; el mapa fija dónde irán.
+Hoy existen `shared/`, `domain/`, `application/` (`ports`) e `infrastructure/` (`config_files`, `linkedin/`, `sqlite_store`). `presentation/`, `bootstrap.py`, `notebooks/` y `ollama_scorer` todavía no existen; el mapa fija dónde irán.
 
 | Rol | Ruta o glob | Notas |
 | --- | --- | --- |
 | Presentación | `notebooks/`, `src/job_helper/presentation/` | Las celdas del notebook son delgadas: validan la forma, llaman a un caso de uso y muestran el resultado. `presentation/` guarda los helpers que usan esas celdas. |
-| Aplicación | `src/job_helper/application/` | Casos de uso y puertos (navegador, LLM, almacén, reloj). |
+| Aplicación | `src/job_helper/application/` | Casos de uso y puertos (navegador, LLM, almacén, reloj). `ports` define `SeenStore` (ofertas ya vistas) y `JobSource` (fuente de ofertas: `search` devuelve las tarjetas de una búsqueda resuelta, `open_job` completa una oferta con su detalle y `company_signals` lee las señales de su empresa; cada método dice qué límite de `limits` cuenta). |
 | Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio: `models` (oferta, notas, exclusión y oferta puntuada), `criteria` (esquema y validación de `criteria.yaml`, con los grupos de sinónimos de las exclusiones, la resolución de cada `location` a las ubicaciones de LinkedIn de `locations` en `resolve_searches` y el presupuesto de búsquedas resueltas frente a `limits.max_searches`), `languages` (vocabulario de idiomas y marcas de requisito y de extra), `workplace` (vocabulario de modalidades de trabajo y su traducción al valor canónico), `exclusions` (reglas de descarte; un grupo descarta si coincide cualquiera de sus términos) y `rubric` (total ponderado y ranking). Sin entrada/salida. |
-| Infraestructura | `src/job_helper/infrastructure/` | `config_files` (lectura de `config/`), `linkedin/` (Playwright por CDP), `ollama_scorer` (Ollama vía LangChain y LangGraph), `sqlite_store` (escritura en `data/`). |
+| Infraestructura | `src/job_helper/infrastructure/` | `config_files` (lectura de `config/`), `linkedin/` (Playwright por CDP; ver «Adaptador de LinkedIn»), `ollama_scorer` (Ollama vía LangChain y LangGraph), `sqlite_store` (escritura en `data/`). |
 | Shared | `src/job_helper/shared/` | `text` (normalización sin mayúsculas ni tildes, búsqueda por palabra completa y partición en frases) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
 | Platform | No hay | La configuración del entorno (`.env`) la lee la infraestructura y la entrega la raíz de composición. |
 | Raíz de composición | `src/job_helper/bootstrap.py` | Crea las dependencias concretas y las conecta. |
 | Pruebas | `tests/` | Árbol paralelo al de `src/job_helper/`. |
 
 Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de configuración), `docker-compose.yml` (Ollama).
+
+### Adaptador de LinkedIn
+
+`src/job_helper/infrastructure/linkedin/` implementa el puerto `JobSource` sobre el Chrome de la persona. Usa la API síncrona de Playwright, que solo entra por `session.py` y `source.py`.
+
+| Fichero | Qué hace |
+| --- | --- |
+| `session.py` | `connect` se conecta por CDP (por defecto `http://127.0.0.1:9222`) y abre una pestaña nueva en el primer contexto del navegador. Nunca lanza ni cierra un navegador ni un contexto. Un fallo de conexión, o un navegador sin contextos, es `BrowserUnavailableError`, con la causa encadenada. |
+| `pacing.py` | `HumanPacer` escribe carácter a carácter y hace las pausas con los tiempos de `Pacing` de `criteria.yaml`. El azar y la espera entran por parámetro. |
+| `urls.py` | Funciones puras sobre URLs: el filtro de modalidad `f_WT`, la URL y el id de una oferta, la URL «About» de una empresa y la detección del muro de login. |
+| `selectors.py` | Selectores CSS y scripts JavaScript que `page.evaluate` ejecuta para leer tarjetas, detalle y empresa. Es el único fichero que los define. |
+| `parsing.py` | Funciones puras que convierten los dicts de esos scripts en `JobPosting` y `CompanySignals`. Un campo obligatorio ausente es `PageStructureError`. |
+| `source.py` | `LinkedInJobSource` implementa `JobSource` con una pestaña ya conectada, un `HumanPacer` y los `Limits`. Cuenta las ofertas y las páginas de empresa abiertas y comprueba los topes antes de navegar. Tras cada navegación detecta el muro de login. |
+
+La raíz de composición, todavía por crear, leerá `CHROME_CDP_URL` del `.env` y conectará el adaptador.
 
 ## Módulos
 
@@ -60,8 +75,17 @@ Funciones que reciben sus dependencias como parámetros. El estilo es único en 
 ## Errores de dominio
 
 - Cómo se entregan (excepciones o valores de error): excepciones, la forma natural de Python.
-- Dónde vive el catálogo: `src/job_helper/shared/errors.py`. La base es `JobHelperError`, con `details` (una lista de `ErrorDetail`: campo, mensaje y valor). Hoy tiene `InvalidCriteriaError`, con `kind` `VALIDATION` y `code` `INVALID_CRITERIA`, que lanza `infrastructure/config_files.py` cuando `criteria.yaml` no es YAML válido o no cumple el esquema de `domain/criteria.py`.
-- `kind` además de VALIDATION, NOT_FOUND y CONFLICT: ninguno por ahora.
+- Dónde vive el catálogo: `src/job_helper/shared/errors.py`. La base es `JobHelperError`, con `details` (una lista de `ErrorDetail`: campo, mensaje y valor). Quien traduce un fallo externo encadena la causa con `raise ... from error`.
+
+| Clase | `kind` | `code` | Cuándo |
+| --- | --- | --- | --- |
+| `InvalidCriteriaError` | `VALIDATION` | `INVALID_CRITERIA` | `infrastructure/config_files.py`: `criteria.yaml` no es YAML válido o no cumple el esquema de `domain/criteria.py`. |
+| `BrowserUnavailableError` | `UNAVAILABLE` | `BROWSER_UNAVAILABLE` | `linkedin/session.py`: no hay Chrome en la dirección CDP o no tiene contextos. Detalle con `cdp_url`. |
+| `LoginRequiredError` | `UNAUTHENTICATED` | `LOGIN_REQUIRED` | `linkedin/source.py`: LinkedIn redirige a inicio de sesión, registro o verificación. El mensaje pide iniciar sesión a mano en el Chrome de `scripts/start-chrome.sh`. |
+| `LimitReachedError` | `LIMIT` | `LIMIT_REACHED` | `linkedin/source.py`: se alcanzó `limits.max_jobs_opened` o `limits.max_company_pages`. Detalle con el nombre del límite y su valor. |
+| `PageStructureError` | `UNEXPECTED` | `PAGE_STRUCTURE` | `linkedin/urls.py`, `parsing.py` y `source.py`: a la página o a la URL le falta lo que se esperaba. Un detalle por campo que falta. |
+
+- `kind` además de VALIDATION, NOT_FOUND y CONFLICT: `UNAVAILABLE`, `UNAUTHENTICATED`, `LIMIT` y `UNEXPECTED`.
 - Qué se hace fuera del dominio (protocolo, logs, trazabilidad): el notebook muestra el código y un mensaje legible; el detalle técnico va al registro, sin secretos ni datos de sesión.
 
 Una sola forma en todo el paquete (R-ERR-05).

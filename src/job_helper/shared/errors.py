@@ -58,3 +58,58 @@ class InvalidCriteriaError(JobHelperError):
             for item in error.errors(include_url=False)
         ]
         return cls(source, details)
+
+
+class BrowserUnavailableError(JobHelperError):
+    """No hay un Chrome al que conectarse por CDP."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "BROWSER_UNAVAILABLE"
+
+    def __init__(self, cdp_url: str, reason: str) -> None:
+        self.cdp_url = cdp_url
+        super().__init__(
+            f"No se pudo conectar con Chrome en {cdp_url}: {reason}",
+            [ErrorDetail(field="cdp_url", message=reason, value=cdp_url)],
+        )
+
+
+class LoginRequiredError(JobHelperError):
+    """LinkedIn pide iniciar sesión."""
+
+    kind: ClassVar[str] = "UNAUTHENTICATED"
+    code: ClassVar[str] = "LOGIN_REQUIRED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "LinkedIn pide iniciar sesión. Inicia sesión a mano en el Chrome "
+            "lanzado con scripts/start-chrome.sh y vuelve a intentarlo."
+        )
+
+
+class LimitReachedError(JobHelperError):
+    """Se alcanzó un límite de la ejecución."""
+
+    kind: ClassVar[str] = "LIMIT"
+    code: ClassVar[str] = "LIMIT_REACHED"
+
+    def __init__(self, limit: str, value: int) -> None:
+        self.limit = limit
+        super().__init__(
+            f"Límite alcanzado: {limit} = {value}",
+            [ErrorDetail(field=limit, message="límite alcanzado", value=value)],
+        )
+
+
+class PageStructureError(JobHelperError):
+    """La página de LinkedIn no tiene la estructura esperada."""
+
+    kind: ClassVar[str] = "UNEXPECTED"
+    code: ClassVar[str] = "PAGE_STRUCTURE"
+
+    def __init__(self, page: str, missing: list[str]) -> None:
+        self.page = page
+        super().__init__(
+            f"Estructura inesperada en {page}",
+            [ErrorDetail(field=name, message="falta en la página") for name in missing],
+        )
