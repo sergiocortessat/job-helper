@@ -2,7 +2,7 @@
 
 Estas rutas son la única referencia válida para ubicar archivos. La plantilla se adapta al proyecto, nunca al revés.
 
-El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquete es `job_helper` y se organiza solo por capas, sin módulos. El notebook es la interfaz de uso; Playwright (por CDP contra el Chrome real), Ollama (vía LangChain), la orquestación del día con LangGraph y los ficheros de `config/` y `data/` son detalles de infraestructura.
+El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquete es `job_helper` y se organiza solo por capas, sin módulos. El notebook y el comando `job-helper` son las dos interfaces de uso; Playwright (por CDP contra el Chrome real), Ollama (vía LangChain), la orquestación del día con LangGraph y los ficheros de `config/` y `data/` son detalles de infraestructura.
 
 ```text
 src/job_helper/
@@ -12,6 +12,8 @@ src/job_helper/
   infrastructure/  config_files, daily_graph, linkedin/, ollama_scorer, shortlist_files, sqlite_store
   presentation/    helpers finos del notebook: shortlist_view
   bootstrap.py     raíz de composición
+  cli.py           comando de terminal (fuera de las capas)
+  __main__.py      entrada de `python -m job_helper`
 notebooks/daily.ipynb
 tests/
 ```
@@ -25,6 +27,7 @@ tests/
 | Shared | `src/job_helper/shared/` | `text` (normalización sin mayúsculas ni tildes, búsqueda por palabra completa y partición en frases) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
 | Platform | No hay | La raíz de composición lee la configuración del entorno (`.env`) con `load_settings` y la entrega a las piezas que la necesitan. |
 | Raíz de composición | `src/job_helper/bootstrap.py` | Crea las dependencias concretas y las conecta. `load_settings` carga `.env` sin pisar el entorno del proceso. `configure_tracing` desactiva LangSmith si falta la clave o es el marcador. `check_environment` lista los problemas de arranque. `run_daily` carga criterios, perfil e histórico (un fichero de `config/` ausente es `ConfigNotFoundError`), crea el scorer y el escritor, y ejecuta en un hilo aparte (`run_in_worker`, un `ThreadPoolExecutor` de un hilo) todo lo que usa Playwright: la conexión por CDP, `LinkedInJobSource` y el grafo. Así la API síncrona de Playwright no choca con el bucle asyncio de Jupyter. Al terminar, con éxito o con error, cierra la pestaña que abrió. |
+| Comando de terminal | `src/job_helper/cli.py`, `src/job_helper/__main__.py` | Fuera de las capas, junto a la raíz de composición (ver R-FLU-02 en «Excepciones y decisiones»). `cli.main` lee `--plain` con `argparse`, busca la raíz, llama a `check_environment` y, sin problemas, a `run_daily`, y muestra los bloques con las vistas de `presentation/shortlist_view`; un `JobHelperError` de `run_daily` se muestra con `error_markdown`. Devuelve 0 si el día termina, 1 si hay problemas de entorno o un `JobHelperError`, y `argparse` sale con 2 ante un argumento desconocido. En una terminal renderiza cada bloque con `rich`; con `--plain`, o si la salida no es una terminal, escribe el markdown tal cual. `rich` solo se importa desde `cli.py`. `__main__.py` solo llama a `main` y sale con su código. |
 | Pruebas | `tests/` | Árbol paralelo al de `src/job_helper/`. |
 
 Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de configuración), `docker-compose.yml` (Ollama).
@@ -71,8 +74,10 @@ Cada límite alcanzado aparece una vez en `limits_reached`. `ScorerUnavailableEr
 | --- | --- | --- |
 | `notebooks/*.ipynb` | Presentación | Celdas delgadas: sin reglas de negocio ni acceso directo a infraestructura. |
 | `src/job_helper/` | Paquete instalable con uv | Layout `src/` que exige `pyproject.toml`. |
+| `src/job_helper/__main__.py` | Entrada de `python -m job_helper` | Delgado: llama a `cli.main` y sale con su código. |
+| `[project.scripts]` en `pyproject.toml` | Script `job-helper` (`job_helper.cli:main`) | Lo instala `uv sync` en `.venv/bin/`; el envoltorio sale con el entero que devuelve `main`. El nombre `main` lo imponen las dos entradas (R-EST-08). |
 
-LangChain, LangGraph y Playwright solo se importan desde infraestructura y desde `bootstrap.py`. Pydantic se importa en `shared/` y `domain/` para los modelos y su validación, y en infraestructura para traducir sus errores (ver R-DOM-01 en «Excepciones y decisiones»).
+LangChain, LangGraph y Playwright solo se importan desde infraestructura y desde `bootstrap.py`. Pydantic se importa en `shared/` y `domain/` para los modelos y su validación, y en infraestructura para traducir sus errores (ver R-DOM-01 en «Excepciones y decisiones»). `rich` da formato a la salida del comando y solo se importa desde `cli.py`.
 
 ## Intensidad y organización
 
@@ -85,6 +90,28 @@ LangChain, LangGraph y Playwright solo se importan desde infraestructura y desde
 ## Estilo de los casos de uso
 
 Funciones que reciben sus dependencias como parámetros. El estilo es único en todo el paquete (R-PAR-08).
+
+## Vocabulario de operaciones
+
+Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09, R-EST-10). Antes de nombrar una operación, busca aquí su término; si no está, añádelo. Sin nombres genéricos de CRUD ni verbos del protocolo cuando el negocio tiene un término propio.
+
+- Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`).
+
+| Módulo | Operación | Qué significa en el negocio | Caso de uso y ruta |
+| --- | --- | --- | --- |
+| — | comprobar el entorno | Listar lo que falta para lanzar el día: configuración, criterios válidos y Ollama con el modelo. | `check_environment` en `bootstrap.py` |
+| — | ejecutar el día | Lanzar las búsquedas, filtrar, puntuar, ordenar y guardar la shortlist de una ejecución. | `run_daily` en `bootstrap.py`; `run_daily_graph` en `infrastructure/daily_graph.py` |
+| — | buscar | Leer las tarjetas de una búsqueda resuelta. | `JobSource.search` |
+| — | abrir una oferta | Completar una oferta con su detalle. | `JobSource.open_job` |
+| — | leer las señales de empresa | Leer si la empresa está verificada, su número de empleados y su año de fundación. | `JobSource.company_signals` |
+| — | descartar | Apartar una oferta que coincide con una exclusión, con la tarjeta o con la descripción. | `find_exclusion` en `domain/exclusions.py`; `card_exclusion` y `full_exclusion` en `application/daily_steps.py` |
+| — | puntuar | Dar las 6 notas de una oferta según el perfil y los criterios. | `Scorer.score` |
+| — | ordenar | Calcular el total ponderado y quedarse con el top según `thresholds`. | `to_ranked` en `application/daily_steps.py`; `rank` en `domain/rubric.py` |
+| — | registrar en el histórico | Guardar una oferta descartada o puntuada y consultar si ya se vio. | `SeenStore.record`, `SeenStore.is_seen` |
+| — | escribir la shortlist | Añadir el resultado de la ejecución al fichero del día. | `ShortlistWriter.write` |
+| — | mostrar | Convertir los problemas de arranque, el resultado o un error en markdown para el notebook y el comando. | `*_markdown` en `presentation/shortlist_view.py`; `main` en `cli.py` |
+
+El proyecto no tiene módulos; la columna «Módulo» queda con «—».
 
 ## Errores de dominio
 
@@ -103,7 +130,7 @@ Funciones que reciben sus dependencias como parámetros. El estilo es único en 
 | `InvalidScoreError` | `UNEXPECTED` | `INVALID_SCORE` | `ollama_scorer.py`: la respuesta del modelo no cumple el esquema o se sale de 0–10. Un detalle con `job_id` y uno por campo que falla. El grafo lo anota en `score_errors` y sigue con la oferta siguiente. |
 
 - `kind` además de VALIDATION, NOT_FOUND (usado por `ConfigNotFoundError`) y CONFLICT: `UNAVAILABLE`, `UNAUTHENTICATED`, `LIMIT` y `UNEXPECTED`.
-- Qué se hace fuera del dominio (protocolo, logs, trazabilidad): el notebook muestra el código, el mensaje y los detalles con `error_markdown`, sin traza ni secretos ni datos de sesión.
+- Qué se hace fuera del dominio (protocolo, logs, trazabilidad): el notebook y el comando `job-helper` muestran el código, el mensaje y los detalles con `error_markdown`, sin traza ni secretos ni datos de sesión. El comando sale después con 1.
 
 Una sola forma en todo el paquete (R-ERR-05).
 
@@ -134,4 +161,5 @@ R-EST-02 no aplica: el proyecto no tiene módulos (ver R-EST-07 en «Excepciones
 | 2026-12-01 | R-PRE-04 | import-linter comprueba dos contratos. El de capas no impide que `presentation` importe `domain`; esa regla se revisa a mano. | Decisión de la persona responsable: dos contratos simples en lugar de seis. |
 | 2026-12-02 | R-DOM-01 | `domain/` y `shared/` importan Pydantic para los modelos, la validación de los criterios y los detalles de error. | Decisión de la persona responsable. |
 | 2026-12-01 | R-PAR-08 | Casos de uso como funciones. | Es lo más simple en Python para un proyecto de una persona. |
+| 2026-12-03 | R-FLU-02 | `cli.py` y `__main__.py` viven fuera de las capas, junto a `bootstrap.py`. `cli.py` importa `bootstrap`, `presentation.shortlist_view`, `shared.errors` y `rich`. Los contratos de import-linter no cambian: no listan `job_helper.cli` ni `job_helper.__main__`, igual que `bootstrap`. | El comando compone la raíz de composición con la presentación, y `presentation/` no puede importar `bootstrap`, que importa infraestructura. |
 | 2026-12-02 | R-FLU-01, R-APL-05 | El caso de uso del día lo orquesta un grafo de LangGraph en `infrastructure/daily_graph.py`, no la capa de aplicación. Las reglas siguen en `application/daily_steps.py` y el grafo solo encadena los pasos y recibe sus dependencias por los puertos. | LangGraph no puede entrar en `application/` (contrato `forbidden` de import-linter). |

@@ -1,6 +1,6 @@
 # job-helper
 
-Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde el notebook `notebooks/daily.ipynb`.
+Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde el notebook `notebooks/daily.ipynb` o desde la terminal con el comando `job-helper`.
 
 La arquitectura y las rutas de cada capa están en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -153,6 +153,10 @@ Antes de lanzar el día tienen que estar listos:
 - `.env` creado (paso 3) y `config/profile.md` y `config/criteria.yaml` copiados de `templates/` (paso 4).
 - El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano (paso 5).
 
+El día se lanza desde el notebook o desde la terminal. Los dos hacen la misma ejecución: el resultado, el histórico, los límites y los errores que se describen al final de este paso son los mismos.
+
+#### Desde el notebook
+
 Abre Jupyter con las dependencias del proyecto. Hay dos formas, y las dos arrancan el mismo JupyterLab:
 
 ```bash
@@ -173,6 +177,43 @@ Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
 3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 6 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados y fallos de puntuación) y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
+
+#### Desde la terminal
+
+```bash
+uv run job-helper
+```
+
+```bash
+uv run python -m job_helper
+```
+
+Las dos formas ejecutan el mismo comando. Lánzalo desde la carpeta del proyecto o una de sus subcarpetas: busca la raíz hacia arriba, hasta el primer `pyproject.toml`.
+
+El comando muestra, en este orden:
+
+1. La comprobación del entorno, la misma que la celda 1 del notebook. Si encuentra problemas, los lista y termina sin lanzar el día: no se conecta a Chrome ni a LinkedIn.
+2. Un aviso de que el día empieza y puede tardar varios minutos.
+3. El top con su resumen y la tabla de descartes, como la celda 3. Si el día falla con un error del proyecto, muestra en su lugar el código, el mensaje y los detalles, sin traza.
+
+En una terminal, cada bloque se muestra con formato (tablas, negritas y títulos) gracias a `rich`. Con `--plain`, o con la salida redirigida a un fichero o a una tubería, imprime el markdown tal cual, sin formato:
+
+```bash
+uv run job-helper --plain
+uv run job-helper > ~/dia.md
+```
+
+La salida del comando va a la salida estándar; el uso ante un argumento desconocido, las trazas y los avisos de Python, como el de LangSmith cuando falta la clave, van a la salida de error.
+
+| Código de salida | Cuándo |
+| --- | --- |
+| `0` | El día terminó, también con el top vacío. |
+| `1` | La comprobación del entorno encontró problemas, o el día falló con un error del proyecto. Un fallo inesperado de Python también sale con `1`, con su traza. |
+| `2` | Argumento desconocido. El comando muestra el uso y termina sin comprobar el entorno. |
+
+Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y no lanza el día si la comprobación encuentra problemas. `uv run job-helper --help` muestra la ayuda.
+
+#### Qué hace el día
 
 El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, lee las señales de cada empresa, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
 
