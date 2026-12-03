@@ -7,13 +7,13 @@
 # resultados al elegir esa ubicación. Un grupo con varios geo_id hace una
 # búsqueda por cada uno.
 locations:
-  europa:
+  europe:
     aliases: [Europa, Europe, EU, UE, Unión Europea, European Union, EMEA]
     geo_id: 91000000
-  polonia:
+  poland:
     aliases: [Polonia, Poland, Polska]
     geo_id: 105072130
-  espana:
+  spain:
     aliases: [España, Spain]
     geo_id: 105646813
 
@@ -22,11 +22,11 @@ searches:
     location: "Europe"
     workplace: [remote]
   - keywords: "FastAPI developer"
-    location: "Polonia"
-    workplace: [remoto]
+    location: "Poland"
+    workplace: [remote]
   - keywords: "Python PostgreSQL AWS"
-    location: "España"
-    workplace: [remote, híbrido]
+    location: "Spain"
+    workplace: [remote, hybrid]
 
 # Cada entrada es un término o una lista de sinónimos; basta con que uno coincida.
 exclusions:
