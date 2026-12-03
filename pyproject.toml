@@ -13,7 +13,11 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
+    "rich>=15.0.0",
 ]
+
+[project.scripts]
+job-helper = "job_helper.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.15,<0.13.0"]

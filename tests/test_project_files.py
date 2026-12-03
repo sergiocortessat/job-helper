@@ -1,5 +1,6 @@
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -205,3 +206,18 @@ def test_profile_template_sections():
     text = (ROOT / "templates" / "profile.example.md").read_text(encoding="utf-8")
     headings = [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
     assert headings == PROFILE_SECTIONS
+
+
+def test_cli_entry_and_rich_dependency():
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = manifest["project"]
+
+    assert project["scripts"]["job-helper"] == "job_helper.cli:main"
+
+    rich = [
+        dependency
+        for dependency in project["dependencies"]
+        if re.match(r"rich\s*(>=|$|\[)", dependency)
+    ]
+    assert len(rich) == 1
+    assert re.fullmatch(r"rich\s*>=\s*15\.0\.0(\s*,.*)?", rich[0])

@@ -1,0 +1,317 @@
+"""Tests del comando de terminal con dobles del entorno y del día."""
+
+import io
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from job_helper import cli
+from job_helper.application import DailyResult
+from job_helper.application.results import Discard, ShortlistEntry
+from job_helper.presentation.shortlist_view import (
+    checks_markdown,
+    discards_markdown,
+    error_markdown,
+    shortlist_markdown,
+)
+from job_helper.shared.errors import ErrorDetail, InvalidScoreError
+
+ROOT = Path("/proyecto")
+RUN_AT = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)
+PROBLEMS = ["Falta el fichero de criterios", "Ollama no responde"]
+
+
+class TerminalOutput(io.StringIO):
+    """Salida estándar que se presenta como una terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def _entry() -> ShortlistEntry:
+    return ShortlistEntry(
+        job_id="j1",
+        title="Python Dev",
+        company="Acme",
+        url="https://example.test/jobs/1",
+        total=8.4,
+        scores={"stack": 9.0, "seniority": 8.0},
+        reasons={"stack": "encaja con el perfil"},
+    )
+
+
+def _discard() -> Discard:
+    return Discard(
+        job_id="j2",
+        title="Java Dev",
+        company="Beta",
+        phase="card",
+        rule="excluded_titles",
+        matched="Java",
+    )
+
+
+def _result(**changes: object) -> DailyResult:
+    values: dict[str, object] = {
+        "run_at": RUN_AT,
+        "min_score": 65.0,
+        "top": (_entry(),),
+        "discards": (_discard(),),
+        "opened": 3,
+        "already_seen": 1,
+        "duplicates": 0,
+        "limits_reached": (),
+        "score_errors": (),
+    }
+    values.update(changes)
+    return DailyResult(**values)  # type: ignore[arg-type]
+
+
+def _install(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    problems: list[str] | None = None,
+    run_daily: object = None,
+) -> dict[str, int]:
+    """Sustituye la raíz, la comprobación y el día; devuelve los contadores de llamadas."""
+    calls = {"root": 0, "check": 0, "run": 0}
+
+    def fake_root() -> Path:
+        calls["root"] += 1
+        return ROOT
+
+    def fake_check(root: Path) -> list[str]:
+        assert root == ROOT
+        calls["check"] += 1
+        return list(problems or [])
+
+    def default_run(root: Path) -> DailyResult:
+        return _result()
+
+    target = run_daily if run_daily is not None else default_run
+
+    def fake_run(root: Path) -> DailyResult:
+        assert root == ROOT
+        calls["run"] += 1
+        return target(root)  # type: ignore[operator]
+
+    monkeypatch.setattr(cli, "find_project_root", fake_root)
+    monkeypatch.setattr(cli, "check_environment", fake_check)
+    monkeypatch.setattr(cli, "run_daily", fake_run)
+    return calls
+
+
+def _plain(*blocks: str) -> str:
+    return "".join(f"{block}\n\n" for block in blocks)
+
+
+def test_environment_problems_exit_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def must_not_run(root: Path) -> DailyResult:
+        raise AssertionError("run_daily no debe llamarse")
+
+    calls = _install(monkeypatch, problems=PROBLEMS, run_daily=must_not_run)
+
+    assert cli.main([]) == 1
+
+    out = capsys.readouterr().out
+    for problem in PROBLEMS:
+        assert problem in out
+    assert cli.START_NOTICE not in out
+    assert calls["run"] == 0
+
+
+def test_success_exit_0_in_order(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _result()
+    _install(monkeypatch, run_daily=lambda root: result)
+
+    assert cli.main([]) == 0
+
+    out = capsys.readouterr().out
+    blocks = [
+        checks_markdown([]),
+        cli.START_NOTICE,
+        shortlist_markdown(result),
+        discards_markdown(result),
+    ]
+    positions = [out.index(block) for block in blocks]
+    assert positions == sorted(positions)
+    assert "Python Dev" in out
+    assert "### Resumen" in out
+    assert "Java Dev" in out
+
+
+def test_empty_top_exit_0(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _result(top=())
+    _install(monkeypatch, run_daily=lambda root: result)
+
+    assert cli.main([]) == 0
+
+    out = capsys.readouterr().out
+    assert shortlist_markdown(result) in out
+    assert discards_markdown(result) in out
+
+
+def test_job_helper_error_exit_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    error = InvalidScoreError("j1", [ErrorDetail(field="stack", message="fuera de rango")])
+
+    def failing_run(root: Path) -> DailyResult:
+        raise error
+
+    _install(monkeypatch, run_daily=failing_run)
+
+    assert cli.main([]) == 1
+
+    captured = capsys.readouterr()
+    assert error_markdown(error) in captured.out
+    assert "fuera de rango" in captured.out
+    assert "Traceback" not in captured.out
+    assert "Traceback" not in captured.err
+
+
+def test_start_notice_before_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[str] = []
+
+    def observing_run(root: Path) -> DailyResult:
+        seen.append(capsys.readouterr().out)
+        return _result()
+
+    _install(monkeypatch, run_daily=observing_run)
+
+    assert cli.main([]) == 0
+
+    assert len(seen) == 1
+    assert cli.START_NOTICE in seen[0]
+
+
+def test_plain_flag_on_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = _result()
+    _install(monkeypatch, run_daily=lambda root: result)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    code = cli.main(["--plain"])
+
+    assert code == 0
+    assert output.getvalue() == _plain(
+        checks_markdown([]),
+        cli.START_NOTICE,
+        shortlist_markdown(result),
+        discards_markdown(result),
+    )
+
+
+def test_non_terminal_is_plain(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install(monkeypatch, problems=PROBLEMS)
+
+    assert cli.main([]) == 1
+
+    assert capsys.readouterr().out == _plain(checks_markdown(PROBLEMS))
+
+
+def test_terminal_renders_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, problems=PROBLEMS)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    code = cli.main([])
+
+    assert code == 1
+    text = output.getvalue()
+    assert "**" not in text
+    assert "Antes de ejecutar" in text
+    for problem in PROBLEMS:
+        assert problem in text
+
+
+def test_unknown_argument_skips_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install(monkeypatch)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["--x"])
+
+    assert raised.value.code == 2
+    assert calls == {"root": 0, "check": 0, "run": 0}
+
+
+def test_missing_project_root_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install(monkeypatch)
+
+    def missing_root() -> Path:
+        raise FileNotFoundError("pyproject.toml")
+
+    monkeypatch.setattr(cli, "find_project_root", missing_root)
+
+    with pytest.raises(FileNotFoundError):
+        cli.main([])
+
+    assert calls["check"] == 0
+    assert calls["run"] == 0
+
+
+def test_unexpected_error_propagates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken_run(root: Path) -> DailyResult:
+        raise RuntimeError("fallo inesperado")
+
+    _install(monkeypatch, run_daily=broken_run)
+
+    with pytest.raises(RuntimeError, match="fallo inesperado"):
+        cli.main([])
+
+    assert "fallo inesperado" not in capsys.readouterr().out
+
+
+MODULE_ENTRY = [sys.executable, "-m", "job_helper"]
+SCRIPT_ENTRY = [str(Path(sys.executable).parent / "job-helper")]
+ENTRIES = pytest.mark.parametrize("entry", [MODULE_ENTRY, SCRIPT_ENTRY], ids=["module", "script"])
+
+
+def _run(entry: list[str], *args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [*entry, *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_module_entry_help(tmp_path: Path) -> None:
+    completed = _run(MODULE_ENTRY, "--help", cwd=tmp_path)
+
+    assert completed.returncode == 0
+    assert "--plain" in completed.stdout
+
+
+def test_script_entry_help(tmp_path: Path) -> None:
+    completed = _run(SCRIPT_ENTRY, "--help", cwd=tmp_path)
+
+    assert completed.returncode == 0
+    assert "--plain" in completed.stdout
+
+
+@ENTRIES
+def test_unknown_argument_exit_2(entry: list[str], tmp_path: Path) -> None:
+    completed = _run(entry, "--desconocido", cwd=tmp_path)
+
+    assert completed.returncode == 2
+    assert completed.stdout == ""
+    assert "usage: job-helper" in completed.stderr
+    assert "Traceback" not in completed.stderr
