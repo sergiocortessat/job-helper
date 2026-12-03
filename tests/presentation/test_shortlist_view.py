@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from job_helper.application import DailyResult
-from job_helper.application.results import Discard, ScoreFailure, ShortlistEntry
+from job_helper.application.results import Discard, RunWarning, ScoreFailure, ShortlistEntry
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -43,6 +43,7 @@ def _result(**changes: object) -> DailyResult:
         "duplicates": 0,
         "limits_reached": (),
         "score_errors": (),
+        "warnings": (),
     }
     values.update(changes)
     return DailyResult(**values)  # type: ignore[arg-type]
@@ -152,3 +153,22 @@ def test_error_does_not_leak_secrets() -> None:
     text = error_markdown(error).lower()
     for word in ("api_key", "token", "password", "secret"):
         assert word not in text
+
+
+def test_shortlist_markdown_warnings_block_only_with_warnings() -> None:
+    assert "### Avisos" not in shortlist_markdown(_result(top=(_entry(1),)))
+    warnings = (
+        RunWarning("skipped_card", "python", ("title",)),
+        RunWarning("skipped_job", "Roto (j7)", ("description",)),
+        RunWarning("company_unreadable", "Otra (j8)", ("size",)),
+        RunWarning("empty_search", "rust", ()),
+    )
+    for top in ((_entry(1),), ()):
+        text = shortlist_markdown(_result(top=top, warnings=warnings))
+        assert "### Avisos" in text
+        assert "Tarjetas saltadas: 1. Ofertas saltadas: 1." in text
+        assert "Tarjeta saltada: python (falta: title)" in text
+        assert "Oferta saltada: Roto (j7) (falta: description)" in text
+        assert "Empresa ilegible: Otra (j8) (falta: size)" in text
+        assert "Búsqueda sin tarjetas: rust" in text
+        assert text.index("### Resumen") < text.index("### Avisos")

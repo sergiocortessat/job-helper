@@ -139,7 +139,7 @@ Las secciones `limits` y `pacing` de `criteria.yaml` gobiernan cuánto abre y a 
 | `pacing.between_actions_s` | Pausa aleatoria, en segundos, tras cada navegación y entre las acciones de la búsqueda. |
 | `pacing.long_pause` | Pausa larga, de `seconds` segundos sorteados, cada `every_n_opens` ofertas abiertas. |
 
-Si la página no tiene la estructura esperada (falta un campo obligatorio de una tarjeta, la descripción de una oferta o la sección «About» de una empresa, o la búsqueda no llega a la página de resultados), el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta.
+Si la página no tiene la estructura esperada, el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta. Una tarjeta sin campo obligatorio se salta con un aviso. Una oferta sin descripción se salta igual. Una empresa sin sección «About» se puntúa sin señales y con aviso. El día solo para con `PAGE_STRUCTURE` cuando falla todo lo que intentó (ver «Avisos y paradas» en el paso 6). Si la búsqueda no llega a la página de resultados, falla con `PAGE_STRUCTURE`.
 
 La ejecución del día (ver «6. Ejecutar el día») conecta el adaptador con la dirección de `CHROME_CDP_URL` y cierra al terminar la pestaña que abrió. Los tests usan páginas falsas y no abren navegador ni red.
 
@@ -176,7 +176,7 @@ Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
 1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
-3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 6 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados y fallos de puntuación) y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
+3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 6 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados y fallos de puntuación), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
 #### Desde la terminal
 
@@ -194,7 +194,7 @@ El comando muestra, en este orden:
 
 1. La comprobación del entorno, la misma que la celda 1 del notebook. Si encuentra problemas, los lista y termina sin lanzar el día: no se conecta a Chrome ni a LinkedIn.
 2. Un aviso de que el día empieza y puede tardar varios minutos.
-3. El top con su resumen y la tabla de descartes, como la celda 3. Si el día falla con un error del proyecto, muestra en su lugar el código, el mensaje y los detalles, sin traza.
+3. El top con su resumen, el bloque «Avisos» si lo hay y la tabla de descartes, como la celda 3. Si el día falla con un error del proyecto, muestra en su lugar el código, el mensaje y los detalles, sin traza.
 
 En una terminal, cada bloque se muestra con formato (tablas, negritas y títulos) gracias a `rich`. Con `--plain`, o con la salida redirigida a un fichero o a una tubería, imprime el markdown tal cual, sin formato:
 
@@ -217,11 +217,28 @@ Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y
 
 El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, lee las señales de cada empresa, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
 
-**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`, con el título y la empresa, el total, las 6 notas, los motivos y el enlace de cada oferta del top. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 6 notas, los motivos y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
 
-**Histórico.** `data/seen.sqlite3` guarda cada oferta descartada o puntuada. Una oferta que está en el histórico se salta en las ejecuciones siguientes, antes de abrirla. Las ofertas que no se llegaron a abrir por un límite, y las que el modelo no pudo puntuar, no se guardan y pueden salir otro día.
+**Histórico.** `data/seen.sqlite3` guarda cada oferta descartada o puntuada. Una oferta que está en el histórico se salta en las ejecuciones siguientes, antes de abrirla. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
 
 **Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. Al llegar a `limits.max_company_pages`, las ofertas que quedan se puntúan sin señales de empresa. El resumen nombra cada límite alcanzado.
+
+**Avisos y paradas.** Una incidencia de lectura no tira el día entero: se anota como aviso y el día sigue. Hay cuatro avisos:
+
+- Una búsqueda sin tarjetas.
+- Una tarjeta sin campo obligatorio, que se salta.
+- Una oferta abierta sin descripción, que se salta: no se puntúa ni entra en el histórico, así que puede salir otro día.
+- Una página de empresa ilegible: la oferta se puntúa sin señales de empresa.
+
+Si hay avisos, el resumen del notebook y del comando, y la sección del día en `data/shortlists/AAAA-MM-DD.md`, incluyen un bloque «Avisos» con el recuento de tarjetas y ofertas saltadas y una línea por aviso, con el texto de la búsqueda o el título y el id de la oferta y los campos que faltaban. Sin avisos, el bloque no aparece.
+
+El día para con `PAGE_STRUCTURE` en tres casos, porque lo más probable es que LinkedIn haya cambiado la página:
+
+- Todas las búsquedas devuelven 0 tarjetas.
+- Todas las tarjetas leídas de una búsqueda están rotas.
+- Todas las ofertas que se intentó abrir están rotas.
+
+Que ninguna empresa sea legible no para el día: todas las ofertas se puntúan sin señales.
 
 **Errores.**
 
@@ -230,7 +247,8 @@ El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las of
 | `CONFIG_NOT_FOUND` | Falta `config/criteria.yaml` o `config/profile.md`. El detalle nombra la ruta. Detiene la ejecución. Un `criteria.yaml` que existe pero no es YAML válido o no cumple el esquema falla con `INVALID_CRITERIA` (ver paso 4). |
 | `SCORER_UNAVAILABLE` | Ollama no responde o no tiene el modelo. Detiene la ejecución. |
 | `INVALID_SCORE` | La respuesta del modelo para una oferta no cumple el esquema o se sale de 0–10. Esa oferta queda en los fallos de puntuación y el día sigue con las demás. |
-| `BROWSER_UNAVAILABLE`, `LOGIN_REQUIRED`, `PAGE_STRUCTURE` | Fallos del adaptador de LinkedIn (ver «Cómo usa el adaptador esta sesión»). Detienen la ejecución. |
+| `BROWSER_UNAVAILABLE`, `LOGIN_REQUIRED` | Fallos del adaptador de LinkedIn (ver «Cómo usa el adaptador esta sesión»). Detienen la ejecución. |
+| `PAGE_STRUCTURE` | La página no tiene la estructura esperada. Detiene la ejecución solo en las tres paradas de «Avisos y paradas» y si la búsqueda no llega a la página de resultados; el resto son avisos. |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.
 

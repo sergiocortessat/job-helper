@@ -171,6 +171,7 @@ def _finish(ranked, **changes) -> DailyResult:
         "duplicates": 1,
         "limits_reached": ["limits.max_company_pages"],
         "score_errors": [ScoreFailure("9", "X", "INVALID_SCORE")],
+        "warnings": [],
     }
     return finish(ranked, **{**args, **changes})
 

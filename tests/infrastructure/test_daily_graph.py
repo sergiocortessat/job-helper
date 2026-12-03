@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from job_helper.domain.criteria import Criteria
+from job_helper.application.results import RunWarning, SearchResult
+from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import CompanySignals, JobPosting, SubScores
 from job_helper.infrastructure.daily_graph import build_daily_graph, run_daily_graph
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
@@ -12,6 +13,7 @@ from job_helper.shared.errors import (
     ErrorDetail,
     InvalidScoreError,
     LimitReachedError,
+    PageStructureError,
     ScorerUnavailableError,
 )
 
@@ -19,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "templates" / "criteria.example.yaml"
 _BASE = Criteria.model_validate(yaml.safe_load(TEMPLATE.read_text(encoding="utf-8")))
 CRITERIA = _BASE.model_copy(update={"searches": _BASE.searches[:1]})
+TWO_SEARCHES = _BASE.model_copy(update={"searches": _BASE.searches[:2]})
 RUN_AT = datetime(2026, 12, 2, 9, 30, tzinfo=UTC)
 GRAPH_NODES = ["search", "dedupe", "card_filter", "open_jobs", "company", "score", "write"]
 
@@ -37,8 +40,21 @@ def card(job_id: str, **changes) -> JobPosting:
 
 
 class FakeSource:
-    def __init__(self, cards, *, open_limit_at=None, company_limit_at=None, descriptions=None):
+    def __init__(
+        self,
+        cards,
+        *,
+        open_limit_at=None,
+        company_limit_at=None,
+        descriptions=None,
+        results=None,
+        broken_jobs=(),
+        broken_companies=(),
+    ):
         self.cards = cards
+        self.results = list(results) if results is not None else None
+        self.broken_jobs = set(broken_jobs)
+        self.broken_companies = set(broken_companies)
         self.open_limit_at = open_limit_at
         self.company_limit_at = company_limit_at
         self.descriptions = descriptions or {}
@@ -48,12 +64,16 @@ class FakeSource:
 
     def search(self, search):
         self.events.append("search")
-        return list(self.cards)
+        if self.results is not None:
+            return self.results.pop(0)
+        return SearchResult(cards=tuple(self.cards), skipped=())
 
     def open_job(self, posting):
         self.events.append("open")
         if posting.job_id == self.open_limit_at:
             raise LimitReachedError("max_jobs_opened", 1)
+        if posting.job_id in self.broken_jobs:
+            raise PageStructureError("detalle de la oferta", ["description"])
         self.opened.append(posting.job_id)
         description = self.descriptions.get(posting.job_id, "Descripción de la oferta")
         return posting.model_copy(update={"description": description, "salary_text": "50k"})
@@ -63,6 +83,8 @@ class FakeSource:
         self.company_calls.append(posting.job_id)
         if posting.job_id == self.company_limit_at:
             raise LimitReachedError("max_company_pages", 1)
+        if posting.job_id in self.broken_companies:
+            raise PageStructureError("página de empresa", ["name"])
         return CompanySignals(verified=True)
 
 
@@ -111,7 +133,7 @@ class MemoryStore:
         self.records[job_id] = (score, excluded_rule, seen_at)
 
 
-def run(source, scorer=None, writer=None, store=None):
+def run(source, scorer=None, writer=None, store=None, criteria=CRITERIA):
     store = store if store is not None else MemoryStore()
     writer = writer if writer is not None else FakeWriter()
     scorer = scorer if scorer is not None else FakeScorer()
@@ -120,7 +142,7 @@ def run(source, scorer=None, writer=None, store=None):
         store=store,
         scorer=scorer,
         writer=writer,
-        criteria=CRITERIA,
+        criteria=criteria,
         profile="perfil",
         run_at=RUN_AT,
     )
@@ -253,7 +275,7 @@ def test_scorer_unavailable_propagates():
 
 
 def test_no_candidates_writes_empty_top():
-    result, _, writer, scorer = run(FakeSource([]))
+    result, _, writer, scorer = run(FakeSource([card("1", title="Desarrollador PHP")]))
 
     assert result.top == ()
     assert result.opened == 0
@@ -303,3 +325,111 @@ def test_second_run_same_day_appends_section(tmp_path):
     assert text.index("## 09:15") < text.index("## 14:15")
     assert "Backend Python 1" in text
     assert "Backend Python 2" in text
+
+
+def test_empty_search_adds_warning_and_day_continues():
+    first = resolve_searches(TWO_SEARCHES)[0].keywords
+    source = FakeSource(
+        [],
+        results=[
+            SearchResult(cards=(), skipped=()),
+            SearchResult(cards=(card("1"),), skipped=()),
+        ],
+    )
+    result, _, writer, _ = run(source, criteria=TWO_SEARCHES)
+
+    assert [(w.kind, w.missing) for w in result.warnings] == [("empty_search", ())]
+    assert result.warnings[0].subject == first
+    assert [e.job_id for e in result.top] == ["1"]
+    assert writer.results == [result]
+
+
+def test_all_searches_empty_raises_page_structure():
+    source = FakeSource([])
+    writer = FakeWriter()
+    store = MemoryStore()
+
+    with pytest.raises(PageStructureError) as raised:
+        run(source, writer=writer, store=store)
+
+    assert raised.value.code == "PAGE_STRUCTURE"
+    assert [d.field for d in raised.value.details] == ["cards"]
+    assert writer.results == []
+    assert store.records == {}
+    assert source.opened == []
+
+
+def test_broken_job_is_skipped_with_warning():
+    source = FakeSource([card("1"), card("2")], broken_jobs={"1"})
+    result, store, writer, scorer = run(source)
+
+    assert [(w.kind, w.subject, w.missing) for w in result.warnings] == [
+        ("skipped_job", "Backend Python 1 (1)", ("description",))
+    ]
+    assert result.opened == 1
+    assert [e.job_id for e in result.top] == ["2"]
+    assert set(store.records) == {"2"}
+    assert [c[0] for c in scorer.calls] == ["2"]
+    assert writer.results == [result]
+
+
+def test_limit_reached_is_not_a_broken_job():
+    source = FakeSource([card("1"), card("2"), card("3")], broken_jobs={"1"}, open_limit_at="3")
+    result, _, _, _ = run(source)
+
+    assert result.limits_reached == ("max_jobs_opened",)
+    assert [w.kind for w in result.warnings] == ["skipped_job"]
+    assert [e.job_id for e in result.top] == ["2"]
+
+
+def test_limit_after_only_broken_jobs_still_raises_page_structure():
+    source = FakeSource([card("1"), card("2")], broken_jobs={"1"}, open_limit_at="2")
+
+    with pytest.raises(PageStructureError):
+        run(source)
+
+
+def test_all_opened_jobs_broken_raises_page_structure():
+    source = FakeSource([card("1"), card("2")], broken_jobs={"1", "2"})
+    writer = FakeWriter()
+    store = MemoryStore()
+
+    with pytest.raises(PageStructureError) as raised:
+        run(source, writer=writer, store=store)
+
+    assert raised.value.code == "PAGE_STRUCTURE"
+    assert [d.field for d in raised.value.details] == ["description"]
+    assert writer.results == []
+    assert store.records == {}
+
+
+def test_unreadable_company_scores_without_signals():
+    source = FakeSource([card("1"), card("2")], broken_companies={"1"})
+    result, store, _, scorer = run(source)
+
+    assert source.company_calls == ["1", "2"]
+    assert scorer.calls[0] == ("1", CompanySignals())
+    assert scorer.calls[1] == ("2", CompanySignals(verified=True))
+    assert [(w.kind, w.subject, w.missing) for w in result.warnings] == [
+        ("company_unreadable", "Backend Python 1 (1)", ("name",))
+    ]
+    assert [e.job_id for e in result.top] == ["1", "2"]
+    assert set(store.records) == {"1", "2"}
+
+
+def test_no_company_readable_does_not_stop_day():
+    source = FakeSource([card("1"), card("2")], broken_companies={"1", "2"})
+    result, _, writer, scorer = run(source)
+
+    assert [w.kind for w in result.warnings] == ["company_unreadable"] * 2
+    assert [c[1] for c in scorer.calls] == [CompanySignals(), CompanySignals()]
+    assert len(result.top) == 2
+    assert writer.results == [result]
+
+
+def test_skipped_cards_from_source_reach_result_warnings():
+    skipped = RunWarning("skipped_card", "python", ("title",))
+    source = FakeSource([], results=[SearchResult(cards=(card("1"),), skipped=(skipped,))])
+    result, _, _, _ = run(source)
+
+    assert result.warnings == (skipped,)
