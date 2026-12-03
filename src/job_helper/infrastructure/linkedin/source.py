@@ -5,6 +5,7 @@ from typing import Any
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
+from job_helper.application import RunWarning, SearchResult
 from job_helper.domain.criteria import Limits, ResolvedSearch
 from job_helper.domain.models import CompanySignals, JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
@@ -53,13 +54,16 @@ class LinkedInJobSource:
     def _evaluate(self, script: str) -> Any:
         return self._page.evaluate(script)
 
-    def search(self, search: ResolvedSearch) -> list[JobPosting]:
+    def search(self, search: ResolvedSearch) -> SearchResult:
         """Escribe la búsqueda con ritmo humano, filtra por ubicación y lee las tarjetas.
 
         La caja de LinkedIn recibe las palabras clave y las modalidades en un solo texto
         («Backend Python remote or hybrid»). Después se recargan los resultados con ese
         texto y el `geoId` en la URL: LinkedIn ignora la ubicación escrita y, tras Enter, no
         siempre deja el texto en la URL.
+
+        Una tarjeta sin campo obligatorio se salta con un aviso. Si todas las tarjetas
+        leídas están rotas, falla con `PageStructureError`.
         """
         self._goto(JOBS_HOME)
         box = self._page.locator(KEYWORDS_BOX)
@@ -78,7 +82,18 @@ class LinkedInJobSource:
         self._goto(with_search_filters(self._page.url, text, search.geo_id))
         raw_cards = self._evaluate(CARDS_SCRIPT) or []
         cards = raw_cards[: self._limits.max_cards_per_search]
-        return [parse_card(raw) for raw in cards]
+        parsed: list[JobPosting] = []
+        skipped: list[RunWarning] = []
+        for raw in cards:
+            try:
+                parsed.append(parse_card(raw))
+            except PageStructureError as error:
+                missing = tuple(detail.field for detail in error.details if detail.field)
+                skipped.append(RunWarning("skipped_card", search.keywords, missing))
+        if skipped and not parsed:
+            fields = sorted({name for warning in skipped for name in warning.missing})
+            raise PageStructureError("tarjeta de resultados", fields)
+        return SearchResult(cards=tuple(parsed), skipped=tuple(skipped))
 
     def open_job(self, posting: JobPosting) -> JobPosting:
         """Abre la oferta y la completa con su detalle. Cuenta contra `max_jobs_opened`."""

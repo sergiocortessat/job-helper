@@ -14,10 +14,10 @@ from job_helper.application.daily_steps import (
     to_ranked,
 )
 from job_helper.application.ports import JobSource, Scorer, SeenStore, ShortlistWriter
-from job_helper.application.results import DailyResult, Discard, ScoreFailure
+from job_helper.application.results import DailyResult, Discard, RunWarning, ScoreFailure
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import CompanySignals, JobPosting, RankedJob
-from job_helper.shared.errors import InvalidScoreError, LimitReachedError
+from job_helper.shared.errors import InvalidScoreError, LimitReachedError, PageStructureError
 
 
 class DailyState(TypedDict):
@@ -33,6 +33,7 @@ class DailyState(TypedDict):
     duplicates: int
     limits_reached: list[str]
     score_errors: list[ScoreFailure]
+    warnings: list[RunWarning]
     result: DailyResult | None
 
 
@@ -48,8 +49,17 @@ def _initial_state() -> DailyState:
         duplicates=0,
         limits_reached=[],
         score_errors=[],
+        warnings=[],
         result=None,
     )
+
+
+def _missing_fields(error: PageStructureError) -> tuple[str, ...]:
+    return tuple(detail.field for detail in error.details if detail.field)
+
+
+def _job_subject(posting: JobPosting) -> str:
+    return f"{posting.title} ({posting.job_id})"
 
 
 def _with_limit(limits: list[str], error: LimitReachedError) -> list[str]:
@@ -70,9 +80,18 @@ def build_daily_graph(
 
     def search(state: DailyState) -> dict[str, Any]:
         cards: list[JobPosting] = []
+        warnings = list(state["warnings"])
+        searches = 0
         for resolved in resolve_searches(criteria):
-            cards.extend(source.search(resolved))
-        return {"cards": cards}
+            searches += 1
+            found = source.search(resolved)
+            cards.extend(found.cards)
+            warnings.extend(found.skipped)
+            if not found.cards and not found.skipped:
+                warnings.append(RunWarning("empty_search", resolved.keywords, ()))
+        if searches and not cards:
+            raise PageStructureError("resultados de búsqueda", ["cards"])
+        return {"cards": cards, "warnings": warnings}
 
     def dedupe(state: DailyState) -> dict[str, Any]:
         fresh = new_cards(state["cards"], store)
@@ -90,22 +109,42 @@ def build_daily_graph(
         opened: list[JobPosting] = []
         discards = list(state["discards"])
         limits = list(state["limits_reached"])
+        warnings = list(state["warnings"])
+        attempts = 0
+        broken_fields: set[str] = set()
+        broken = 0
         for card in state["candidates"]:
             try:
                 posting = source.open_job(card)
             except LimitReachedError as error:
                 limits = _with_limit(limits, error)
                 break
+            except PageStructureError as error:
+                attempts += 1
+                broken += 1
+                missing = _missing_fields(error)
+                broken_fields.update(missing)
+                warnings.append(RunWarning("skipped_job", _job_subject(card), missing))
+                continue
+            attempts += 1
             discard = full_exclusion(posting, criteria, store, run_at)
             if discard is None:
                 opened.append(posting)
             else:
                 discards.append(discard)
-        return {"opened": opened, "discards": discards, "limits_reached": limits}
+        if attempts and broken == attempts:
+            raise PageStructureError("detalle de la oferta", sorted(broken_fields))
+        return {
+            "opened": opened,
+            "discards": discards,
+            "limits_reached": limits,
+            "warnings": warnings,
+        }
 
     def company(state: DailyState) -> dict[str, Any]:
         signals: dict[str, CompanySignals] = {}
         limits = list(state["limits_reached"])
+        warnings = list(state["warnings"])
         limit_hit = False
         for posting in state["opened"]:
             if limit_hit:
@@ -117,7 +156,12 @@ def build_daily_graph(
                 limits = _with_limit(limits, error)
                 limit_hit = True
                 signals[posting.job_id] = CompanySignals()
-        return {"signals": signals, "limits_reached": limits}
+            except PageStructureError as error:
+                signals[posting.job_id] = CompanySignals()
+                warnings.append(
+                    RunWarning("company_unreadable", _job_subject(posting), _missing_fields(error))
+                )
+        return {"signals": signals, "limits_reached": limits, "warnings": warnings}
 
     def score(state: DailyState) -> dict[str, Any]:
         ranked: list[RankedJob] = []
@@ -144,6 +188,7 @@ def build_daily_graph(
             duplicates=state["duplicates"],
             limits_reached=state["limits_reached"],
             score_errors=state["score_errors"],
+            warnings=state["warnings"],
         )
         writer.write(result)
         return {"result": result}

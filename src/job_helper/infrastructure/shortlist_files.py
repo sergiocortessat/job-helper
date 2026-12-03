@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from job_helper.application.results import DailyResult, ShortlistEntry
+from job_helper.application.results import DailyResult, ShortlistEntry, warning_lines
 
 _SCORE_LABELS: tuple[tuple[str, str], ...] = (
     ("stack", "Stack"),
@@ -28,6 +28,10 @@ class MarkdownShortlistWriter:
         if not path.exists():
             lines += [f"# Shortlist {result.run_at:%Y-%m-%d}", ""]
         lines += [f"## {result.run_at:%H:%M}", ""]
+        if result.warnings:
+            lines += ["### Avisos", ""]
+            lines += [f"- {line}" for line in warning_lines(result.warnings)]
+            lines.append("")
         if not result.top:
             lines += [
                 f"Ninguna oferta nueva llegó al umbral de {result.min_score:g} puntos.",

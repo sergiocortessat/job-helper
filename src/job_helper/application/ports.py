@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.application.results import DailyResult
+from job_helper.application.results import DailyResult, SearchResult
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import CompanySignals, JobPosting, SubScores
 
@@ -30,8 +30,8 @@ class SeenStore(Protocol):
 class JobSource(Protocol):
     """Fuente de ofertas de empleo."""
 
-    def search(self, search: ResolvedSearch) -> list[JobPosting]:
-        """Devuelve las tarjetas de la búsqueda, hasta `limits.max_cards_per_search`."""
+    def search(self, search: ResolvedSearch) -> SearchResult:
+        """Devuelve las tarjetas (hasta `limits.max_cards_per_search`) y los avisos."""
         ...
 
     def open_job(self, posting: JobPosting) -> JobPosting:

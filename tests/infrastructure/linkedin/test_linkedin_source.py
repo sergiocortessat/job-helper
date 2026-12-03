@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Error as PlaywrightError
 
+from job_helper.application import RunWarning, SearchResult
 from job_helper.application.ports import JobSource
 from job_helper.domain.criteria import IntRange, Limits, LongPause, Pacing, ResolvedSearch
 from job_helper.domain.models import CompanySignals, JobPosting
@@ -148,7 +149,7 @@ def test_search_types_then_filters_by_geo_id() -> None:
 
     result = source.search(_search(("remote", "hybrid")))
 
-    assert [p.job_id for p in result] == ["1"]
+    assert [p.job_id for p in result.cards] == ["1"]
     kinds = [e[0] for e in events]
     # Orden: escribir -> pausa -> Enter -> esperar resultados -> URL con el texto y geoId
     first_type = kinds.index("type")
@@ -192,7 +193,36 @@ def test_search_caps_cards() -> None:
 
     result = source.search(_search())
 
-    assert [p.job_id for p in result] == ["1", "2", "3"]
+    assert [p.job_id for p in result.cards] == ["1", "2", "3"]
+
+
+def test_search_skips_broken_card() -> None:
+    events: list[tuple[Any, ...]] = []
+    broken = {**_card(2), "title": None}
+    source = _source(FakePage(events, cards=[_card(1), broken, _card(3)]), events)
+
+    result = source.search(_search())
+
+    assert [p.job_id for p in result.cards] == ["1", "3"]
+    assert result.skipped == (RunWarning("skipped_card", "py", ("title",)),)
+
+
+def test_search_all_cards_broken_raises_page_structure() -> None:
+    events: list[tuple[Any, ...]] = []
+    cards = [{**_card(1), "title": None}, {**_card(2), "company": None}]
+    source = _source(FakePage(events, cards=cards), events)
+
+    with pytest.raises(PageStructureError) as raised:
+        source.search(_search())
+
+    assert {d.field for d in raised.value.details} == {"title", "company"}
+
+
+def test_search_without_cards_returns_empty_result_without_warning() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, cards=[]), events)
+
+    assert source.search(_search()) == SearchResult(cards=(), skipped=())
 
 
 def test_open_job_limit() -> None:

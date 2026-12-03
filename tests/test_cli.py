@@ -65,6 +65,7 @@ def _result(**changes: object) -> DailyResult:
         "duplicates": 0,
         "limits_reached": (),
         "score_errors": (),
+        "warnings": (),
     }
     values.update(changes)
     return DailyResult(**values)  # type: ignore[arg-type]

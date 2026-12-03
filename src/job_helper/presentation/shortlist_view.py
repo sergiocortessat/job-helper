@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from job_helper.application import DailyResult
+from job_helper.application import DailyResult, warning_lines
 from job_helper.shared.errors import JobHelperError
 
 _SCORE_COLUMNS = (
@@ -82,6 +82,9 @@ def shortlist_markdown(result: DailyResult) -> str:
         )
     else:
         lines.append("- Fallos de puntuación: ninguno")
+    if result.warnings:
+        lines.extend(["", "### Avisos", ""])
+        lines.extend(f"- {_cell(line)}" for line in warning_lines(result.warnings))
     return "\n".join(lines)
 
 

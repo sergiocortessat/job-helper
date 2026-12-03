@@ -9,6 +9,7 @@ from job_helper.application.ports import SeenStore
 from job_helper.application.results import (
     DailyResult,
     Discard,
+    RunWarning,
     ScoreFailure,
     ShortlistEntry,
 )
@@ -104,6 +105,7 @@ def finish(
     duplicates: int,
     limits_reached: Sequence[str],
     score_errors: Sequence[ScoreFailure],
+    warnings: Sequence[RunWarning],
 ) -> DailyResult:
     """Aplica el ranking y construye el resultado del día."""
     top = tuple(_entry(job) for job in rank(ranked, criteria.thresholds))
@@ -117,6 +119,7 @@ def finish(
         duplicates=duplicates,
         limits_reached=tuple(limits_reached),
         score_errors=tuple(score_errors),
+        warnings=tuple(warnings),
     )
 
 

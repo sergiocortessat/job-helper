@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from job_helper import bootstrap
-from job_helper.application.results import DailyResult
+from job_helper.application.results import DailyResult, SearchResult
+from job_helper.domain.models import JobPosting
 from job_helper.shared.errors import (
     BrowserUnavailableError,
     ConfigNotFoundError,
@@ -215,7 +216,16 @@ class EmptySource:
         self.page = page
 
     def search(self, search):
-        return []
+        card = JobPosting(
+            job_id="1",
+            title="Desarrollador PHP",
+            company="Nubes Ficticias de Valencia S.L.",
+            location="Valencia, España",
+            workplace="remote",
+            is_repost=False,
+            url="https://example.com/jobs/1",
+        )
+        return SearchResult(cards=(card,), skipped=())
 
     def open_job(self, posting):
         raise AssertionError("no debería abrir ofertas")
