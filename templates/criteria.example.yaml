@@ -1,16 +1,21 @@
 # Criterios de ejemplo para una persona ficticia (Irene Valdecasas Mur).
 # Copia este fichero a config/criteria.yaml y ajústalo a tu búsqueda.
 
-# Cada ubicación de una búsqueda se compara con el nombre y los alias de
-# estos grupos; si casa, se buscan las ubicaciones de LinkedIn del grupo.
-# Si no casa con ninguno, se usa el texto tal cual.
+# Cada ubicación de una búsqueda tiene que ser el nombre o un alias de uno de
+# estos grupos (sin importar mayúsculas ni tildes). LinkedIn solo filtra la
+# ubicación por geo_id: es el número que aparece como geoId=... en la URL de sus
+# resultados al elegir esa ubicación. Un grupo con varios geo_id hace una
+# búsqueda por cada uno.
 locations:
   europa:
     aliases: [Europa, Europe, EU, UE, Unión Europea, European Union, EMEA]
-    linkedin: European Union
+    geo_id: 91000000
   polonia:
     aliases: [Polonia, Poland, Polska]
-    linkedin: Poland
+    geo_id: 105072130
+  espana:
+    aliases: [España, Spain]
+    geo_id: 105646813
 
 searches:
   - keywords: "Backend Python"

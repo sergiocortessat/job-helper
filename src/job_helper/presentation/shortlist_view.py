@@ -1,0 +1,116 @@
+"""Vistas en markdown del resultado del día para el notebook."""
+
+from collections.abc import Sequence
+
+from job_helper.application import DailyResult
+from job_helper.shared.errors import JobHelperError
+
+_SCORE_COLUMNS = (
+    ("stack", "Stack"),
+    ("seniority", "Seniority"),
+    ("workplace_location", "Modalidad y lugar"),
+    ("salary", "Salario"),
+    ("company_trust", "Confianza"),
+    ("company_size", "Tamaño"),
+)
+
+
+def _cell(text: object) -> str:
+    """Escapa lo que rompe una fila de tabla: `|` y los saltos de línea."""
+    return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def _score(value: float | None) -> str:
+    return "—" if value is None else f"{value:.1f}"
+
+
+def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join("---" for _ in header) + " |",
+    ]
+    lines.extend("| " + " | ".join(row) + " |" for row in rows)
+    return lines
+
+
+def checks_markdown(problems: Sequence[str]) -> str:
+    """Lista los problemas de arranque o dice que todo está listo."""
+    if not problems:
+        return "Todo está listo."
+    return "\n".join(["**Antes de ejecutar:**", "", *(f"- {_cell(item)}" for item in problems)])
+
+
+def shortlist_markdown(result: DailyResult) -> str:
+    """Muestra el top del día, los motivos de cada oferta y el resumen."""
+    lines = [f"## Top del {result.run_at:%Y-%m-%d %H:%M}", ""]
+    if not result.top:
+        lines.append("No hay ofertas en el top.")
+    else:
+        header = ["Puesto", "Empresa", "Total", *(label for _, label in _SCORE_COLUMNS), "Enlace"]
+        rows = [
+            [
+                f"{position}. {_cell(entry.title)}",
+                _cell(entry.company),
+                f"{entry.total:.2f}",
+                *(_score(entry.scores.get(name)) for name, _ in _SCORE_COLUMNS),
+                f"[abrir]({entry.url})",
+            ]
+            for position, entry in enumerate(result.top, start=1)
+        ]
+        lines.extend(_table(header, rows))
+        lines.extend(["", "### Motivos"])
+        for position, entry in enumerate(result.top, start=1):
+            lines.extend(["", f"**{position}. {_cell(entry.title)} ({_cell(entry.company)})**", ""])
+            lines.extend(f"- {name}: {_cell(reason)}" for name, reason in entry.reasons.items())
+    limits = ", ".join(result.limits_reached) if result.limits_reached else "ninguno"
+    lines.extend(
+        [
+            "",
+            "### Resumen",
+            "",
+            f"- Ofertas abiertas: {result.opened}",
+            f"- Ya vistas (saltadas): {result.already_seen}",
+            f"- Duplicados: {result.duplicates}",
+            f"- Límites alcanzados: {_cell(limits)}",
+        ]
+    )
+    if result.score_errors:
+        lines.append(f"- Fallos de puntuación: {len(result.score_errors)}")
+        lines.extend(
+            f"  - {_cell(failure.title)} ({_cell(failure.job_id)}): {_cell(failure.code)}"
+            for failure in result.score_errors
+        )
+    else:
+        lines.append("- Fallos de puntuación: ninguno")
+    return "\n".join(lines)
+
+
+def discards_markdown(result: DailyResult) -> str:
+    """Muestra una tabla con las ofertas descartadas, la fase, la regla y el término."""
+    lines = ["## Descartes", ""]
+    if not result.discards:
+        lines.append("No hay descartes.")
+        return "\n".join(lines)
+    rows = [
+        [
+            f"{_cell(item.title)} ({_cell(item.company)})",
+            _cell(item.phase),
+            _cell(item.rule),
+            _cell(item.matched),
+        ]
+        for item in result.discards
+    ]
+    lines.extend(_table(["Oferta", "Fase", "Regla", "Término"], rows))
+    return "\n".join(lines)
+
+
+def error_markdown(error: JobHelperError) -> str:
+    """Muestra el código, el mensaje y los detalles de un error, sin traza."""
+    message = str(error.args[0]) if error.args else ""
+    lines = [f"**Error `{error.code}`:** {_cell(message)}"]
+    if error.details:
+        lines.append("")
+        for detail in error.details:
+            field = detail.field if detail.field is not None else "(raíz)"
+            lines.append(f"- {_cell(field)}: {_cell(detail.message)}")
+    return "\n".join(lines)

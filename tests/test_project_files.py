@@ -88,7 +88,7 @@ def test_env_example_keys():
     values = read_env_example()
 
     assert values.get("OLLAMA_BASE_URL")
-    assert values["OLLAMA_MODEL"] == "qwen3.5:9b"
+    assert values["OLLAMA_MODEL"] == "llama3.2:latest"
     assert values["CHROME_CDP_URL"] == "http://127.0.0.1:9222"
 
 

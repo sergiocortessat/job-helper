@@ -14,18 +14,17 @@ from job_helper.infrastructure.linkedin.selectors import (
     COMPANY_SCRIPT,
     DETAIL_SCRIPT,
     KEYWORDS_BOX,
-    LOCATION_BOX,
 )
 from job_helper.infrastructure.linkedin.urls import (
     JOBS_HOME,
+    RESULTS_URL,
     company_about_url,
     is_login_wall,
     job_url,
-    with_workplace_filter,
+    search_text,
+    with_search_filters,
 )
 from job_helper.shared.errors import LimitReachedError, LoginRequiredError, PageStructureError
-
-RESULTS_URL_PATTERN = "**/jobs/search*"
 
 
 class LinkedInJobSource:
@@ -55,26 +54,28 @@ class LinkedInJobSource:
         return self._page.evaluate(script)
 
     def search(self, search: ResolvedSearch) -> list[JobPosting]:
-        """Escribe la búsqueda con ritmo humano, filtra por modalidad y lee las tarjetas."""
+        """Escribe la búsqueda con ritmo humano, filtra por ubicación y lee las tarjetas.
+
+        La caja de LinkedIn recibe las palabras clave y las modalidades en un solo texto
+        («Backend Python remote or hybrid»). Después se recargan los resultados con ese
+        texto y el `geoId` en la URL: LinkedIn ignora la ubicación escrita y, tras Enter, no
+        siempre deja el texto en la URL.
+        """
         self._goto(JOBS_HOME)
-        keywords = self._page.locator(KEYWORDS_BOX)
-        keywords.click()
-        keywords.fill("")
-        self._pacer.type_text(keywords, search.keywords)
+        box = self._page.locator(KEYWORDS_BOX)
+        box.click()
+        box.fill("")
+        text = search_text(search.keywords, search.workplace)
+        self._pacer.type_text(box, text)
         self._pacer.pause()
-        location = self._page.locator(LOCATION_BOX)
-        location.click()
-        location.fill("")
-        self._pacer.type_text(location, search.location)
-        self._pacer.pause()
-        location.press("Enter")
+        box.press("Enter")
         try:
-            self._page.wait_for_url(RESULTS_URL_PATTERN)
+            self._page.wait_for_url(RESULTS_URL)
         except PlaywrightError as error:
             self._check_login()
             raise PageStructureError("resultados de búsqueda", ["results_url"]) from error
         self._check_login()
-        self._goto(with_workplace_filter(self._page.url, search.workplace))
+        self._goto(with_search_filters(self._page.url, text, search.geo_id))
         raw_cards = self._evaluate(CARDS_SCRIPT) or []
         cards = raw_cards[: self._limits.max_cards_per_search]
         return [parse_card(raw) for raw in cards]

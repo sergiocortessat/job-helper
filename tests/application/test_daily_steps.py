@@ -1,0 +1,217 @@
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from job_helper.application.daily_steps import (
+    card_exclusion,
+    finish,
+    full_exclusion,
+    new_cards,
+    to_ranked,
+)
+from job_helper.application.results import DailyResult, Discard, ScoreFailure
+from job_helper.domain.criteria import Criteria
+from job_helper.domain.models import JobPosting, RankedJob, SubScores
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = ROOT / "templates" / "criteria.example.yaml"
+CRITERIA = Criteria.model_validate(yaml.safe_load(TEMPLATE.read_text(encoding="utf-8")))
+RUN_AT = datetime(2026, 12, 2, 9, 30, tzinfo=UTC)
+
+BASE = {
+    "job_id": "1",
+    "title": "Backend Python",
+    "company": "Nubes Ficticias de Valencia S.L.",
+    "location": "Valencia, Comunidad Valenciana, España",
+    "workplace": "hybrid",
+    "is_repost": False,
+    "url": "https://example.com/jobs/1",
+}
+
+
+def posting(**changes) -> JobPosting:
+    return JobPosting(**{**BASE, **changes})
+
+
+class MemoryStore:
+    def __init__(self, seen=()):
+        self.seen = set(seen)
+        self.records = {}
+
+    def is_seen(self, job_id):
+        return job_id in self.seen or job_id in self.records
+
+    def record(self, job_id, *, score, excluded_rule, seen_at):
+        self.records[job_id] = (score, excluded_rule, seen_at)
+
+
+def subscores(**changes) -> SubScores:
+    values = {
+        "stack": 8,
+        "seniority": 8,
+        "workplace_location": 8,
+        "salary": 8,
+        "company_trust": 8,
+        "company_size": 8,
+        "reasons": {"stack": "encaja"},
+    }
+    return SubScores(**{**values, **changes})
+
+
+def test_new_cards_skips_seen_and_duplicates():
+    store = MemoryStore(seen={"2"})
+    cards = [
+        posting(job_id="1"),
+        posting(job_id="2"),
+        posting(job_id="1", title="Repetida"),
+        posting(job_id="3"),
+    ]
+
+    result = new_cards(cards, store)
+
+    assert [c.job_id for c in result.kept] == ["1", "3"]
+    assert result.kept[0].title == "Backend Python"
+    assert result.already_seen == 1
+    assert result.duplicates == 1
+    assert store.records == {}
+
+
+def test_new_cards_without_history_keeps_all():
+    result = new_cards([posting(job_id="1"), posting(job_id="2")], MemoryStore())
+
+    assert [c.job_id for c in result.kept] == ["1", "2"]
+    assert (result.already_seen, result.duplicates) == (0, 0)
+
+
+def test_card_exclusion_records_rule():
+    store = MemoryStore()
+    ok = posting(job_id="1")
+    bad = posting(job_id="2", title="Desarrollador PHP")
+
+    candidates, discards = card_exclusion([ok, bad], CRITERIA, store, RUN_AT)
+
+    assert candidates == [ok]
+    assert discards == [
+        Discard(
+            job_id="2",
+            title="Desarrollador PHP",
+            company=bad.company,
+            phase="card",
+            rule="title_keywords",
+            matched="PHP",
+        )
+    ]
+    assert store.records == {"2": (None, "title_keywords", RUN_AT)}
+
+
+def test_full_exclusion_records_rule():
+    store = MemoryStore()
+    bad = posting(job_id="2", description="Alemán imprescindible.")
+
+    discard = full_exclusion(bad, CRITERIA, store, RUN_AT)
+
+    assert discard is not None
+    assert (discard.phase, discard.rule, discard.matched) == ("full", "languages", "alemán")
+    assert store.records == {"2": (None, "languages", RUN_AT)}
+
+
+def test_full_exclusion_returns_none_and_records_nothing():
+    store = MemoryStore()
+
+    assert (
+        full_exclusion(posting(description="FastAPI y PostgreSQL."), CRITERIA, store, RUN_AT)
+        is None
+    )
+    assert store.records == {}
+
+
+def test_to_ranked_records_total():
+    store = MemoryStore()
+    job = posting(salary_text="40.000 EUR")
+
+    ranked = to_ranked(job, subscores(), CRITERIA, store, RUN_AT)
+
+    assert isinstance(ranked, RankedJob)
+    assert ranked.total == pytest.approx(80.0)
+    assert ranked.posting == job
+    assert store.records == {"1": (pytest.approx(80.0), None, RUN_AT)}
+
+
+def test_to_ranked_drops_salary_without_salary_text():
+    store = MemoryStore()
+    scores = subscores(salary=0, stack=10)
+    job = posting(salary_text=None)
+
+    ranked = to_ranked(job, scores, CRITERIA, store, RUN_AT)
+
+    assert ranked.subscores.salary is None
+    expected = 10 * (35 * 10 + 20 * 8 + 15 * 8 + 10 * 8 + 8 * 8) / 88
+    assert ranked.total == pytest.approx(expected)
+    assert store.records["1"][0] == pytest.approx(expected)
+    assert scores.salary == 0
+
+
+def _ranked(job_id: str, total: float) -> RankedJob:
+    return RankedJob(
+        posting=posting(job_id=job_id, title=f"T{job_id}", url=f"https://example.com/{job_id}"),
+        total=total,
+        subscores=subscores(salary=None),
+    )
+
+
+def _finish(ranked, **changes) -> DailyResult:
+    args = {
+        "criteria": CRITERIA,
+        "run_at": RUN_AT,
+        "discards": [],
+        "opened": 4,
+        "already_seen": 2,
+        "duplicates": 1,
+        "limits_reached": ["limits.max_company_pages"],
+        "score_errors": [ScoreFailure("9", "X", "INVALID_SCORE")],
+    }
+    return finish(ranked, **{**args, **changes})
+
+
+def test_finish_ranks_top():
+    ranked = [_ranked(str(n), t) for n, t in enumerate([70, 90, 60, 80, 66, 65, 99], start=1)]
+
+    result = _finish(ranked)
+
+    assert [e.job_id for e in result.top] == ["7", "2", "4", "1", "5"]
+    assert [e.total for e in result.top] == [99, 90, 80, 70, 66]
+    assert result.min_score == CRITERIA.thresholds.min_score
+    first = result.top[0]
+    assert first.title == "T7"
+    assert first.url == "https://example.com/7"
+    assert list(first.scores) == [
+        "stack",
+        "seniority",
+        "workplace_location",
+        "salary",
+        "company_trust",
+        "company_size",
+    ]
+    assert first.scores["salary"] is None
+    assert first.scores["stack"] == 8
+    assert first.reasons == {"stack": "encaja"}
+
+
+def test_finish_carries_counters_as_tuples():
+    discard = Discard("2", "t", "c", "card", "companies", "x")
+
+    result = _finish([_ranked("1", 90)], discards=[discard])
+
+    assert result.run_at == RUN_AT
+    assert result.discards == (discard,)
+    assert (result.opened, result.already_seen, result.duplicates) == (4, 2, 1)
+    assert result.limits_reached == ("limits.max_company_pages",)
+    assert result.score_errors == (ScoreFailure("9", "X", "INVALID_SCORE"),)
+
+
+def test_finish_without_passing_jobs_gives_empty_top():
+    result = _finish([_ranked("1", 10)])
+
+    assert result.top == ()

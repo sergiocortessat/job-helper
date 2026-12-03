@@ -1,0 +1,153 @@
+"""Reglas del día como funciones puras: el histórico y la hora entran por parámetro."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from job_helper.application.ports import SeenStore
+from job_helper.application.results import (
+    DailyResult,
+    Discard,
+    ScoreFailure,
+    ShortlistEntry,
+)
+from job_helper.domain.criteria import Criteria
+from job_helper.domain.exclusions import find_exclusion
+from job_helper.domain.models import JobPosting, RankedJob, SubScores
+from job_helper.domain.rubric import rank, weighted_total
+
+_SCORE_NAMES: tuple[str, ...] = (
+    "stack",
+    "seniority",
+    "workplace_location",
+    "salary",
+    "company_trust",
+    "company_size",
+)
+
+
+@dataclass(frozen=True)
+class NewCards:
+    """Tarjetas que quedan tras quitar las vistas y las repetidas."""
+
+    kept: tuple[JobPosting, ...]
+    already_seen: int
+    duplicates: int
+
+
+def new_cards(cards: Sequence[JobPosting], store: SeenStore) -> NewCards:
+    """Quita las tarjetas ya vistas y las repetidas en la ejecución (se queda la primera)."""
+    kept: list[JobPosting] = []
+    in_run: set[str] = set()
+    already_seen = 0
+    duplicates = 0
+    for card in cards:
+        if store.is_seen(card.job_id):
+            already_seen += 1
+        elif card.job_id in in_run:
+            duplicates += 1
+        else:
+            in_run.add(card.job_id)
+            kept.append(card)
+    return NewCards(tuple(kept), already_seen, duplicates)
+
+
+def card_exclusion(
+    cards: Sequence[JobPosting],
+    criteria: Criteria,
+    store: SeenStore,
+    run_at: datetime,
+) -> tuple[list[JobPosting], list[Discard]]:
+    """Aplica la exclusión a tarjetas sin abrir y registra cada descarte."""
+    candidates: list[JobPosting] = []
+    discards: list[Discard] = []
+    for card in cards:
+        discard = _exclude(card, criteria, store, run_at, "card")
+        if discard is None:
+            candidates.append(card)
+        else:
+            discards.append(discard)
+    return candidates, discards
+
+
+def full_exclusion(
+    posting: JobPosting, criteria: Criteria, store: SeenStore, run_at: datetime
+) -> Discard | None:
+    """Aplica la exclusión a una oferta abierta y registra el descarte, si lo hay."""
+    return _exclude(posting, criteria, store, run_at, "full")
+
+
+def to_ranked(
+    posting: JobPosting,
+    subscores: SubScores,
+    criteria: Criteria,
+    store: SeenStore,
+    run_at: datetime,
+) -> RankedJob:
+    """Calcula el total ponderado y registra la oferta con su puntuación."""
+    if posting.salary_text is None:
+        subscores = subscores.model_copy(update={"salary": None})
+    total = weighted_total(subscores, criteria.rubric.weights)
+    store.record(posting.job_id, score=total, excluded_rule=None, seen_at=run_at)
+    return RankedJob(posting=posting, total=total, subscores=subscores)
+
+
+def finish(
+    ranked: Sequence[RankedJob],
+    *,
+    criteria: Criteria,
+    run_at: datetime,
+    discards: Sequence[Discard],
+    opened: int,
+    already_seen: int,
+    duplicates: int,
+    limits_reached: Sequence[str],
+    score_errors: Sequence[ScoreFailure],
+) -> DailyResult:
+    """Aplica el ranking y construye el resultado del día."""
+    top = tuple(_entry(job) for job in rank(ranked, criteria.thresholds))
+    return DailyResult(
+        run_at=run_at,
+        min_score=criteria.thresholds.min_score,
+        top=top,
+        discards=tuple(discards),
+        opened=opened,
+        already_seen=already_seen,
+        duplicates=duplicates,
+        limits_reached=tuple(limits_reached),
+        score_errors=tuple(score_errors),
+    )
+
+
+def _exclude(
+    posting: JobPosting,
+    criteria: Criteria,
+    store: SeenStore,
+    run_at: datetime,
+    phase: Literal["card", "full"],
+) -> Discard | None:
+    exclusion = find_exclusion(posting, criteria)
+    if exclusion is None:
+        return None
+    store.record(posting.job_id, score=None, excluded_rule=exclusion.rule, seen_at=run_at)
+    return Discard(
+        job_id=posting.job_id,
+        title=posting.title,
+        company=posting.company,
+        phase=phase,
+        rule=exclusion.rule,
+        matched=exclusion.matched,
+    )
+
+
+def _entry(job: RankedJob) -> ShortlistEntry:
+    return ShortlistEntry(
+        job_id=job.posting.job_id,
+        title=job.posting.title,
+        company=job.posting.company,
+        url=job.posting.url,
+        total=job.total,
+        scores={name: getattr(job.subscores, name) for name in _SCORE_NAMES},
+        reasons=dict(job.subscores.reasons),
+    )

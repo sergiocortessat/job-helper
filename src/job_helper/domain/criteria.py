@@ -85,17 +85,28 @@ class Exclusions(_Frozen):
 
 
 class LocationGroup(_Frozen):
-    """Una ubicación con sus alias y las ubicaciones de LinkedIn que se buscan."""
+    """Una ubicación con sus alias y los `geoId` de LinkedIn que se buscan.
+
+    LinkedIn solo filtra la ubicación por `geoId`, un número que aparece en la URL de
+    sus resultados (`geoId=91000000` es European Union).
+    """
 
     aliases: tuple[str, ...] = ()
-    linkedin: tuple[str, ...] = Field(min_length=1)
+    geo_id: tuple[int, ...] = Field(min_length=1)
 
-    @field_validator("linkedin", mode="before")
+    @field_validator("geo_id", mode="before")
     @classmethod
-    def _linkedin_to_tuple(cls, value: object) -> object:
-        return (value,) if isinstance(value, str) else value
+    def _geo_id_to_tuple(cls, value: object) -> object:
+        return (value,) if isinstance(value, int | str) else value
 
-    @field_validator("aliases", "linkedin")
+    @field_validator("geo_id")
+    @classmethod
+    def _positive(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        if any(number <= 0 for number in value):
+            raise ValueError("un geo_id es un número positivo")
+        return value
+
+    @field_validator("aliases")
     @classmethod
     def _no_blank_text(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if any(not text.strip() for text in value):
@@ -104,10 +115,11 @@ class LocationGroup(_Frozen):
 
 
 class ResolvedSearch(_Frozen):
-    """Una búsqueda con su ubicación ya traducida a una de LinkedIn."""
+    """Una búsqueda con su ubicación ya traducida a un `geoId` de LinkedIn."""
 
     keywords: str
     location: str
+    geo_id: int
     workplace: tuple[str, ...]
 
 
@@ -115,15 +127,30 @@ def _location_key(text: str) -> str:
     return normalize(text).strip()
 
 
-def _resolve(searches: list[Search], locations: dict[str, LocationGroup]) -> list[ResolvedSearch]:
-    index: dict[str, tuple[str, ...]] = {}
+def _location_index(locations: dict[str, LocationGroup]) -> dict[str, tuple[int, ...]]:
+    index: dict[str, tuple[int, ...]] = {}
     for name, group in locations.items():
         for text in (name, *group.aliases):
-            index.setdefault(_location_key(text), group.linkedin)
+            index.setdefault(_location_key(text), group.geo_id)
+    return index
+
+
+def _unknown_locations(searches: list[Search], locations: dict[str, LocationGroup]) -> list[str]:
+    index = _location_index(locations)
+    return [search.location for search in searches if _location_key(search.location) not in index]
+
+
+def _resolve(searches: list[Search], locations: dict[str, LocationGroup]) -> list[ResolvedSearch]:
+    index = _location_index(locations)
     return [
-        ResolvedSearch(keywords=search.keywords, location=place, workplace=search.workplace)
+        ResolvedSearch(
+            keywords=search.keywords,
+            location=search.location,
+            geo_id=geo_id,
+            workplace=search.workplace,
+        )
         for search in searches
-        for place in index.get(_location_key(search.location), (search.location,))
+        for geo_id in index.get(_location_key(search.location), ())
     ]
 
 
@@ -233,6 +260,17 @@ class Criteria(_Frozen):
         return value
 
     @model_validator(mode="after")
+    def _locations_are_known(self) -> Self:
+        unknown = _unknown_locations(self.searches, self.locations)
+        if unknown:
+            names = ", ".join(repr(text) for text in unknown)
+            raise ValueError(
+                f"ubicaciones sin grupo en locations: {names}; "
+                "añade cada una como nombre o alias de un grupo con su geo_id"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _within_search_budget(self) -> Self:
         total = len(_resolve(self.searches, self.locations))
         if total > self.limits.max_searches:
@@ -243,5 +281,5 @@ class Criteria(_Frozen):
 
 
 def resolve_searches(criteria: Criteria) -> list[ResolvedSearch]:
-    """Una búsqueda por cada par (búsqueda, ubicación de LinkedIn resuelta), en orden."""
+    """Una búsqueda por cada par (búsqueda, `geoId` de su grupo), en orden."""
     return _resolve(criteria.searches, criteria.locations)

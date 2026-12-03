@@ -1,6 +1,6 @@
 # job-helper
 
-Shortlist diaria de ofertas de LinkedIn, local y con coste cero: leerá las ofertas desde tu Google Chrome por CDP y las puntuará con un modelo de Ollama en tu máquina, según tu perfil y tus criterios. El repositorio trae el entorno de arranque: proyecto de Python, Ollama, plantillas de configuración y el script que abre Chrome.
+Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde el notebook `notebooks/daily.ipynb`.
 
 La arquitectura y las rutas de cada capa están en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -30,16 +30,16 @@ docker compose up -d
 
 Levanta `ollama/ollama:0.40.19`, publicado solo en `127.0.0.1:11434`. Los modelos se guardan en `~/.ollama`, que se monta en el contenedor; si el directorio no existe, Docker lo crea y Ollama empieza sin modelos.
 
-Descarga el modelo `qwen3.5:9b`, el valor de `OLLAMA_MODEL` en `.env.example`. Si `~/.ollama` ya lo tiene, salta este paso. Con el contenedor:
+Descarga el modelo `llama3.2:latest`, el valor de `OLLAMA_MODEL` en `.env.example`. Si `~/.ollama` ya lo tiene, salta este paso. Con el contenedor:
 
 ```bash
-docker compose exec ollama ollama pull qwen3.5:9b
+docker compose exec ollama ollama pull llama3.2:latest
 ```
 
 Con Ollama nativo:
 
 ```bash
-ollama pull qwen3.5:9b
+ollama pull llama3.2:latest
 ```
 
 En macOS, Docker no da acceso a la GPU y el modelo puede ir lento. En ese caso, usa Ollama nativo en lugar del contenedor: escucha con su puerto por defecto en `http://127.0.0.1:11434`, así que `OLLAMA_BASE_URL` no cambia. El contenedor y Ollama nativo usan los dos `127.0.0.1:11434` y no pueden correr a la vez: para usar el nativo, no levantes el contenedor o páralo con `docker compose down`.
@@ -53,10 +53,17 @@ cp .env.example .env
 | Variable | Valor de ejemplo | Para qué |
 | --- | --- | --- |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Dirección de Ollama. |
-| `OLLAMA_MODEL` | `qwen3.5:9b` | Modelo que puntúa las ofertas. |
+| `OLLAMA_MODEL` | `llama3.2:latest` | Modelo que puntúa las ofertas. |
 | `CHROME_CDP_URL` | `http://127.0.0.1:9222` | Dirección de depuración remota de Chrome. |
+| `LANGSMITH_TRACING` | `true` | Activa las trazas de LangSmith. Con `false` no se envía nada. |
+| `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | Dirección de LangSmith, en su región EU. |
+| `LANGSMITH_API_KEY` | `<your-api-key>` | Clave de LangSmith. El valor de ejemplo es un marcador, no una clave. |
+| `LANGSMITH_AGENT_ID` | `job-helper` | Agente de LangSmith al que van las trazas. Se define junto con `LANGSMITH_AGENT_ENVIRONMENT`: si solo una de las dos está definida, el SDK de LangSmith avisa y no traza ([documentación de LangSmith](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
+| `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Entorno de ese agente en LangSmith. |
 
-`.env` no va a git.
+Si una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejemplo. Una variable ya definida en el entorno del proceso manda sobre la de `.env`. `.env` no va a git.
+
+> **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`.
 
 ### 4. Perfil y criterios
 
@@ -82,9 +89,11 @@ Cada entrada de `exclusions` es un término o una lista de sinónimos, por ejemp
 
 Un valor fuera de esta tabla es un error que nombra el valor y los valores aceptados. Una lista vacía (`workplace: []`) también es un error. La modalidad no descarta ofertas.
 
-La sección opcional `locations` agrupa los nombres de una misma ubicación. Cada grupo tiene `aliases` (lista de textos) y `linkedin`, un texto o una lista de textos con las ubicaciones que se buscan en LinkedIn. La `location` de cada búsqueda se compara, sin distinguir mayúsculas ni tildes, con el nombre de cada grupo y sus alias: si casa, la búsqueda se hace en las ubicaciones de `linkedin` del grupo; si no casa con ninguno, el texto va tal cual a LinkedIn. `linkedin` no puede ser una lista vacía, y un texto vacío o en blanco en `aliases` o en `linkedin` es un error de validación. Un mismo nombre o alias en dos grupos es un error. Las ubicaciones no descartan ofertas.
+La sección `locations` agrupa los nombres de una misma ubicación. Cada grupo tiene `aliases` (lista de textos) y `geo_id`, un número o una lista de números: los `geoId` con los que LinkedIn filtra la ubicación. LinkedIn ignora la ubicación escrita como texto y solo filtra por `geoId`. Para encontrar el de una ubicación, búscala una vez en LinkedIn y copia el número de `geoId=` en la URL de los resultados. La plantilla trae European Union (`91000000`), Poland (`105072130`) y Spain (`105646813`).
 
-Cada par búsqueda × ubicación de LinkedIn cuenta como una búsqueda contra `limits.max_searches`; los alias no suman. Una búsqueda cuyo grupo tiene `linkedin: [Germany, Austria]` cuenta dos. Si el total pasa del límite, la carga falla con un error que dice cuántas búsquedas suman y cuál es el límite.
+La `location` de cada búsqueda tiene que ser, sin distinguir mayúsculas ni tildes, el nombre o un alias de un grupo. Una ubicación que no está en ningún grupo es un error de validación que la nombra. `geo_id` no puede ser una lista vacía, ni contener un número que no sea positivo; un texto vacío o en blanco en `aliases` es un error. Un mismo nombre o alias en dos grupos es un error. Las ubicaciones no descartan ofertas.
+
+Cada par búsqueda × `geo_id` cuenta como una búsqueda contra `limits.max_searches`; los alias no suman. Una búsqueda cuyo grupo tiene `geo_id: [101282230, 103883259]` cuenta dos. Si el total pasa del límite, la carga falla con un error que dice cuántas búsquedas suman y cuál es el límite.
 
 `languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con marcas como `imprescindible`, `fluent` o `C1`, se descarta. Si solo lo valora como extra (`valorable`, `se valorará`, `plus`), no. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
 
@@ -109,7 +118,9 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 En la ventana que se abre, inicia sesión en LinkedIn a mano. El proyecto nunca inicia sesión por ti ni lanza el Chromium de Playwright: se conecta a este Chrome por CDP. La sesión queda guardada en el perfil dedicado.
 
-Pon la interfaz de LinkedIn en inglés. El adaptador localiza las cajas de búsqueda por su etiqueta en inglés y lee las etiquetas en inglés de las tarjetas, del detalle de la oferta y de la página de la empresa («Seniority level», «Employment type», «Industries», «Reposted», «Verified», «employees», «Founded»). Con otro idioma, la búsqueda no encuentra sus cajas, y la modalidad, la seniority, el tipo de contrato, el sector y las señales de empresa quedan sin leer.
+Pon la interfaz de LinkedIn en inglés. El adaptador localiza la caja de búsqueda por su texto de ayuda en inglés («Describe the job you want») y lee las etiquetas en inglés de las tarjetas, del detalle de la oferta y de la página de la empresa («About the job», «Full-time», «Mid-Senior level», «Reposted», «Verified page», «employees», «Founded»). Con otro idioma, la búsqueda no encuentra su caja, y la modalidad, la seniority, el tipo de contrato y las señales de empresa quedan sin leer.
+
+En la caja se escriben las palabras clave seguidas de las modalidades de la búsqueda («Backend Python remote or hybrid»): la búsqueda de LinkedIn las convierte en su filtro de modalidad. Después, el adaptador recarga los resultados con ese texto y el `geoId` de la ubicación en la URL, porque tras Enter LinkedIn no siempre deja el texto en la URL.
 
 #### Cómo usa el adaptador esta sesión
 
@@ -130,9 +141,57 @@ Las secciones `limits` y `pacing` de `criteria.yaml` gobiernan cuánto abre y a 
 
 Si la página no tiene la estructura esperada (falta un campo obligatorio de una tarjeta, la descripción de una oferta o la sección «About» de una empresa, o la búsqueda no llega a la página de resultados), el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta.
 
-El adaptador todavía no se usa desde ningún sitio: el notebook (entrega 4) lo conectará y leerá `CHROME_CDP_URL` del `.env`. La prueba contra LinkedIn real llega con él; hasta entonces, los tests usan páginas falsas y no abren navegador ni red.
+La ejecución del día (ver «6. Ejecutar el día») conecta el adaptador con la dirección de `CHROME_CDP_URL` y cierra al terminar la pestaña que abrió. Los tests usan páginas falsas y no abren navegador ni red.
 
 > **Aviso.** Automatizar LinkedIn va contra sus condiciones de uso y puede acabar en restricciones de la cuenta. El proyecto lo hace a bajo volumen, con los límites y el ritmo de `criteria.yaml` y la sesión iniciada a mano, y su uso es responsabilidad de la persona que lo ejecuta.
+
+### 6. Ejecutar el día
+
+Antes de lanzar el día tienen que estar listos:
+
+- Ollama escuchando en `OLLAMA_BASE_URL`, con el modelo de `OLLAMA_MODEL` descargado (paso 2).
+- `.env` creado (paso 3) y `config/profile.md` y `config/criteria.yaml` copiados de `templates/` (paso 4).
+- El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano (paso 5).
+
+Abre Jupyter con las dependencias del proyecto. Hay dos formas, y las dos arrancan el mismo JupyterLab:
+
+```bash
+uv run jupyter lab
+```
+
+```bash
+uv run jupyter lab notebooks/daily.ipynb
+```
+
+- `uv run jupyter lab` abre JupyterLab en el explorador de ficheros del proyecto; desde ahí abres `notebooks/daily.ipynb`.
+- `uv run jupyter lab notebooks/daily.ipynb` abre directamente ese notebook.
+
+En los dos casos, `uv run` usa el entorno del proyecto (`.venv`), así que el notebook importa `job_helper` sin instalar nada más. `jupyter lab` arranca un servidor local (normalmente en `http://localhost:8888`) y abre JupyterLab en el navegador. Abrirlo no ejecuta nada: el día se lanza al ejecutar las celdas. La terminal queda ocupada mientras JupyterLab está abierto; se cierra con `Ctrl+C` en esa terminal.
+
+Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
+
+1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
+2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
+3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 6 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados y fallos de puntuación) y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
+
+El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, lee las señales de cada empresa, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
+
+**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`, con el título y la empresa, el total, las 6 notas, los motivos y el enlace de cada oferta del top. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+
+**Histórico.** `data/seen.sqlite3` guarda cada oferta descartada o puntuada. Una oferta que está en el histórico se salta en las ejecuciones siguientes, antes de abrirla. Las ofertas que no se llegaron a abrir por un límite, y las que el modelo no pudo puntuar, no se guardan y pueden salir otro día.
+
+**Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. Al llegar a `limits.max_company_pages`, las ofertas que quedan se puntúan sin señales de empresa. El resumen nombra cada límite alcanzado.
+
+**Errores.**
+
+| Código | Qué pasa |
+| --- | --- |
+| `CONFIG_NOT_FOUND` | Falta `config/criteria.yaml` o `config/profile.md`. El detalle nombra la ruta. Detiene la ejecución. Un `criteria.yaml` que existe pero no es YAML válido o no cumple el esquema falla con `INVALID_CRITERIA` (ver paso 4). |
+| `SCORER_UNAVAILABLE` | Ollama no responde o no tiene el modelo. Detiene la ejecución. |
+| `INVALID_SCORE` | La respuesta del modelo para una oferta no cumple el esquema o se sale de 0–10. Esa oferta queda en los fallos de puntuación y el día sigue con las demás. |
+| `BROWSER_UNAVAILABLE`, `LOGIN_REQUIRED`, `PAGE_STRUCTURE` | Fallos del adaptador de LinkedIn (ver «Cómo usa el adaptador esta sesión»). Detienen la ejecución. |
+
+Cuando la ejecución para, lo ya guardado en el histórico se conserva.
 
 ## Calidad
 

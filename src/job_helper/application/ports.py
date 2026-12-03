@@ -3,8 +3,9 @@
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.domain.criteria import ResolvedSearch
-from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.application.results import DailyResult
+from job_helper.domain.criteria import Criteria, ResolvedSearch
+from job_helper.domain.models import CompanySignals, JobPosting, SubScores
 
 
 class SeenStore(Protocol):
@@ -39,4 +40,26 @@ class JobSource(Protocol):
 
     def company_signals(self, posting: JobPosting) -> CompanySignals:
         """Lee la página de la empresa. Cuenta contra `limits.max_company_pages`."""
+        ...
+
+
+class Scorer(Protocol):
+    """Puntúa una oferta con un modelo."""
+
+    def score(
+        self,
+        posting: JobPosting,
+        signals: CompanySignals,
+        profile: str,
+        criteria: Criteria,
+    ) -> SubScores:
+        """Devuelve las notas de la oferta."""
+        ...
+
+
+class ShortlistWriter(Protocol):
+    """Guarda el resultado del día."""
+
+    def write(self, result: DailyResult) -> None:
+        """Escribe el resultado; la fecha y la hora salen de `result.run_at`."""
         ...

@@ -7,25 +7,41 @@ from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsp
 from job_helper.shared.errors import PageStructureError
 
 JOBS_HOME = "https://www.linkedin.com/jobs/"
-WORKPLACE_CODES: dict[str, str] = {"on_site": "1", "remote": "2", "hybrid": "3"}
+WORKPLACE_WORDS: dict[str, str] = {"remote": "remote", "hybrid": "hybrid", "on_site": "on-site"}
+RESULTS_URL = re.compile(r"/jobs/search(?:-results)?(?:/|\?|$)")
 
 _LOGIN_PREFIXES = ("/login", "/authwall", "/checkpoint", "/uas/login", "/signup")
 _VIEW_ID = re.compile(r"/jobs/view/(?:[^/?#]*?-)?(\d+)")
+_COMPANY_SLUG = re.compile(r"^/company/([^/]+)")
 
 
-def with_workplace_filter(url: str, workplaces: Iterable[str]) -> str:
-    """Pone `f_WT` en la URL con los números de las modalidades, ordenados y sin repetidos.
+def search_text(keywords: str, workplaces: Iterable[str]) -> str:
+    """Texto que se escribe en la caja de búsqueda: palabras clave y modalidades.
 
-    Sustituye el `f_WT` que ya tuviera y conserva el resto de la query. Sin modalidades,
-    devuelve la URL sin `f_WT`.
+    La búsqueda de LinkedIn entiende la modalidad escrita en el texto («remote or hybrid»)
+    y la convierte en su filtro. Las modalidades se escriben en el orden recibido.
     """
-    codes = sorted({WORKPLACE_CODES[workplace] for workplace in workplaces}, key=int)
+    words = [WORKPLACE_WORDS[workplace] for workplace in dict.fromkeys(workplaces)]
+    if not words:
+        return keywords
+    return f"{keywords} {' or '.join(words)}"
+
+
+def with_search_filters(url: str, text: str, geo_id: int) -> str:
+    """Pone en la URL de resultados el texto buscado (`keywords`) y la ubicación (`geoId`).
+
+    Quita `currentJobId` y conserva el resto de la query. Tras pulsar Enter, LinkedIn no
+    siempre deja el texto en la URL, y sin `keywords` la recarga pierde la búsqueda; la
+    ubicación escrita como texto la ignora.
+    """
     parts = urlsplit(url)
-    query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)]
-    query = [(key, value) for key, value in query if key != "f_WT"]
-    if codes:
-        query.append(("f_WT", ",".join(codes)))
-    encoded = urlencode(query, quote_via=quote, safe=",")
+    query = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key not in {"keywords", "geoId", "currentJobId"}
+    ]
+    query += [("keywords", text), ("geoId", str(geo_id))]
+    encoded = urlencode(query, quote_via=quote)
     return urlunsplit((parts.scheme, parts.netloc, parts.path, encoded, parts.fragment))
 
 
@@ -46,12 +62,20 @@ def job_id_from_url(url: str) -> str:
 
 
 def company_about_url(company_url: str) -> str:
-    """URL de la pestaña «About» de una empresa, sin query ni fragmento."""
+    """URL de la pestaña «About» de una empresa, sin query, fragmento ni subpestaña.
+
+    LinkedIn enlaza a veces otra pestaña (`/company/acme/life/`); se usa solo el nombre.
+    """
     parts = urlsplit(company_url)
-    path = unquote(parts.path).rstrip("/")
-    if not path.endswith("/about"):
-        path += "/about"
-    return urlunsplit((parts.scheme, parts.netloc, quote(path) + "/", "", ""))
+    path = unquote(parts.path)
+    match = _COMPANY_SLUG.match(path)
+    if match is None:
+        path = path.rstrip("/")
+        if not path.endswith("/about"):
+            path += "/about"
+        return urlunsplit((parts.scheme, parts.netloc, quote(path) + "/", "", ""))
+    about = f"/company/{match.group(1)}/about/"
+    return urlunsplit((parts.scheme, parts.netloc, quote(about), "", ""))
 
 
 def is_login_wall(url: str) -> bool:

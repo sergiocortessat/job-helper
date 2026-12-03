@@ -3,12 +3,15 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 from job_helper.shared.errors import (
     BrowserUnavailableError,
+    ConfigNotFoundError,
     ErrorDetail,
     InvalidCriteriaError,
+    InvalidScoreError,
     JobHelperError,
     LimitReachedError,
     LoginRequiredError,
     PageStructureError,
+    ScorerUnavailableError,
 )
 
 
@@ -121,3 +124,60 @@ def test_linkedin_errors_keep_details():
     login = LoginRequiredError()
     assert login.details == []
     assert "start-chrome.sh" in str(login)
+
+
+def test_scorer_unavailable_error():
+    error = ScorerUnavailableError("http://127.0.0.1:11434", "qwen3.5:9b", "modelo ausente")
+
+    assert isinstance(error, JobHelperError)
+    assert error.kind == "UNAVAILABLE"
+    assert error.code == "SCORER_UNAVAILABLE"
+    assert error.base_url == "http://127.0.0.1:11434"
+    assert error.model == "qwen3.5:9b"
+    assert [(d.field, d.value) for d in error.details] == [
+        ("base_url", "http://127.0.0.1:11434"),
+        ("model", "qwen3.5:9b"),
+    ]
+    assert "modelo ausente" in str(error)
+
+
+def test_invalid_score_error():
+    extra = ErrorDetail(field="stack", message="fuera de rango", value=11)
+
+    error = InvalidScoreError("42", [extra])
+
+    assert isinstance(error, JobHelperError)
+    assert error.kind == "UNEXPECTED"
+    assert error.code == "INVALID_SCORE"
+    assert error.job_id == "42"
+    assert error.details[0].field == "job_id"
+    assert error.details[0].value == "42"
+    assert error.details[1:] == [extra]
+    assert "42" in str(error)
+
+
+def test_invalid_score_from_validation_error_one_detail_per_field():
+    class _Score(BaseModel):
+        stack: float
+        seniority: float
+
+    with pytest.raises(ValidationError) as info:
+        _Score.model_validate({"stack": "x", "seniority": None})
+
+    error = InvalidScoreError.from_validation_error("42", info.value)
+
+    assert error.code == "INVALID_SCORE"
+    assert [d.field for d in error.details] == ["job_id", "stack", "seniority"]
+
+
+def test_config_not_found_error(tmp_path):
+    path = tmp_path / "config" / "profile.md"
+
+    error = ConfigNotFoundError(path)
+
+    assert isinstance(error, JobHelperError)
+    assert error.kind == "NOT_FOUND"
+    assert error.code == "CONFIG_NOT_FOUND"
+    assert error.path == str(path)
+    assert [(d.field, d.value) for d in error.details] == [("path", str(path))]
+    assert str(path) in str(error)

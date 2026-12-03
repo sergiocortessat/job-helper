@@ -296,7 +296,7 @@ def test_posting_unread_fields_default_to_none():
 )
 def test_search_workplace_canonical_and_deduplicated(workplace, expected):
     data = with_value(
-        ("searches",), [{"keywords": "python", "location": "x", "workplace": workplace}]
+        ("searches",), [{"keywords": "python", "location": "Europa", "workplace": workplace}]
     )
 
     assert Criteria.model_validate(data).searches[0].workplace == expected
@@ -304,7 +304,7 @@ def test_search_workplace_canonical_and_deduplicated(workplace, expected):
 
 def test_unknown_workplace_rejected_naming_the_value():
     data = with_value(
-        ("searches",), [{"keywords": "python", "location": "x", "workplace": ["oficina"]}]
+        ("searches",), [{"keywords": "python", "location": "Europa", "workplace": ["oficina"]}]
     )
 
     with pytest.raises(ValidationError) as info:
@@ -317,14 +317,16 @@ def test_unknown_workplace_rejected_naming_the_value():
 
 
 def test_empty_workplace_rejected():
-    data = with_value(("searches",), [{"keywords": "python", "location": "x", "workplace": []}])
+    data = with_value(
+        ("searches",), [{"keywords": "python", "location": "Europa", "workplace": []}]
+    )
 
     assert error_locations(data) == [("searches", 0, "workplace")]
 
 
 def test_dumped_criteria_validates_to_the_same_result():
     data = with_value(
-        ("searches",), [{"keywords": "python", "location": "x", "workplace": ["presencial"]}]
+        ("searches",), [{"keywords": "python", "location": "Europa", "workplace": ["presencial"]}]
     )
     criteria = Criteria.model_validate(data)
 
@@ -337,9 +339,10 @@ def test_dumped_criteria_validates_to_the_same_result():
 LOCATIONS = {
     "europa": {
         "aliases": ["Europa", "Europe", "EU", "UE", "Unión Europea", "European Union", "EMEA"],
-        "linkedin": "European Union",
+        "geo_id": 91000000,
     },
-    "polonia": {"aliases": ["Polonia", "Poland", "Polska"], "linkedin": "Poland"},
+    "polonia": {"aliases": ["Polonia", "Poland", "Polska"], "geo_id": 105072130},
+    "espana": {"aliases": ["España", "Spain"], "geo_id": 105646813},
 }
 
 
@@ -356,51 +359,54 @@ def with_locations(locations: dict, searches: list[dict], max_searches: int = 10
 
 
 def test_locations_default_to_empty():
-    data = template_data()
+    data = with_locations({}, [])
     del data["locations"]
 
     assert Criteria.model_validate(data).locations == {}
 
 
 @pytest.mark.parametrize(
-    ("linkedin", "expected"),
+    ("geo_id", "expected"),
     [
-        ("Poland", ("Poland",)),
-        (["Germany", "Austria"], ("Germany", "Austria")),
+        (105072130, (105072130,)),
+        ("105072130", (105072130,)),
+        ([101282230, 103883259], (101282230, 103883259)),
     ],
+    ids=["number", "text", "list"],
 )
-def test_location_linkedin_str_or_list(linkedin, expected):
-    data = with_locations({"dach": {"linkedin": linkedin}}, [search("x")])
+def test_location_geo_id_number_or_list(geo_id, expected):
+    data = with_locations({"dach": {"aliases": ["x"], "geo_id": geo_id}}, [search("x")])
 
-    assert Criteria.model_validate(data).locations["dach"].linkedin == expected
+    assert Criteria.model_validate(data).locations["dach"].geo_id == expected
 
 
 @pytest.mark.parametrize(
     "group",
     [
-        {"linkedin": []},
-        {"aliases": ["DACH"]},
-        {"linkedin": ""},
-        {"linkedin": "  "},
-        {"linkedin": ["Germany", ""]},
+        {"geo_id": []},
+        {"aliases": ["x"]},
+        {"geo_id": 0},
+        {"geo_id": -5},
+        {"geo_id": "Germany"},
+        {"geo_id": [101282230, 0]},
     ],
-    ids=["empty-list", "missing", "empty-text", "blank-text", "empty-in-list"],
+    ids=["empty-list", "missing", "zero", "negative", "not-a-number", "zero-in-list"],
 )
-def test_location_without_linkedin_rejected(group):
-    data = with_locations({"dach": group}, [search("x")])
+def test_location_without_valid_geo_id_rejected(group):
+    data = with_locations({"dach": {"aliases": ["x"], **group}}, [search("x")])
 
     assert all(loc[:2] == ("locations", "dach") for loc in error_locations(data))
 
 
 @pytest.mark.parametrize("alias", ["", "   "])
 def test_blank_location_alias_rejected(alias):
-    data = with_locations({"dach": {"aliases": [alias], "linkedin": "Germany"}}, [search("x")])
+    data = with_locations({"dach": {"aliases": [alias], "geo_id": 101282230}}, [search("dach")])
 
     assert error_locations(data) == [("locations", "dach", "aliases")]
 
 
 def test_unknown_location_group_key_rejected():
-    data = with_locations({"dach": {"linkedin": "Germany", "alias": ["DACH"]}}, [search("x")])
+    data = with_locations({"dach": {"geo_id": 101282230, "alias": ["DACH"]}}, [search("dach")])
 
     assert error_locations(data) == [("locations", "dach", "alias")]
 
@@ -409,16 +415,16 @@ def test_unknown_location_group_key_rejected():
     "locations",
     [
         {
-            "europa": {"aliases": ["Europe", "Poland"], "linkedin": "European Union"},
-            "polonia": {"aliases": ["Polonia", "Poland"], "linkedin": "Poland"},
+            "europa": {"aliases": ["Europe", "Poland"], "geo_id": 91000000},
+            "polonia": {"aliases": ["Polonia", "Poland"], "geo_id": 105072130},
         },
         {
-            "europa": {"aliases": ["polonia"], "linkedin": "European Union"},
-            "polonia": {"linkedin": "Poland"},
+            "europa": {"aliases": ["polonia"], "geo_id": 91000000},
+            "polonia": {"geo_id": 105072130},
         },
         {
-            "europa": {"aliases": ["EUROPA"], "linkedin": "European Union"},
-            "ue": {"aliases": ["europa"], "linkedin": "European Union"},
+            "europa": {"aliases": ["EUROPA"], "geo_id": 91000000},
+            "ue": {"aliases": ["europa"], "geo_id": 91000000},
         },
     ],
     ids=["alias-in-two-groups", "name-is-alias-of-other", "case-insensitive"],
@@ -437,8 +443,8 @@ def test_duplicate_alias_across_groups_rejected(locations):
 def test_duplicate_alias_error_names_text_and_groups():
     data = with_locations(
         {
-            "europa": {"aliases": ["Poland"], "linkedin": "European Union"},
-            "polonia": {"aliases": ["Poland"], "linkedin": "Poland"},
+            "europa": {"aliases": ["Poland"], "geo_id": 91000000},
+            "polonia": {"aliases": ["Poland"], "geo_id": 105072130},
         },
         [search("x")],
     )
@@ -451,7 +457,7 @@ def test_duplicate_alias_error_names_text_and_groups():
 
 
 def test_repeated_alias_within_group_or_equal_to_name_is_valid():
-    locations = {"polonia": {"aliases": ["Poland", "poland", "Polonia"], "linkedin": "Poland"}}
+    locations = {"polonia": {"aliases": ["Poland", "poland", "Polonia"], "geo_id": 105072130}}
     data = with_locations(locations, [search("poland")])
 
     assert Criteria.model_validate(data).locations["polonia"].aliases == (
@@ -464,41 +470,65 @@ def test_repeated_alias_within_group_or_equal_to_name_is_valid():
 @pytest.mark.parametrize(
     ("location", "expected"),
     [
-        ("POLAND", "Poland"),
-        ("union europea", "European Union"),
-        ("europa", "European Union"),
-        ("Polonia", "Poland"),
-        ("  Polska ", "Poland"),
+        ("POLAND", 105072130),
+        ("union europea", 91000000),
+        ("europa", 91000000),
+        ("Polonia", 105072130),
+        ("  Polska ", 105072130),
+        ("spain", 105646813),
     ],
 )
 def test_resolve_by_alias_ignores_case_and_accents(location, expected):
     criteria = Criteria.model_validate(with_locations(LOCATIONS, [search(location)]))
 
-    assert [r.location for r in resolve_searches(criteria)] == [expected]
+    assert [r.geo_id for r in resolve_searches(criteria)] == [expected]
 
 
-def test_unmatched_location_passes_through():
-    criteria = Criteria.model_validate(with_locations(LOCATIONS, [search("España")]))
+def test_resolved_search_keeps_the_written_location():
+    criteria = Criteria.model_validate(with_locations(LOCATIONS, [search("Polska")]))
 
-    assert [r.location for r in resolve_searches(criteria)] == ["España"]
-
-
-def test_without_locations_each_search_goes_as_written_and_counts_once():
-    searches = [search("España"), search("Europa", ["hybrid"])]
-    criteria = Criteria.model_validate(with_locations({}, searches, max_searches=2))
-
-    assert [r.location for r in resolve_searches(criteria)] == ["España", "Europa"]
+    assert [r.location for r in resolve_searches(criteria)] == ["Polska"]
 
 
-def test_resolution_expands_linkedin_locations_in_order():
-    locations = {"dach": {"aliases": ["DACH"], "linkedin": ["Germany", "Austria"]}}
+def test_location_without_group_rejected_with_its_name():
+    searches = [search("Europa"), search("Portugal"), search("Narnia")]
+
+    with pytest.raises(ValidationError) as info:
+        Criteria.model_validate(with_locations(LOCATIONS, searches))
+
+    errors = info.value.errors()
+    assert [tuple(e["loc"]) for e in errors] == [()]
+    assert "'Portugal'" in errors[0]["msg"]
+    assert "'Narnia'" in errors[0]["msg"]
+    assert "Europa" not in errors[0]["msg"]
+    assert "geo_id" in errors[0]["msg"]
+
+
+def test_without_locations_every_search_is_rejected():
+    data = with_locations({}, [search("España")])
+
+    with pytest.raises(ValidationError) as info:
+        Criteria.model_validate(data)
+
+    assert "'España'" in info.value.errors()[0]["msg"]
+
+
+def test_resolution_expands_geo_ids_in_order():
+    locations = {
+        **LOCATIONS,
+        "dach": {"aliases": ["DACH"], "geo_id": [101282230, 103883259]},
+    }
     searches = [search("Spain", ["hybrid"], "go"), search("dach", ["remote", "hybrid"], "rust")]
     criteria = Criteria.model_validate(with_locations(locations, searches))
 
     assert resolve_searches(criteria) == [
-        ResolvedSearch(keywords="go", location="Spain", workplace=("hybrid",)),
-        ResolvedSearch(keywords="rust", location="Germany", workplace=("remote", "hybrid")),
-        ResolvedSearch(keywords="rust", location="Austria", workplace=("remote", "hybrid")),
+        ResolvedSearch(keywords="go", location="Spain", geo_id=105646813, workplace=("hybrid",)),
+        ResolvedSearch(
+            keywords="rust", location="dach", geo_id=101282230, workplace=("remote", "hybrid")
+        ),
+        ResolvedSearch(
+            keywords="rust", location="dach", geo_id=103883259, workplace=("remote", "hybrid")
+        ),
     ]
 
 
@@ -509,18 +539,23 @@ def test_aliases_do_not_multiply_searches():
 
 
 def test_resolved_search_is_frozen():
-    resolved = ResolvedSearch(keywords="x", location="y", workplace=("remote",))
+    resolved = ResolvedSearch(keywords="x", location="y", geo_id=1, workplace=("remote",))
 
     with pytest.raises(ValidationError):
-        resolved.location = "z"
+        resolved.geo_id = 2
+
+
+TWO_POLISH_GEO_IDS = {
+    **LOCATIONS,
+    "polonia": {**LOCATIONS["polonia"], "geo_id": [105072130, 105076658]},
+}
 
 
 def test_search_budget_exceeded():
-    locations = {**LOCATIONS, "polonia": {**LOCATIONS["polonia"], "linkedin": ["Poland", "Warsaw"]}}
     searches = [search("Europa"), search("Polonia"), search("España")]
 
     with pytest.raises(ValidationError) as info:
-        Criteria.model_validate(with_locations(locations, searches, max_searches=3))
+        Criteria.model_validate(with_locations(TWO_POLISH_GEO_IDS, searches, max_searches=3))
 
     errors = info.value.errors()
     assert [tuple(e["loc"]) for e in errors] == [()]
@@ -529,10 +564,9 @@ def test_search_budget_exceeded():
 
 
 def test_search_budget_met_passes():
-    locations = {**LOCATIONS, "polonia": {**LOCATIONS["polonia"], "linkedin": ["Poland", "Warsaw"]}}
     searches = [search("Europa"), search("Polonia"), search("España")]
 
-    criteria = Criteria.model_validate(with_locations(locations, searches, max_searches=4))
+    criteria = Criteria.model_validate(with_locations(TWO_POLISH_GEO_IDS, searches, max_searches=4))
 
     assert len(resolve_searches(criteria)) == 4
 
@@ -541,11 +575,11 @@ def template_criteria() -> Criteria:
     return Criteria.model_validate(template_data())
 
 
-def test_template_declares_europa_and_polonia_locations():
+def test_template_declares_europa_polonia_and_espana_locations():
     locations = template_criteria().locations
 
-    assert set(locations) == {"europa", "polonia"}
-    assert locations["europa"].linkedin == ("European Union",)
+    assert set(locations) == {"europa", "polonia", "espana"}
+    assert locations["europa"].geo_id == (91000000,)
     assert set(locations["europa"].aliases) == {
         "Europa",
         "Europe",
@@ -555,8 +589,10 @@ def test_template_declares_europa_and_polonia_locations():
         "European Union",
         "EMEA",
     }
-    assert locations["polonia"].linkedin == ("Poland",)
+    assert locations["polonia"].geo_id == (105072130,)
     assert set(locations["polonia"].aliases) == {"Polonia", "Poland", "Polska"}
+    assert locations["espana"].geo_id == (105646813,)
+    assert set(locations["espana"].aliases) == {"España", "Spain"}
 
 
 def test_template_exclusion_groups_are_bilingual():
@@ -582,10 +618,20 @@ def test_template_keeps_php_as_single_term_in_title_keywords():
 
 def test_resolve_template_searches():
     assert resolve_searches(template_criteria()) == [
-        ResolvedSearch(keywords="Backend Python", location="European Union", workplace=("remote",)),
-        ResolvedSearch(keywords="FastAPI developer", location="Poland", workplace=("remote",)),
         ResolvedSearch(
-            keywords="Python PostgreSQL AWS", location="España", workplace=("remote", "hybrid")
+            keywords="Backend Python", location="Europe", geo_id=91000000, workplace=("remote",)
+        ),
+        ResolvedSearch(
+            keywords="FastAPI developer",
+            location="Polonia",
+            geo_id=105072130,
+            workplace=("remote",),
+        ),
+        ResolvedSearch(
+            keywords="Python PostgreSQL AWS",
+            location="España",
+            geo_id=105646813,
+            workplace=("remote", "hybrid"),
         ),
     ]
 
