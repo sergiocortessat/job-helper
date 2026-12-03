@@ -1,0 +1,376 @@
+import os
+import shutil
+import threading
+import warnings
+from pathlib import Path
+
+import pytest
+
+from job_helper import bootstrap
+from job_helper.application.results import DailyResult
+from job_helper.shared.errors import (
+    BrowserUnavailableError,
+    ConfigNotFoundError,
+    InvalidCriteriaError,
+    LimitReachedError,
+    ScorerUnavailableError,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+FAKE_KEY = "lsv2_clave_falsa_de_prueba"
+ENV_VARS = (
+    "OLLAMA_BASE_URL",
+    "OLLAMA_MODEL",
+    "CHROME_CDP_URL",
+    "LANGSMITH_TRACING",
+    "LANGSMITH_API_KEY",
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    for name in ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+
+
+def make_project(tmp_path: Path, *, profile: bool = True, criteria: bool = True) -> Path:
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    config = tmp_path / "config"
+    config.mkdir()
+    if criteria:
+        shutil.copy(ROOT / "templates" / "criteria.example.yaml", config / "criteria.yaml")
+    if profile:
+        shutil.copy(ROOT / "templates" / "profile.example.md", config / "profile.md")
+    return tmp_path
+
+
+# --- configure_tracing ---
+
+
+@pytest.mark.parametrize("key", [None, "", "   ", bootstrap.TRACING_PLACEHOLDER])
+def test_tracing_disabled_without_key(key):
+    environ = {"LANGSMITH_TRACING": "true"}
+    if key is not None:
+        environ["LANGSMITH_API_KEY"] = key
+    notice = bootstrap.configure_tracing(environ)
+    assert environ["LANGSMITH_TRACING"] == "false"
+    assert notice is not None
+    assert "LANGSMITH_API_KEY" in notice
+    if key:
+        assert key not in notice
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        {"LANGSMITH_TRACING": "true", "LANGSMITH_API_KEY": FAKE_KEY},
+        {"LANGSMITH_TRACING": "false"},
+        {"LANGSMITH_TRACING": "false", "LANGSMITH_API_KEY": bootstrap.TRACING_PLACEHOLDER},
+        {},
+    ],
+)
+def test_tracing_unchanged(environ):
+    before = dict(environ)
+    assert bootstrap.configure_tracing(environ) is None
+    assert environ == before
+
+
+# --- load_settings ---
+
+
+def test_load_settings_defaults(tmp_path):
+    settings = bootstrap.load_settings(tmp_path)
+    assert settings == bootstrap.Settings(
+        ollama_base_url="http://127.0.0.1:11434",
+        ollama_model="llama3.2:latest",
+        chrome_cdp_url="http://127.0.0.1:9222",
+    )
+
+
+def test_load_settings(tmp_path):
+    (tmp_path / ".env").write_text(
+        "OLLAMA_MODEL=modelo-del-env\nCHROME_CDP_URL=http://127.0.0.1:1111\n",
+        encoding="utf-8",
+    )
+    os.environ["CHROME_CDP_URL"] = "http://127.0.0.1:2222"  # restaurado por clean_env
+    settings = bootstrap.load_settings(tmp_path)
+    assert settings.ollama_model == "modelo-del-env"
+    assert settings.chrome_cdp_url == "http://127.0.0.1:2222"
+    assert settings.ollama_base_url == "http://127.0.0.1:11434"
+
+
+# --- find_project_root ---
+
+
+def test_find_project_root(tmp_path):
+    make_project(tmp_path)
+    nested = tmp_path / "a" / "b"
+    nested.mkdir(parents=True)
+    assert bootstrap.find_project_root(nested) == tmp_path.resolve()
+
+
+def test_find_project_root_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "is_file", lambda self: False)
+    with pytest.raises(FileNotFoundError) as info:
+        bootstrap.find_project_root(tmp_path)
+    assert str(tmp_path.resolve()) in str(info.value)
+
+
+# --- check_environment ---
+
+
+def test_check_environment(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: calls.append((url, model)))
+    root = make_project(tmp_path)
+    assert bootstrap.check_environment(root) == []
+    assert calls == [("http://127.0.0.1:11434", "llama3.2:latest")]
+
+
+def test_check_environment_reports_problems(tmp_path, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    root = make_project(tmp_path, profile=False)
+    (root / "config" / "criteria.yaml").write_text("no: valido\n", encoding="utf-8")
+    problems = bootstrap.check_environment(root)
+    assert any("profile.md" in item for item in problems)
+    assert any("criteria.yaml" in item for item in problems)
+    assert len(problems) == 2
+
+
+def test_check_environment_missing_files_and_ollama_down(tmp_path, monkeypatch):
+    def down(url, model):
+        raise ScorerUnavailableError(url, model, "Ollama no responde")
+
+    monkeypatch.setattr(bootstrap, "check_ollama", down)
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    problems = bootstrap.check_environment(tmp_path)
+    assert len(problems) == 3
+    assert any("criteria.yaml" in item for item in problems)
+    assert any("Ollama" in item for item in problems)
+
+
+# --- run_in_worker ---
+
+
+def test_run_in_worker():
+    caller = threading.get_ident()
+    seen = []
+
+    def work():
+        seen.append(threading.get_ident())
+        return "ok"
+
+    assert bootstrap.run_in_worker(work) == "ok"
+    assert seen[0] != caller
+
+
+def test_run_in_worker_propagates_error():
+    error = LimitReachedError("max_jobs_opened", 1)
+
+    def work():
+        raise error
+
+    with pytest.raises(LimitReachedError) as info:
+        bootstrap.run_in_worker(work)
+    assert info.value is error
+
+
+# --- run_daily ---
+
+
+class FakePage:
+    def __init__(self):
+        self.closed = False
+        self.events: list[str] = []
+
+    def close(self):
+        self.closed = True
+
+
+class FakePlaywright:
+    """Falla si alguien intenta lanzar un navegador."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"acceso inesperado a playwright.{name}")
+
+
+class FakeSyncPlaywright:
+    def __init__(self, log):
+        self.log = log
+
+    def __call__(self):
+        return self
+
+    def __enter__(self):
+        self.log.append("enter")
+        return FakePlaywright()
+
+    def __exit__(self, *exc):
+        self.log.append("exit")
+        return False
+
+
+class EmptySource:
+    def __init__(self, page, pacer, limits):
+        self.page = page
+
+    def search(self, search):
+        return []
+
+    def open_job(self, posting):
+        raise AssertionError("no debería abrir ofertas")
+
+    def company_signals(self, posting):
+        raise AssertionError("no debería leer empresas")
+
+
+@pytest.fixture
+def fakes(monkeypatch):
+    state = {"page": FakePage(), "log": [], "connect_args": None, "chat_args": None}
+
+    def fake_connect(playwright, cdp_url):
+        state["connect_args"] = (playwright, cdp_url)
+        return state["page"]
+
+    def fake_chat(model, base_url):
+        state["chat_args"] = (model, base_url)
+        return object()
+
+    monkeypatch.setattr(bootstrap, "sync_playwright", FakeSyncPlaywright(state["log"]))
+    monkeypatch.setattr(bootstrap, "connect", fake_connect)
+    monkeypatch.setattr(bootstrap, "build_ollama_chat", fake_chat)
+    monkeypatch.setattr(bootstrap, "LinkedInJobSource", EmptySource)
+    return state
+
+
+def test_run_daily_assembles(tmp_path, fakes, monkeypatch):
+    root = make_project(tmp_path)
+    caller = threading.get_ident()
+    original = bootstrap.run_daily_graph
+    threads = []
+
+    def spy(**kwargs):
+        threads.append(threading.get_ident())
+        return original(**kwargs)
+
+    monkeypatch.setattr(bootstrap, "run_daily_graph", spy)
+    result = bootstrap.run_daily(root)
+
+    assert isinstance(result, DailyResult)
+    assert (root / "data" / "seen.sqlite3").is_file()
+    assert len(list((root / "data" / "shortlists").glob("*.md"))) == 1
+    assert fakes["page"].closed
+    assert fakes["log"] == ["enter", "exit"]
+    assert fakes["connect_args"][1] == "http://127.0.0.1:9222"
+    assert fakes["chat_args"] == ("llama3.2:latest", "http://127.0.0.1:11434")
+    assert threads and threads[0] != caller
+
+
+def test_run_daily_never_launches_browser(tmp_path, fakes):
+    # FakePlaywright falla con cualquier acceso, `chromium.launch` incluido.
+    bootstrap.run_daily(make_project(tmp_path))
+    assert fakes["connect_args"] is not None
+
+
+def test_run_daily_closes_tab_on_error(tmp_path, fakes, monkeypatch):
+    def boom(**kwargs):
+        raise LimitReachedError("max_jobs_opened", 1)
+
+    monkeypatch.setattr(bootstrap, "run_daily_graph", boom)
+    with pytest.raises(LimitReachedError):
+        bootstrap.run_daily(make_project(tmp_path))
+    assert fakes["page"].closed
+    assert fakes["log"] == ["enter", "exit"]
+
+
+def test_run_daily_warns_once(tmp_path, fakes, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", bootstrap.TRACING_PLACEHOLDER)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bootstrap.run_daily(make_project(tmp_path))
+    mine = [w for w in caught if "LANGSMITH" in str(w.message)]
+    assert len(mine) == 1
+    assert issubclass(mine[0].category, UserWarning)
+    assert os.environ["LANGSMITH_TRACING"] == "false"
+
+
+def test_run_daily_no_warning_with_real_key(tmp_path, fakes, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", FAKE_KEY)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bootstrap.run_daily(make_project(tmp_path))
+    assert not [w for w in caught if "LANGSMITH" in str(w.message)]
+
+
+def test_run_daily_fails_before_browser(tmp_path, fakes):
+    first = tmp_path / "a"
+    first.mkdir()
+    bad = make_project(first)
+    (bad / "config" / "criteria.yaml").write_text("no: valido\n", encoding="utf-8")
+    with pytest.raises(InvalidCriteriaError):
+        bootstrap.run_daily(bad)
+
+    other = tmp_path / "b"
+    other.mkdir()
+    no_profile = make_project(other, profile=False)
+    with pytest.raises(ConfigNotFoundError):
+        bootstrap.run_daily(no_profile)
+
+    assert fakes["connect_args"] is None
+    assert fakes["log"] == []
+
+
+@pytest.mark.parametrize(
+    ("missing", "filename"),
+    [("profile", "profile.md"), ("criteria", "criteria.yaml")],
+)
+def test_run_daily_config_not_found(tmp_path, fakes, missing, filename):
+    root = make_project(tmp_path, **{missing: False})
+
+    with pytest.raises(ConfigNotFoundError) as info:
+        bootstrap.run_daily(root)
+
+    error = info.value
+    assert error.code == "CONFIG_NOT_FOUND"
+    assert error.path == str(root / "config" / filename)
+    assert isinstance(error.__cause__, FileNotFoundError)
+    assert fakes["connect_args"] is None
+    assert fakes["log"] == []
+    assert not fakes["page"].closed
+    assert not (root / "data").exists()
+
+
+def test_run_daily_browser_unavailable_writes_nothing(tmp_path, fakes, monkeypatch):
+    def refuse(playwright, cdp_url):
+        raise BrowserUnavailableError(cdp_url, "sin Chrome")
+
+    monkeypatch.setattr(bootstrap, "connect", refuse)
+    root = make_project(tmp_path)
+    with pytest.raises(BrowserUnavailableError):
+        bootstrap.run_daily(root)
+    shortlists = root / "data" / "shortlists"
+    assert not shortlists.exists() or not list(shortlists.glob("*.md"))
+    assert not fakes["page"].closed
+
+
+# --- .env.example ---
+
+
+def test_env_example_variables():
+    names = {
+        line.split("=", 1)[0].strip()
+        for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    }
+    assert "OPENAI_API_KEY" not in names
+    assert {"OLLAMA_BASE_URL", "OLLAMA_MODEL", "CHROME_CDP_URL"} <= names
+    assert {
+        "LANGSMITH_TRACING",
+        "LANGSMITH_ENDPOINT",
+        "LANGSMITH_API_KEY",
+        "LANGSMITH_AGENT_ID",
+        "LANGSMITH_AGENT_ENVIRONMENT",
+    } <= names
+    assert "OPENAI_API_KEY" not in (ROOT / ".env.example").read_text(encoding="utf-8")

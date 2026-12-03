@@ -79,29 +79,62 @@ def test_parse_card_reports_every_missing_field() -> None:
     assert [detail.field for detail in error.value.details] == ["job_id", "title"]
 
 
-def test_parse_detail() -> None:
-    raw = {
+def _detail(**overrides: Any) -> dict[str, Any]:
+    raw: dict[str, Any] = {
         "description": "Build services.",
-        "criteria": {
-            "Seniority level": "Mid-Senior level",
-            "Employment type": "Full-time",
-            "Industries": "Software Development",
-        },
-        "salary": "40K-50K EUR",
-        "flags": [],
+        "insights": ["Python Developer", "Remote", "Full-time", "Mid-Senior level", "€40K/yr"],
+        "company_facts": [
+            "Acme",
+            "1,200 followers",
+            "Software Development",
+            "51-200 employees",
+            "40 on LinkedIn",
+        ],
+        "flags": ["Madrid", "2 days ago", "Over 100 applicants"],
         "company_url": None,
     }
-    detail = parse_detail(_posting(), raw)
+    raw.update(overrides)
+    return raw
+
+
+def test_parse_detail() -> None:
+    detail = parse_detail(_posting(), _detail())
     assert detail.description == "Build services."
     assert detail.seniority == "Mid-Senior level"
     assert detail.contract_type == "Full-time"
     assert detail.sector == "Software Development"
-    assert detail.salary_text == "40K-50K EUR"
+    assert detail.salary_text == "€40K/yr"
     assert detail.title == "Python Developer"
+    assert detail.workplace == "hybrid"
+
+
+@pytest.mark.parametrize(
+    "salary", ["$120K/yr - $150K/yr", "40K-50K EUR", "PLN 20,000 per month", "£30/hr"]
+)
+def test_parse_detail_salary_formats(salary: str) -> None:
+    detail = parse_detail(_posting(), _detail(insights=["Full-time", salary]))
+    assert detail.salary_text == salary
+
+
+def test_parse_detail_workplace_from_insights_when_card_has_none() -> None:
+    plain = _posting(location="Madrid, Spain")
+    assert plain.workplace == ""
+    assert parse_detail(plain, _detail()).workplace == "remote"
+
+
+def test_parse_detail_internship_is_level_and_contract() -> None:
+    detail = parse_detail(_posting(), _detail(insights=["Internship"]))
+    assert detail.seniority == "Internship"
+    assert detail.contract_type == "Internship"
+
+
+def test_parse_detail_sector_skips_counts() -> None:
+    facts = ["Acme", "9 followers", "120 employees", "Banking"]
+    assert parse_detail(_posting(), _detail(company_facts=facts)).sector == "Banking"
 
 
 def test_parse_detail_missing_data_is_none() -> None:
-    detail = parse_detail(_posting(), {"description": "Text", "criteria": {}, "flags": []})
+    detail = parse_detail(_posting(), {"description": "Text", "flags": []})
     assert detail.description == "Text"
     assert detail.seniority is None
     assert detail.contract_type is None
@@ -112,7 +145,7 @@ def test_parse_detail_missing_data_is_none() -> None:
 @pytest.mark.parametrize("description", [None, "", "  "])
 def test_parse_detail_without_description_raises(description: str | None) -> None:
     with pytest.raises(PageStructureError) as error:
-        parse_detail(_posting(), {"description": description, "criteria": {}})
+        parse_detail(_posting(), {"description": description})
     assert error.value.details[0].field == "description"
 
 
@@ -139,6 +172,27 @@ def test_parse_company() -> None:
     assert signals.verified is True
     assert signals.employee_range == "51-200"
     assert signals.founded_year == 2012
+
+
+def test_parse_company_new_about_page_lines() -> None:
+    labels = [
+        "Acme",
+        "Verified page",
+        "August 22, 2025",
+        "Company size",
+        "51-200 employees",
+        "Founded",
+        "2020",
+    ]
+    signals = parse_company({"labels": labels})
+    assert signals.verified is True
+    assert signals.employee_range == "51-200"
+    assert signals.founded_year == 2020
+
+
+def test_parse_company_founded_without_year_after_it() -> None:
+    signals = parse_company({"labels": ["Founded", "Privately Held"]})
+    assert signals.founded_year is None
 
 
 def test_parse_company_without_verified_mark() -> None:

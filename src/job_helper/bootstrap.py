@@ -1,0 +1,150 @@
+"""Raíz de composición: crea las dependencias concretas y ejecuta el día."""
+
+import os
+import random
+import time
+import warnings
+from collections.abc import Callable, MutableMapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from dotenv import load_dotenv
+from playwright.sync_api import sync_playwright
+
+from job_helper.application.results import DailyResult
+from job_helper.infrastructure.config_files import load_criteria, load_profile
+from job_helper.infrastructure.daily_graph import run_daily_graph
+from job_helper.infrastructure.linkedin.pacing import HumanPacer
+from job_helper.infrastructure.linkedin.session import connect
+from job_helper.infrastructure.linkedin.source import LinkedInJobSource
+from job_helper.infrastructure.ollama_scorer import OllamaScorer, build_ollama_chat, check_ollama
+from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
+from job_helper.infrastructure.sqlite_store import SqliteSeenStore
+from job_helper.shared.errors import (
+    ConfigNotFoundError,
+    InvalidCriteriaError,
+    ScorerUnavailableError,
+)
+
+TRACING_PLACEHOLDER = "<your-api-key>"
+_TRACING_VAR = "LANGSMITH_TRACING"
+_API_KEY_VAR = "LANGSMITH_API_KEY"
+
+_DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+_DEFAULT_OLLAMA_MODEL = "llama3.2:latest"
+_DEFAULT_CHROME_CDP_URL = "http://127.0.0.1:9222"
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Ajustes que vienen del entorno."""
+
+    ollama_base_url: str
+    ollama_model: str
+    chrome_cdp_url: str
+
+
+def find_project_root(start: Path | None = None) -> Path:
+    """Devuelve la primera carpeta, desde `start` hacia arriba, que contiene `pyproject.toml`."""
+    origin = (start if start is not None else Path.cwd()).resolve()
+    for folder in (origin, *origin.parents):
+        if (folder / "pyproject.toml").is_file():
+            return folder
+    raise FileNotFoundError(f"No se encontró pyproject.toml desde {origin} hacia arriba")
+
+
+def load_settings(root: Path) -> Settings:
+    """Carga `root/.env` sin pisar variables ya definidas y lee los ajustes del entorno."""
+    load_dotenv(root / ".env", override=False)
+    return Settings(
+        ollama_base_url=os.environ.get("OLLAMA_BASE_URL") or _DEFAULT_OLLAMA_BASE_URL,
+        ollama_model=os.environ.get("OLLAMA_MODEL") or _DEFAULT_OLLAMA_MODEL,
+        chrome_cdp_url=os.environ.get("CHROME_CDP_URL") or _DEFAULT_CHROME_CDP_URL,
+    )
+
+
+def configure_tracing(environ: MutableMapping[str, str]) -> str | None:
+    """Desactiva el trazado de LangSmith si no hay clave real y devuelve el aviso, o `None`."""
+    if environ.get(_TRACING_VAR, "").strip().lower() != "true":
+        return None
+    key = environ.get(_API_KEY_VAR, "").strip()
+    if key and key != TRACING_PLACEHOLDER:
+        return None
+    environ[_TRACING_VAR] = "false"
+    return f"{_API_KEY_VAR} falta o no tiene un valor real: se desactiva {_TRACING_VAR}."
+
+
+def check_environment(root: Path) -> list[str]:
+    """Devuelve los problemas de arranque; la lista vacía significa que todo está listo."""
+    problems: list[str] = []
+    if not (root / "config" / "profile.md").is_file():
+        problems.append("Falta config/profile.md.")
+    criteria_path = root / "config" / "criteria.yaml"
+    if not criteria_path.is_file():
+        problems.append("Falta config/criteria.yaml.")
+    else:
+        try:
+            load_criteria(criteria_path)
+        except InvalidCriteriaError as error:
+            problems.append(f"config/criteria.yaml no es válido: {error}")
+    settings = load_settings(root)
+    try:
+        check_ollama(settings.ollama_base_url, settings.ollama_model)
+    except ScorerUnavailableError as error:
+        problems.append(str(error))
+    return problems
+
+
+def run_in_worker[T](fn: Callable[[], T]) -> T:
+    """Ejecuta `fn` en un hilo aparte y devuelve su resultado o relanza su excepción."""
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(fn).result()
+
+
+def run_daily(root: Path | None = None) -> DailyResult:
+    """Ensambla las dependencias y ejecuta la búsqueda del día."""
+    root = root if root is not None else find_project_root()
+    settings = load_settings(root)
+    notice = configure_tracing(os.environ)
+    if notice is not None:
+        warnings.warn(notice, UserWarning, stacklevel=2)
+    criteria_path = root / "config" / "criteria.yaml"
+    profile_path = root / "config" / "profile.md"
+    try:
+        criteria = load_criteria(criteria_path)
+    except FileNotFoundError as error:
+        raise ConfigNotFoundError(criteria_path) from error
+    try:
+        profile = load_profile(profile_path)
+    except FileNotFoundError as error:
+        raise ConfigNotFoundError(profile_path) from error
+    store = SqliteSeenStore(root / "data" / "seen.sqlite3")
+    writer = MarkdownShortlistWriter(root / "data" / "shortlists")
+    scorer = OllamaScorer(
+        build_ollama_chat(settings.ollama_model, settings.ollama_base_url),
+        base_url=settings.ollama_base_url,
+        model=settings.ollama_model,
+    )
+    run_at = datetime.now().astimezone()
+
+    def work() -> DailyResult:
+        with sync_playwright() as playwright:
+            page = connect(playwright, settings.chrome_cdp_url)
+            try:
+                pacer = HumanPacer(criteria.pacing, random.Random(), time.sleep)
+                source = LinkedInJobSource(page, pacer, criteria.limits)
+                return run_daily_graph(
+                    source=source,
+                    store=store,
+                    scorer=scorer,
+                    writer=writer,
+                    criteria=criteria,
+                    profile=profile,
+                    run_at=run_at,
+                )
+            finally:
+                page.close()
+
+    return run_in_worker(work)

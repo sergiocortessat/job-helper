@@ -16,7 +16,7 @@ def test_load_templates():
     profile = load_profile(PROFILE_TEMPLATE)
 
     assert isinstance(criteria, Criteria)
-    assert set(criteria.locations) == {"europa", "polonia"}
+    assert set(criteria.locations) == {"europa", "polonia", "espana"}
     assert profile == PROFILE_TEMPLATE.read_text(encoding="utf-8")
     assert profile.strip()
 

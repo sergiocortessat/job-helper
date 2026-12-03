@@ -101,6 +101,20 @@ class LimitReachedError(JobHelperError):
         )
 
 
+class ConfigNotFoundError(JobHelperError):
+    """Falta un fichero de configuración."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "CONFIG_NOT_FOUND"
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self.path = os.fspath(path)
+        super().__init__(
+            f"No se encontró el fichero de configuración {self.path}",
+            [ErrorDetail(field="path", message="fichero ausente", value=self.path)],
+        )
+
+
 class PageStructureError(JobHelperError):
     """La página de LinkedIn no tiene la estructura esperada."""
 
@@ -113,3 +127,48 @@ class PageStructureError(JobHelperError):
             f"Estructura inesperada en {page}",
             [ErrorDetail(field=name, message="falta en la página") for name in missing],
         )
+
+
+class ScorerUnavailableError(JobHelperError):
+    """Ollama no responde o no tiene el modelo."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "SCORER_UNAVAILABLE"
+
+    def __init__(self, base_url: str, model: str, reason: str) -> None:
+        self.base_url = base_url
+        self.model = model
+        super().__init__(
+            f"No se pudo puntuar con {model} en {base_url}: {reason}",
+            [
+                ErrorDetail(field="base_url", message=reason, value=base_url),
+                ErrorDetail(field="model", message=reason, value=model),
+            ],
+        )
+
+
+class InvalidScoreError(JobHelperError):
+    """La respuesta del modelo no cumple el esquema o se sale de rango."""
+
+    kind: ClassVar[str] = "UNEXPECTED"
+    code: ClassVar[str] = "INVALID_SCORE"
+
+    def __init__(self, job_id: str, details: list[ErrorDetail]) -> None:
+        self.job_id = job_id
+        super().__init__(
+            f"Respuesta del modelo no válida para la oferta {job_id}",
+            [ErrorDetail(field="job_id", message="oferta sin puntuar", value=job_id), *details],
+        )
+
+    @classmethod
+    def from_validation_error(cls, job_id: str, error: ValidationError) -> "InvalidScoreError":
+        """Crea un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
+        details = [
+            ErrorDetail(
+                field=".".join(str(part) for part in item["loc"]) or None,
+                message=item["msg"],
+                value=item.get("input"),
+            )
+            for item in error.errors(include_url=False)
+        ]
+        return cls(job_id, details)

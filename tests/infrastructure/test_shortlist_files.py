@@ -1,0 +1,123 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from job_helper.application.results import DailyResult, Discard, ScoreFailure, ShortlistEntry
+from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
+
+SCORES = {
+    "stack": 9.0,
+    "seniority": 8.0,
+    "workplace_location": 7.0,
+    "salary": None,
+    "company_trust": 6.0,
+    "company_size": 5.0,
+}
+
+
+def entry(job_id="1", total=77.25) -> ShortlistEntry:
+    return ShortlistEntry(
+        job_id=job_id,
+        title=f"Backend Python {job_id}",
+        company="Nubes Ficticias de Valencia S.L.",
+        url=f"https://example.com/jobs/{job_id}",
+        total=total,
+        scores=SCORES,
+        reasons={"stack": "encaja con FastAPI"},
+    )
+
+
+def result(run_at, top=(), **changes) -> DailyResult:
+    values = dict(
+        run_at=run_at,
+        min_score=65,
+        top=tuple(top),
+        discards=(),
+        opened=len(top),
+        already_seen=0,
+        duplicates=0,
+        limits_reached=(),
+        score_errors=(),
+    )
+    values.update(changes)
+    return DailyResult(**values)
+
+
+def test_writes_day_file(tmp_path):
+    directory = tmp_path / "shortlists"
+    writer = MarkdownShortlistWriter(directory)
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()]))
+
+    text = (directory / "2026-12-02.md").read_text(encoding="utf-8")
+    assert text.startswith("# Shortlist 2026-12-02")
+    assert "## 09:05" in text
+    assert "Backend Python 1" in text
+    assert "Nubes Ficticias de Valencia S.L." in text
+    assert "Total: 77.2" in text or "Total: 77.3" in text
+    assert "sin dato" in text
+    assert "encaja con FastAPI" in text
+    assert "https://example.com/jobs/1" in text
+
+
+def test_second_run_appends(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry("1")]))
+    first = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+
+    writer.write(result(datetime(2026, 12, 2, 16, 40, tzinfo=UTC), [entry("2")]))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert text.startswith(first)
+    assert text.count("# Shortlist 2026-12-02") == 1
+    assert "## 16:40" in text
+    assert "Backend Python 2" in text
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["2026-12-02.md"]
+
+
+def test_other_day_uses_other_file(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()]))
+    writer.write(result(datetime(2026, 12, 3, 9, 5, tzinfo=UTC), [entry()]))
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["2026-12-02.md", "2026-12-03.md"]
+
+
+EMPTY_TOP_SENTENCE = "Ninguna oferta nueva llegó al umbral de 65 puntos."
+
+WITH_DISCARDS = {
+    "discards": (Discard("5", "Java Senior", "Acme", "card", "excluded_title", "java"),),
+    "score_errors": (ScoreFailure("6", "Go Dev", "INVALID_SCORE"),),
+    "opened": 2,
+}
+
+
+@pytest.mark.parametrize("changes", [WITH_DISCARDS, {}], ids=["con_descartes", "sin_candidatas"])
+def test_empty_top(tmp_path, changes):
+    writer = MarkdownShortlistWriter(tmp_path)
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), **changes))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "## 09:05" in text
+    assert EMPTY_TOP_SENTENCE in text
+    assert "Sin ofertas en el top." not in text
+    assert "###" not in text
+
+
+def test_empty_top_shows_threshold_of_the_result(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), min_score=72.5))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "Ninguna oferta nueva llegó al umbral de 72.5 puntos." in text
+
+
+def test_top_present_has_no_empty_sentence(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()]))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "Ninguna oferta nueva" not in text

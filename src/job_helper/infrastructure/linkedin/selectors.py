@@ -1,44 +1,36 @@
 """Selectores CSS y scripts JavaScript de LinkedIn. Es el único fichero que los define.
 
 Los scripts se ejecutan con `page.evaluate` y devuelven los dicts que lee `parsing.py`.
+LinkedIn genera las clases CSS con nombres aleatorios (`hcbj5d`), así que los scripts se
+apoyan solo en atributos estables (`componentkey`, `data-testid`, `aria-label`, `href`),
+en los títulos visibles en inglés y en el orden de los párrafos.
 """
 
-KEYWORDS_BOX = "input[aria-label='Search by title, skill, or company']"
-LOCATION_BOX = "input[aria-label='City, state, or zip code']"
-RESULTS_LIST = "ul.jobs-search__results-list, div.jobs-search-results-list"
+KEYWORDS_BOX = "input[placeholder='Describe the job you want']"
 
 CARDS_SCRIPT = """
 () => {
   const text = (node) => (node ? node.textContent.replace(/\\s+/g, ' ').trim() || null : null);
-  const nodes = document.querySelectorAll(
-    'div.job-card-container[data-job-id], li[data-occludable-job-id], ' +
-    'ul.jobs-search__results-list > li'
-  );
+  const prefix = 'job-card-component-ref-';
+  const nodes = document.querySelectorAll('div[role="button"][componentkey^="' + prefix + '"]');
   return Array.from(nodes).map((node) => {
-    const holder = node.matches('[data-job-id]') ? node : node.querySelector('[data-job-id]');
-    const jobId =
-      (holder && holder.getAttribute('data-job-id')) ||
-      node.getAttribute('data-occludable-job-id') ||
-      null;
-    const company = node.querySelector(
-      '.artdeco-entity-lockup__subtitle, .job-card-container__primary-description, ' +
-      '.base-search-card__subtitle'
-    );
-    const link = node.querySelector('a[href*="/company/"]');
+    const paragraphs = Array.from(node.querySelectorAll('p')).filter((p) => !p.querySelector('p'));
+    const titleNode = paragraphs[0];
+    const visibleTitle = titleNode
+      ? titleNode.querySelector(':scope > span[aria-hidden="true"]')
+      : null;
+    const dismiss = node.querySelector('button[aria-label^="Dismiss "][aria-label$=" job"]');
+    const dismissTitle = dismiss
+      ? dismiss.getAttribute('aria-label').replace(/^Dismiss /, '').replace(/ job$/, '').trim()
+      : null;
     return {
-      job_id: jobId,
-      title: text(node.querySelector(
-        '.job-card-list__title, .base-search-card__title, a.job-card-container__link'
-      )),
-      company: text(company),
-      company_url: link ? link.href : null,
-      location: text(node.querySelector(
-        '.job-card-container__metadata-item, .job-search-card__location'
-      )),
+      job_id: node.getAttribute('componentkey').slice(prefix.length) || null,
+      title: text(visibleTitle) || dismissTitle || text(titleNode),
+      company: text(paragraphs[1]),
+      company_url: null,
+      location: text(paragraphs[2]),
       workplace: null,
-      flags: Array.from(node.querySelectorAll(
-        '.job-card-container__footer-item, .job-card-list__footer-wrapper li'
-      )).map((item) => text(item)).filter(Boolean),
+      flags: paragraphs.slice(3).map((p) => text(p)).filter(Boolean),
     };
   });
 }
@@ -47,30 +39,37 @@ CARDS_SCRIPT = """
 DETAIL_SCRIPT = """
 () => {
   const text = (node) => (node ? node.textContent.replace(/\\s+/g, ' ').trim() || null : null);
-  const criteria = {};
-  document.querySelectorAll(
-    '.description__job-criteria-item, .job-details-jobs-unified-top-card__job-insight'
-  ).forEach((item) => {
-    const label = text(item.querySelector('h3, .description__job-criteria-subheader'));
-    const value = text(item.querySelector('span, .description__job-criteria-text'));
-    if (label && value) criteria[label] = value;
-  });
-  const link = document.querySelector(
-    '.job-details-jobs-unified-top-card__company-name a, a.topcard__org-name-link'
-  );
-  const salary = document.querySelector(
-    '.job-details-fit-level-preferences button, .compensation__salary'
-  );
+  const root = document.querySelector('main') || document.body;
+  const heading = Array.from(root.querySelectorAll('h2')).find((h) => text(h) === 'About the job');
+  let box = null;
+  for (let node = heading; node && !box; node = node.parentElement) {
+    box = node.querySelector('[data-testid="expandable-text-box"]');
+  }
+  const match = location.pathname.match(/\\/jobs\\/view\\/(?:[^/]*-)?(\\d+)/);
+  const jobId = match ? match[1] : null;
+  const insights = jobId
+    ? Array.from(root.querySelectorAll('a[href*="/jobs/view/' + jobId + '"]'))
+        .map((a) => text(a))
+        .filter((value) => value && value.length <= 60)
+    : [];
+  const about = root.querySelector('[componentkey^="JobDetails_AboutTheCompany_"]');
+  const companyFacts = about
+    ? Array.from(about.querySelectorAll('p'))
+        .filter((p) => !p.querySelector('[data-testid="expandable-text-box"]'))
+        .map((p) => text(p))
+        .filter((value) => value && value !== '•')
+    : [];
+  const meta = Array.from(root.querySelectorAll('p'))
+    .map((p) => text(p))
+    .filter((value) => value && value.includes('·') && /\\bago\\b/.test(value))
+    .slice(0, 1);
+  const link = (about && about.querySelector('a[href*="/company/"]'))
+    || root.querySelector('a[href*="/company/"]');
   return {
-    description: text(document.querySelector(
-      '#job-details, .jobs-description__content, .show-more-less-html__markup'
-    )),
-    criteria: criteria,
-    salary: text(salary),
-    flags: Array.from(document.querySelectorAll(
-      '.job-details-jobs-unified-top-card__tertiary-description-container span, ' +
-      '.posted-time-ago__text'
-    )).map((item) => text(item)).filter(Boolean),
+    description: box ? box.innerText.trim() || null : null,
+    insights: insights,
+    company_facts: companyFacts,
+    flags: meta.flatMap((value) => value.split('·').map((part) => part.trim()).filter(Boolean)),
     company_url: link ? link.href : null,
   };
 }
@@ -78,22 +77,12 @@ DETAIL_SCRIPT = """
 
 COMPANY_SCRIPT = """
 () => {
-  const text = (node) => (node ? node.textContent.replace(/\\s+/g, ' ').trim() || null : null);
-  const about = document.querySelector(
-    'section.org-about-module, section.org-page-details-module__card-spacing, ' +
-    'div.org-grid__content-height-enforcer'
-  );
-  if (!about) return null;
-  const labels = Array.from(about.querySelectorAll('dt, dd, li, span'))
-    .map((node) => text(node))
-    .filter(Boolean);
-  const header = document.querySelector('.org-top-card, .top-card-layout');
-  if (header) {
-    header.querySelectorAll('span, li, div').forEach((node) => {
-      const value = text(node);
-      if (value && value.length < 80) labels.push(value);
-    });
-  }
-  return { labels: labels };
+  const root = document.querySelector('main');
+  if (!root) return null;
+  const labels = root.innerText
+    .split('\\n')
+    .map((line) => line.replace(/\\s+/g, ' ').trim())
+    .filter((line) => line && line.length <= 120);
+  return { labels: labels.slice(0, 400) };
 }
 """

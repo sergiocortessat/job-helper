@@ -5,10 +5,13 @@ description = "Shortlist diaria de ofertas de LinkedIn, local y con coste cero."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "httpx>=0.29.0",
     "langchain-ollama>=1.2.0",
     "langgraph>=1.2.25",
+    "ollama>=0.6.3",
     "playwright>=1.65.2",
     "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
 ]
 
