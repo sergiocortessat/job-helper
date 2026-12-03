@@ -179,7 +179,7 @@ def test_criteria_template_structure():
         assert isinstance(exclusions[key], list), key
         assert all(is_term_or_group(item) for item in exclusions[key]), key
 
-    assert set(criteria["locations"]) >= {"europa", "polonia"}
+    assert set(criteria["locations"]) >= {"europe", "poland"}
 
     assert criteria["languages"] == {"accepted": ["español", "inglés"]}
 

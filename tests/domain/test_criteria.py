@@ -575,12 +575,12 @@ def template_criteria() -> Criteria:
     return Criteria.model_validate(template_data())
 
 
-def test_template_declares_europa_polonia_and_espana_locations():
+def test_template_declares_europe_poland_and_spain_locations():
     locations = template_criteria().locations
 
-    assert set(locations) == {"europa", "polonia", "espana"}
-    assert locations["europa"].geo_id == (91000000,)
-    assert set(locations["europa"].aliases) == {
+    assert set(locations) == {"europe", "poland", "spain"}
+    assert locations["europe"].geo_id == (91000000,)
+    assert set(locations["europe"].aliases) == {
         "Europa",
         "Europe",
         "EU",
@@ -589,10 +589,10 @@ def test_template_declares_europa_polonia_and_espana_locations():
         "European Union",
         "EMEA",
     }
-    assert locations["polonia"].geo_id == (105072130,)
-    assert set(locations["polonia"].aliases) == {"Polonia", "Poland", "Polska"}
-    assert locations["espana"].geo_id == (105646813,)
-    assert set(locations["espana"].aliases) == {"España", "Spain"}
+    assert locations["poland"].geo_id == (105072130,)
+    assert set(locations["poland"].aliases) == {"Polonia", "Poland", "Polska"}
+    assert locations["spain"].geo_id == (105646813,)
+    assert set(locations["spain"].aliases) == {"España", "Spain"}
 
 
 def test_template_exclusion_groups_are_bilingual():
@@ -623,13 +623,13 @@ def test_resolve_template_searches():
         ),
         ResolvedSearch(
             keywords="FastAPI developer",
-            location="Polonia",
+            location="Poland",
             geo_id=105072130,
             workplace=("remote",),
         ),
         ResolvedSearch(
             keywords="Python PostgreSQL AWS",
-            location="España",
+            location="Spain",
             geo_id=105646813,
             workplace=("remote", "hybrid"),
         ),
