@@ -4,9 +4,12 @@ apm_modules/
 .agents/
 .cursor/
 .claude/
+.opencode/
+opencode.json
 
 
 .env
+.vscode/
 
 # Configuración personal y datos generados
 config/profile.md
