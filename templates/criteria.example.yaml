@@ -35,6 +35,7 @@ exclusions:
     - "Frontend"
     - [prácticas, internship, intern]
     - [becario, trainee]
+    - junior
   description_keywords:
     - [guardias 24/7, on-call 24/7]
     - [turnos rotativos, rotating shifts]
