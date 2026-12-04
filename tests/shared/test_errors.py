@@ -11,6 +11,7 @@ from job_helper.shared.errors import (
     LimitReachedError,
     LoginRequiredError,
     PageStructureError,
+    RunBlockedError,
     ScorerUnavailableError,
 )
 
@@ -98,6 +99,7 @@ def test_linkedin_errors_kind_and_code():
             "BROWSER_UNAVAILABLE",
         ),
         (LoginRequiredError(), "UNAUTHENTICATED", "LOGIN_REQUIRED"),
+        (RunBlockedError("captcha"), "UNAVAILABLE", "RUN_BLOCKED"),
         (LimitReachedError("limits.max_jobs_opened", 5), "LIMIT", "LIMIT_REACHED"),
         (PageStructureError("job", ["title", "company"]), "UNEXPECTED", "PAGE_STRUCTURE"),
     ]
@@ -181,3 +183,17 @@ def test_config_not_found_error(tmp_path):
     assert error.path == str(path)
     assert [(d.field, d.value) for d in error.details] == [("path", str(path))]
     assert str(path) in str(error)
+
+
+def test_run_blocked_error_keeps_signal():
+    error = RunBlockedError("checkpoint")
+
+    assert isinstance(error, JobHelperError)
+    assert not isinstance(error, LoginRequiredError)
+    assert error.signal == "checkpoint"
+    assert len(error.details) == 1
+    assert error.details[0].field == "signal"
+    assert error.details[0].value == "checkpoint"
+    text = str(error)
+    assert "checkpoint" in text
+    assert "data/run-block" in text

@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -5,13 +6,20 @@ import pytest
 import yaml
 
 from job_helper.application.daily_steps import (
+    build_run_record,
     card_exclusion,
     finish,
     full_exclusion,
     new_cards,
     to_ranked,
 )
-from job_helper.application.results import DailyResult, Discard, ScoreFailure
+from job_helper.application.results import (
+    CardOrigin,
+    DailyResult,
+    Discard,
+    ScoreFailure,
+    TopPosition,
+)
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.models import JobPosting, RankedJob, SubScores
 
@@ -172,6 +180,8 @@ def _finish(ranked, **changes) -> DailyResult:
         "limits_reached": ["limits.max_company_pages"],
         "score_errors": [ScoreFailure("9", "X", "INVALID_SCORE")],
         "warnings": [],
+        "origins": defaultdict(lambda: CardOrigin(1, "python")),
+        "unopened_by_limit": 0,
     }
     return finish(ranked, **{**args, **changes})
 
@@ -216,3 +226,63 @@ def test_finish_without_passing_jobs_gives_empty_top():
     result = _finish([_ranked("1", 10)])
 
     assert result.top == ()
+
+
+def test_finish_fills_position_and_search_from_origins():
+    origins = {"1": CardOrigin(3, "python"), "2": CardOrigin(7, "backend")}
+
+    result = _finish([_ranked("1", 90), _ranked("2", 80)], origins=origins)
+
+    assert [(e.job_id, e.position, e.search) for e in result.top] == [
+        ("1", 3, "python"),
+        ("2", 7, "backend"),
+    ]
+
+
+def test_finish_carries_unopened_by_limit():
+    assert _finish([_ranked("1", 90)], unopened_by_limit=4).unopened_by_limit == 4
+
+
+def _record(result, **changes):
+    args = {
+        "started_at": RUN_AT,
+        "finished_at": datetime(2026, 12, 2, 9, 45, tzinfo=UTC),
+        "pages": ["https://www.linkedin.com/jobs/search/"],
+        "limits": {"max_jobs_opened": 2},
+        "outcome": "completed",
+        "signal": None,
+        "error_code": None,
+        "result": result,
+    }
+    return build_run_record(**{**args, **changes})
+
+
+def test_build_run_record_completed_uses_result():
+    result = _finish(
+        [_ranked("1", 90)],
+        origins={"1": CardOrigin(3, "python")},
+        unopened_by_limit=5,
+    )
+
+    record = _record(result)
+
+    assert record.outcome == "completed"
+    assert record.started_at == RUN_AT
+    assert record.pages == ("https://www.linkedin.com/jobs/search/",)
+    assert record.limits == {"max_jobs_opened": 2}
+    assert record.limits_reached == ("limits.max_company_pages",)
+    assert record.unopened_by_limit == 5
+    assert record.top == (TopPosition("1", 3, "python"),)
+    assert record.signal is None
+    assert record.error_code is None
+
+
+def test_build_run_record_without_result_has_no_top_nor_unopened():
+    record = _record(None, outcome="blocked", signal="captcha", error_code="RUN_BLOCKED")
+
+    assert record.outcome == "blocked"
+    assert record.signal == "captcha"
+    assert record.error_code == "RUN_BLOCKED"
+    assert record.unopened_by_limit is None
+    assert record.top == ()
+    assert record.limits_reached == ()

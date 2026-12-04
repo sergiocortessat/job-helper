@@ -31,6 +31,8 @@ class ShortlistEntry:
     total: float
     scores: Mapping[str, float | None]
     reasons: Mapping[str, str]
+    position: int
+    search: str
 
 
 @dataclass(frozen=True)
@@ -53,9 +55,14 @@ class RunWarning:
 
 @dataclass(frozen=True)
 class SearchResult:
-    """Lo que devuelve una búsqueda: las tarjetas leídas y los avisos de las saltadas."""
+    """Lo que devuelve una búsqueda: las tarjetas leídas, su posición y los avisos de las saltadas.
+
+    `positions` va en paralelo a `cards`: el número de orden, desde 1, de cada tarjeta entre
+    las que devolvió LinkedIn (las saltadas por rotas ocupan posición).
+    """
 
     cards: tuple[JobPosting, ...]
+    positions: tuple[int, ...]
     skipped: tuple[RunWarning, ...]
 
 
@@ -73,6 +80,40 @@ class DailyResult:
     limits_reached: tuple[str, ...]
     score_errors: tuple[ScoreFailure, ...]
     warnings: tuple[RunWarning, ...]
+    unopened_by_limit: int
+
+
+@dataclass(frozen=True)
+class CardOrigin:
+    """De dónde salió una tarjeta: su posición en los resultados y el texto de la búsqueda."""
+
+    position: int
+    search: str
+
+
+@dataclass(frozen=True)
+class TopPosition:
+    """La posición de LinkedIn de una oferta del top, tal como se registra."""
+
+    job_id: str
+    position: int
+    search: str
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """Una ejecución tal como se registra: una línea de `data/runs.jsonl`."""
+
+    started_at: datetime
+    finished_at: datetime
+    pages: tuple[str, ...]
+    limits: Mapping[str, int]
+    limits_reached: tuple[str, ...]
+    signal: str | None
+    outcome: Literal["completed", "blocked", "error"]
+    error_code: str | None
+    unopened_by_limit: int | None
+    top: tuple[TopPosition, ...]
 
 
 _WARNING_TEXT: dict[str, str] = {

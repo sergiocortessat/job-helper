@@ -19,7 +19,12 @@ from job_helper.infrastructure.linkedin.selectors import (
 )
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
 from job_helper.infrastructure.linkedin.urls import RESULTS_URL
-from job_helper.shared.errors import LimitReachedError, LoginRequiredError, PageStructureError
+from job_helper.shared.errors import (
+    LimitReachedError,
+    LoginRequiredError,
+    PageStructureError,
+    RunBlockedError,
+)
 
 RESULTS = "https://www.linkedin.com/jobs/search-results/?origin=JOBS_HOME_SEARCH_BUTTON"
 LOGIN = "https://www.linkedin.com/authwall?trk=x"
@@ -50,22 +55,37 @@ class FakePage:
         cards: list[dict[str, Any]] | None = None,
         login_after_goto: bool = False,
         results_timeout: bool = False,
+        title: str = "",
+        title_after_goto: str | None = None,
+        url_after_goto: str | None = None,
+        title_after_wait: str | None = None,
     ) -> None:
         self._events = events
         self.url = "about:blank"
         self.cards = cards or []
         self.login_after_goto = login_after_goto
         self.results_timeout = results_timeout
+        self.page_title = title
+        self.title_after_goto = title_after_goto
+        self.url_after_goto = url_after_goto
+        self.title_after_wait = title_after_wait
 
     def goto(self, url: str) -> None:
         self._events.append(("goto", url))
-        self.url = LOGIN if self.login_after_goto else url
+        self.url = LOGIN if self.login_after_goto else (self.url_after_goto or url)
+        if self.title_after_goto is not None:
+            self.page_title = self.title_after_goto
+
+    def title(self) -> str:
+        return self.page_title
 
     def locator(self, selector: str) -> FakeLocator:
         return FakeLocator(selector, self._events)
 
     def wait_for_url(self, pattern: Any) -> None:
         self._events.append(("wait_for_url", pattern))
+        if self.title_after_wait is not None:
+            self.page_title = self.title_after_wait
         if self.results_timeout:
             raise PlaywrightError("timeout")
         self.url = RESULTS
@@ -222,7 +242,7 @@ def test_search_without_cards_returns_empty_result_without_warning() -> None:
     events: list[tuple[Any, ...]] = []
     source = _source(FakePage(events, cards=[]), events)
 
-    assert source.search(_search()) == SearchResult(cards=(), skipped=())
+    assert source.search(_search()) == SearchResult(cards=(), positions=(), skipped=())
 
 
 def test_open_job_limit() -> None:
@@ -275,8 +295,135 @@ def test_login_wall_raises(operation: str) -> None:
             source.company_signals(_posting())
 
 
+def _run(source: LinkedInJobSource, operation: str) -> None:
+    if operation == "search":
+        source.search(_search())
+    elif operation == "open_job":
+        source.open_job(_posting())
+    else:
+        source.company_signals(_posting())
+
+
+@pytest.mark.parametrize("operation", ["search", "open_job", "company_signals"])
+def test_risk_signal_stops_source(operation: str) -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, title_after_goto="Security Verification | LinkedIn")
+    source = _source(page, events)
+
+    with pytest.raises(RunBlockedError) as raised:
+        _run(source, operation)
+
+    assert raised.value.signal == "security_verification"
+    last = max(i for i, e in enumerate(events) if e[0] == "goto")
+    assert [e for e in events[last + 1 :] if e[0] in ("sleep", "goto")] == []
+    assert len(source.visited_pages) >= 1
+
+
+def test_risk_signal_by_url_stops_without_pause() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, url_after_goto="https://www.linkedin.com/checkpoint/challenge/x?a=1")
+    source = _source(page, events)
+
+    with pytest.raises(RunBlockedError) as raised:
+        source.open_job(_posting())
+
+    assert raised.value.signal == "checkpoint"
+    assert [e for e in events if e[0] == "sleep"] == []
+    assert len(_gotos(events)) == 1
+
+
+def test_risk_after_wait_for_url_stops_search() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, title_after_wait="Please complete the CAPTCHA")
+    source = _source(page, events)
+
+    with pytest.raises(RunBlockedError) as raised:
+        source.search(_search())
+
+    assert raised.value.signal == "captcha"
+    assert events[-1][0] == "wait_for_url"
+    assert ("evaluate", CARDS_SCRIPT) not in events
+
+
+def test_risk_in_wait_for_url_failure_branch_wins_over_structure_error() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, results_timeout=True, title_after_wait="Unusual activity")
+    source = _source(page, events)
+
+    with pytest.raises(RunBlockedError) as raised:
+        source.search(_search())
+
+    assert raised.value.signal == "unusual_activity"
+
+
+def test_login_url_raises_login_required() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, login_after_goto=True, title="Sign in"), events)
+
+    with pytest.raises(LoginRequiredError):
+        source.open_job(_posting())
+
+    assert [e for e in events if e[0] == "sleep"] == []
+
+
+def test_risk_title_wins_over_login_url() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, login_after_goto=True, title_after_goto="Account restricted")
+    source = _source(page, events)
+
+    with pytest.raises(RunBlockedError) as raised:
+        source.open_job(_posting())
+
+    assert raised.value.signal == "restricted"
+
+
+def test_visited_pages_strip_query_and_keep_order() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events), events)
+
+    source.open_job(_posting())
+    source.company_signals(_posting())
+
+    assert source.visited_pages == (
+        "https://www.linkedin.com/jobs/view/42/",
+        "https://www.linkedin.com/company/acme/about/",
+    )
+    assert isinstance(source.visited_pages, tuple)
+
+
+def test_search_visited_pages_have_no_query() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, cards=[_card(1)]), events)
+
+    source.search(_search())
+
+    assert source.visited_pages
+    assert all("?" not in url and "keywords" not in url for url in source.visited_pages)
+
+
+def test_search_returns_positions() -> None:
+    events: list[tuple[Any, ...]] = []
+    broken = {**_card(2), "title": None}
+    source = _source(FakePage(events, cards=[_card(1), broken, _card(3)]), events)
+
+    result = source.search(_search())
+
+    assert [p.job_id for p in result.cards] == ["1", "3"]
+    assert result.positions == (1, 3)
+
+
+def test_search_positions_respect_card_cap() -> None:
+    events: list[tuple[Any, ...]] = []
+    page = FakePage(events, cards=[_card(n) for n in range(1, 8)])
+    source = _source(page, events, _limits(cards=3))
+
+    assert source.search(_search()).positions == (1, 2, 3)
+
+
 def test_implements_job_source() -> None:
     for name in ("search", "open_job", "company_signals"):
         port = inspect.signature(getattr(JobSource, name))
         impl = inspect.signature(getattr(LinkedInJobSource, name))
         assert list(impl.parameters) == list(port.parameters)
+    assert isinstance(LinkedInJobSource.visited_pages, property)
+    assert isinstance(JobSource.visited_pages, property)

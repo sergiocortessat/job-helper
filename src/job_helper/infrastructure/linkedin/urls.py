@@ -79,5 +79,11 @@ def company_about_url(company_url: str) -> str:
 
 
 def is_login_wall(url: str) -> bool:
-    """`True` si la URL es una página de inicio de sesión, registro o verificación."""
+    """`True` si la URL es una página de inicio de sesión o registro."""
     return urlsplit(url).path.startswith(_LOGIN_PREFIXES)
+
+
+def strip_query(url: str) -> str:
+    """URL con esquema, host y ruta, sin query ni fragmento."""
+    parts = urlsplit(url)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))

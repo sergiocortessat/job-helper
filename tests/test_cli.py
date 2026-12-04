@@ -40,6 +40,8 @@ def _entry() -> ShortlistEntry:
         total=8.4,
         scores={"stack": 9.0, "seniority": 8.0},
         reasons={"stack": "encaja con el perfil"},
+        position=1,
+        search="python",
     )
 
 
@@ -66,6 +68,7 @@ def _result(**changes: object) -> DailyResult:
         "limits_reached": (),
         "score_errors": (),
         "warnings": (),
+        "unopened_by_limit": 0,
     }
     values.update(changes)
     return DailyResult(**values)  # type: ignore[arg-type]
@@ -124,6 +127,31 @@ def test_environment_problems_exit_1(
         assert problem in out
     assert cli.START_NOTICE not in out
     assert calls["run"] == 0
+
+
+def test_cli_stops_with_run_block(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    from job_helper import bootstrap
+
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "run-block").write_text(
+        '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}', encoding="utf-8"
+    )
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+
+    def must_not_run(root: Path) -> DailyResult:
+        raise AssertionError("run_daily no debe llamarse")
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "run_daily", must_not_run)
+
+    assert cli.main([]) == 1
+
+    out = capsys.readouterr().out
+    assert "data/run-block" in out
+    assert "captcha" in out
+    assert cli.START_NOTICE not in out
 
 
 def test_success_exit_0_in_order(
