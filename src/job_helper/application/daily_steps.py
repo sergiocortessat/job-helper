@@ -1,17 +1,20 @@
 """Reglas del día como funciones puras: el histórico y la hora entran por parámetro."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
 from job_helper.application.ports import SeenStore
 from job_helper.application.results import (
+    CardOrigin,
     DailyResult,
     Discard,
+    RunRecord,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
+    TopPosition,
 )
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.exclusions import find_exclusion
@@ -106,9 +109,13 @@ def finish(
     limits_reached: Sequence[str],
     score_errors: Sequence[ScoreFailure],
     warnings: Sequence[RunWarning],
+    origins: Mapping[str, CardOrigin],
+    unopened_by_limit: int,
 ) -> DailyResult:
     """Aplica el ranking y construye el resultado del día."""
-    top = tuple(_entry(job) for job in rank(ranked, criteria.thresholds))
+    top = tuple(
+        _entry(job, origins[job.posting.job_id]) for job in rank(ranked, criteria.thresholds)
+    )
     return DailyResult(
         run_at=run_at,
         min_score=criteria.thresholds.min_score,
@@ -120,6 +127,38 @@ def finish(
         limits_reached=tuple(limits_reached),
         score_errors=tuple(score_errors),
         warnings=tuple(warnings),
+        unopened_by_limit=unopened_by_limit,
+    )
+
+
+def build_run_record(
+    *,
+    started_at: datetime,
+    finished_at: datetime,
+    pages: Sequence[str],
+    limits: Mapping[str, int],
+    outcome: Literal["completed", "blocked", "error"],
+    signal: str | None,
+    error_code: str | None,
+    result: DailyResult | None,
+) -> RunRecord:
+    """Construye el registro de la ejecución; sin `result` no hay top ni candidatas medidas."""
+    top = (
+        tuple(TopPosition(entry.job_id, entry.position, entry.search) for entry in result.top)
+        if result is not None
+        else ()
+    )
+    return RunRecord(
+        started_at=started_at,
+        finished_at=finished_at,
+        pages=tuple(pages),
+        limits=dict(limits),
+        limits_reached=result.limits_reached if result is not None else (),
+        signal=signal,
+        outcome=outcome,
+        error_code=error_code,
+        unopened_by_limit=result.unopened_by_limit if result is not None else None,
+        top=top,
     )
 
 
@@ -144,7 +183,7 @@ def _exclude(
     )
 
 
-def _entry(job: RankedJob) -> ShortlistEntry:
+def _entry(job: RankedJob, origin: CardOrigin) -> ShortlistEntry:
     return ShortlistEntry(
         job_id=job.posting.job_id,
         title=job.posting.title,
@@ -153,4 +192,6 @@ def _entry(job: RankedJob) -> ShortlistEntry:
         total=job.total,
         scores={name: getattr(job.subscores, name) for name in _SCORE_NAMES},
         reasons=dict(job.subscores.reasons),
+        position=origin.position,
+        search=origin.search,
     )

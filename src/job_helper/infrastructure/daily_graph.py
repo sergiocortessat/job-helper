@@ -2,22 +2,42 @@
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from job_helper.application.daily_steps import (
+    build_run_record,
     card_exclusion,
     finish,
     full_exclusion,
     new_cards,
     to_ranked,
 )
-from job_helper.application.ports import JobSource, Scorer, SeenStore, ShortlistWriter
-from job_helper.application.results import DailyResult, Discard, RunWarning, ScoreFailure
+from job_helper.application.ports import (
+    JobSource,
+    RunBlock,
+    RunLog,
+    Scorer,
+    SeenStore,
+    ShortlistWriter,
+)
+from job_helper.application.results import (
+    CardOrigin,
+    DailyResult,
+    Discard,
+    RunWarning,
+    ScoreFailure,
+)
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import CompanySignals, JobPosting, RankedJob
-from job_helper.shared.errors import InvalidScoreError, LimitReachedError, PageStructureError
+from job_helper.shared.errors import (
+    InvalidScoreError,
+    JobHelperError,
+    LimitReachedError,
+    PageStructureError,
+    RunBlockedError,
+)
 
 
 class DailyState(TypedDict):
@@ -34,6 +54,8 @@ class DailyState(TypedDict):
     limits_reached: list[str]
     score_errors: list[ScoreFailure]
     warnings: list[RunWarning]
+    origins: dict[str, CardOrigin]
+    unopened: int
     result: DailyResult | None
 
 
@@ -50,6 +72,8 @@ def _initial_state() -> DailyState:
         limits_reached=[],
         score_errors=[],
         warnings=[],
+        origins={},
+        unopened=0,
         result=None,
     )
 
@@ -81,17 +105,20 @@ def build_daily_graph(
     def search(state: DailyState) -> dict[str, Any]:
         cards: list[JobPosting] = []
         warnings = list(state["warnings"])
+        origins: dict[str, CardOrigin] = {}
         searches = 0
         for resolved in resolve_searches(criteria):
             searches += 1
             found = source.search(resolved)
             cards.extend(found.cards)
+            for card, position in zip(found.cards, found.positions, strict=True):
+                origins.setdefault(card.job_id, CardOrigin(position, resolved.keywords))
             warnings.extend(found.skipped)
             if not found.cards and not found.skipped:
                 warnings.append(RunWarning("empty_search", resolved.keywords, ()))
         if searches and not cards:
             raise PageStructureError("resultados de búsqueda", ["cards"])
-        return {"cards": cards, "warnings": warnings}
+        return {"cards": cards, "warnings": warnings, "origins": origins}
 
     def dedupe(state: DailyState) -> dict[str, Any]:
         fresh = new_cards(state["cards"], store)
@@ -113,11 +140,13 @@ def build_daily_graph(
         attempts = 0
         broken_fields: set[str] = set()
         broken = 0
-        for card in state["candidates"]:
+        unopened = 0
+        for index, card in enumerate(state["candidates"]):
             try:
                 posting = source.open_job(card)
             except LimitReachedError as error:
                 limits = _with_limit(limits, error)
+                unopened = len(state["candidates"]) - index
                 break
             except PageStructureError as error:
                 attempts += 1
@@ -139,6 +168,7 @@ def build_daily_graph(
             "discards": discards,
             "limits_reached": limits,
             "warnings": warnings,
+            "unopened": unopened,
         }
 
     def company(state: DailyState) -> dict[str, Any]:
@@ -189,6 +219,8 @@ def build_daily_graph(
             limits_reached=state["limits_reached"],
             score_errors=state["score_errors"],
             warnings=state["warnings"],
+            origins=state["origins"],
+            unopened_by_limit=state["unopened"],
         )
         writer.write(result)
         return {"result": result}
@@ -221,8 +253,14 @@ def run_daily_graph(
     criteria: Criteria,
     profile: str,
     run_at: datetime,
+    run_log: RunLog,
+    run_block: RunBlock,
+    clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
 ) -> DailyResult:
-    """Ejecuta el grafo con el estado inicial vacío y devuelve el resultado del día."""
+    """Ejecuta el grafo, registra la ejecución y bloquea el día si salta una señal de riesgo.
+
+    Solo `RunBlockedError` escribe el bloqueo; `LoginRequiredError` se registra como `error`.
+    """
     graph = build_daily_graph(
         source=source,
         store=store,
@@ -232,8 +270,41 @@ def run_daily_graph(
         profile=profile,
         run_at=run_at,
     )
-    state = graph.invoke(_initial_state())
+    limits = criteria.limits.model_dump()
+
+    def record(
+        outcome: Literal["completed", "blocked", "error"],
+        signal: str | None,
+        error_code: str | None,
+        result: DailyResult | None,
+    ) -> None:
+        run_log.append(
+            build_run_record(
+                started_at=run_at,
+                finished_at=clock(),
+                pages=source.visited_pages,
+                limits=limits,
+                outcome=outcome,
+                signal=signal,
+                error_code=error_code,
+                result=result,
+            )
+        )
+
+    try:
+        state = graph.invoke(_initial_state())
+    except RunBlockedError as error:
+        run_block.block(error.signal, clock())
+        record("blocked", error.signal, error.code, None)
+        raise
+    except JobHelperError as error:
+        record("error", None, error.code, None)
+        raise
+    except Exception:
+        record("error", None, "UNEXPECTED", None)
+        raise
     result = state["result"]
     if result is None:
         raise RuntimeError("El grafo terminó sin resultado")
+    record("completed", None, None, result)
     return result

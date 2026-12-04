@@ -20,11 +20,13 @@ from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
 from job_helper.infrastructure.ollama_scorer import OllamaScorer, build_ollama_chat, check_ollama
+from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.infrastructure.sqlite_store import SqliteSeenStore
 from job_helper.shared.errors import (
     ConfigNotFoundError,
     InvalidCriteriaError,
+    RunBlockedError,
     ScorerUnavailableError,
 )
 
@@ -76,9 +78,24 @@ def configure_tracing(environ: MutableMapping[str, str]) -> str | None:
     return f"{_API_KEY_VAR} falta o no tiene un valor real: se desactiva {_TRACING_VAR}."
 
 
+def _run_block_problem(info: RunBlockInfo) -> str:
+    detail = ""
+    if info.signal is not None:
+        detail += f" Señal: {info.signal}."
+    if info.date is not None:
+        detail += f" Fecha: {info.date}."
+    return (
+        "El día está bloqueado por data/run-block."
+        f"{detail} Revisa LinkedIn a mano y borra data/run-block para seguir."
+    )
+
+
 def check_environment(root: Path) -> list[str]:
     """Devuelve los problemas de arranque; la lista vacía significa que todo está listo."""
     problems: list[str] = []
+    blocked = FileRunBlock(root / "data" / "run-block").read()
+    if blocked is not None:
+        problems.append(_run_block_problem(blocked))
     if not (root / "config" / "profile.md").is_file():
         problems.append("Falta config/profile.md.")
     criteria_path = root / "config" / "criteria.yaml"
@@ -106,6 +123,9 @@ def run_in_worker[T](fn: Callable[[], T]) -> T:
 def run_daily(root: Path | None = None) -> DailyResult:
     """Ensambla las dependencias y ejecuta la búsqueda del día."""
     root = root if root is not None else find_project_root()
+    blocked = FileRunBlock(root / "data" / "run-block").read()
+    if blocked is not None:
+        raise RunBlockedError(blocked.signal or "unknown")
     settings = load_settings(root)
     notice = configure_tracing(os.environ)
     if notice is not None:
@@ -127,6 +147,8 @@ def run_daily(root: Path | None = None) -> DailyResult:
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
     )
+    run_log = JsonlRunLog(root / "data" / "runs.jsonl")
+    run_block = FileRunBlock(root / "data" / "run-block")
     run_at = datetime.now().astimezone()
 
     def work() -> DailyResult:
@@ -143,6 +165,9 @@ def run_daily(root: Path | None = None) -> DailyResult:
                     criteria=criteria,
                     profile=profile,
                     run_at=run_at,
+                    run_log=run_log,
+                    run_block=run_block,
+                    clock=lambda: datetime.now().astimezone(),
                 )
             finally:
                 page.close()

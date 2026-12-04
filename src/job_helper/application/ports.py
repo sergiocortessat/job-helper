@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.application.results import DailyResult, SearchResult
+from job_helper.application.results import DailyResult, RunRecord, SearchResult
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import CompanySignals, JobPosting, SubScores
 
@@ -30,8 +30,13 @@ class SeenStore(Protocol):
 class JobSource(Protocol):
     """Fuente de ofertas de empleo."""
 
+    @property
+    def visited_pages(self) -> tuple[str, ...]:
+        """URLs visitadas en orden, sin query ni fragmento."""
+        ...
+
     def search(self, search: ResolvedSearch) -> SearchResult:
-        """Devuelve las tarjetas (hasta `limits.max_cards_per_search`) y los avisos."""
+        """Devuelve las tarjetas (hasta `limits.max_cards_per_search`), sus posiciones y avisos."""
         ...
 
     def open_job(self, posting: JobPosting) -> JobPosting:
@@ -62,4 +67,20 @@ class ShortlistWriter(Protocol):
 
     def write(self, result: DailyResult) -> None:
         """Escribe el resultado; la fecha y la hora salen de `result.run_at`."""
+        ...
+
+
+class RunLog(Protocol):
+    """Registro de ejecuciones: una entrada por ejecución."""
+
+    def append(self, record: RunRecord) -> None:
+        """Añade la ejecución al registro."""
+        ...
+
+
+class RunBlock(Protocol):
+    """Bloqueo que impide nuevas ejecuciones hasta que la persona lo quite."""
+
+    def block(self, signal: str, at: datetime) -> None:
+        """Marca el bloqueo con la señal de riesgo y la hora."""
         ...

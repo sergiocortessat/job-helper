@@ -12,6 +12,7 @@ from job_helper.infrastructure.linkedin.urls import (
     job_id_from_url,
     job_url,
     search_text,
+    strip_query,
     with_search_filters,
 )
 from job_helper.shared.errors import PageStructureError
@@ -151,3 +152,24 @@ def test_is_not_login_wall(url: str) -> None:
 )
 def test_company_about_url(company_url: str) -> None:
     assert company_about_url(company_url) == "https://www.linkedin.com/company/acme/about/"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "https://www.linkedin.com/jobs/search/?keywords=python&f_TPR=r86400#top",
+            "https://www.linkedin.com/jobs/search/",
+        ),
+        (
+            "https://www.linkedin.com/jobs/view/123/",
+            "https://www.linkedin.com/jobs/view/123/",
+        ),
+        (
+            "https://www.linkedin.com/checkpoint/challenge?token=x",
+            "https://www.linkedin.com/checkpoint/challenge",
+        ),
+    ],
+)
+def test_strip_query(url: str, expected: str) -> None:
+    assert strip_query(url) == expected

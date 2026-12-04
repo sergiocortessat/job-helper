@@ -30,6 +30,8 @@ def entry(job_id="1", total=77.25) -> ShortlistEntry:
         total=total,
         scores=SCORES,
         reasons={"stack": "encaja con FastAPI"},
+        position=1,
+        search="python",
     )
 
 
@@ -45,6 +47,7 @@ def result(run_at, top=(), **changes) -> DailyResult:
         limits_reached=(),
         score_errors=(),
         warnings=(),
+        unopened_by_limit=0,
     )
     values.update(changes)
     return DailyResult(**values)

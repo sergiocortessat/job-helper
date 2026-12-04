@@ -72,6 +72,7 @@ def shortlist_markdown(result: DailyResult) -> str:
             f"- Ya vistas (saltadas): {result.already_seen}",
             f"- Duplicados: {result.duplicates}",
             f"- Límites alcanzados: {_cell(limits)}",
+            f"- Candidatas sin abrir por el límite: {result.unopened_by_limit}",
         ]
     )
     if result.score_errors:
@@ -82,6 +83,13 @@ def shortlist_markdown(result: DailyResult) -> str:
         )
     else:
         lines.append("- Fallos de puntuación: ninguno")
+    if result.top:
+        lines.extend(["", "### Posición en LinkedIn", ""])
+        lines.extend(
+            f"- {position}. {_cell(entry.title)}: posición {entry.position} "
+            f"en la búsqueda «{_cell(entry.search)}»"
+            for position, entry in enumerate(result.top, start=1)
+        )
     if result.warnings:
         lines.extend(["", "### Avisos", ""])
         lines.extend(f"- {_cell(line)}" for line in warning_lines(result.warnings))

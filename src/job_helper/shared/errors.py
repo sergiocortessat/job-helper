@@ -87,6 +87,22 @@ class LoginRequiredError(JobHelperError):
         )
 
 
+class RunBlockedError(JobHelperError):
+    """LinkedIn mostró una señal de riesgo y el día se detuvo."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "RUN_BLOCKED"
+
+    def __init__(self, signal: str) -> None:
+        self.signal = signal
+        super().__init__(
+            f"LinkedIn mostró una señal de riesgo ({signal}) y el día se detuvo. "
+            "Se escribe data/run-block: revisa LinkedIn a mano y borra el fichero "
+            "para volver a ejecutar.",
+            [ErrorDetail(field="signal", message="señal de riesgo", value=signal)],
+        )
+
+
 class LimitReachedError(JobHelperError):
     """Se alcanzó un límite de la ejecución."""
 

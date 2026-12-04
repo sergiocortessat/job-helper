@@ -10,6 +10,7 @@ from job_helper.domain.criteria import Limits, ResolvedSearch
 from job_helper.domain.models import CompanySignals, JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.parsing import parse_card, parse_company, parse_detail
+from job_helper.infrastructure.linkedin.risk import detect_risk
 from job_helper.infrastructure.linkedin.selectors import (
     CARDS_SCRIPT,
     COMPANY_SCRIPT,
@@ -23,15 +24,21 @@ from job_helper.infrastructure.linkedin.urls import (
     is_login_wall,
     job_url,
     search_text,
+    strip_query,
     with_search_filters,
 )
-from job_helper.shared.errors import LimitReachedError, LoginRequiredError, PageStructureError
+from job_helper.shared.errors import (
+    LimitReachedError,
+    LoginRequiredError,
+    PageStructureError,
+    RunBlockedError,
+)
 
 
 class LinkedInJobSource:
     """Lee ofertas de LinkedIn con una pestaña ya abierta, sin login ni navegador propio.
 
-    De la página solo usa `goto`, `url`, `locator`, `wait_for_url` y `evaluate`.
+    De la página solo usa `goto`, `url`, `title`, `locator`, `wait_for_url` y `evaluate`.
     Los límites se comprueban antes de navegar.
     """
 
@@ -41,14 +48,25 @@ class LinkedInJobSource:
         self._limits = limits
         self.jobs_opened = 0
         self.company_pages = 0
+        self._visited: list[str] = []
 
-    def _check_login(self) -> None:
-        if is_login_wall(self._page.url):
+    @property
+    def visited_pages(self) -> tuple[str, ...]:
+        """URLs visitadas en orden, sin query ni fragmento."""
+        return tuple(self._visited)
+
+    def _check_risk(self) -> None:
+        url = self._page.url
+        self._visited.append(strip_query(url))
+        signal = detect_risk(url, self._page.title())
+        if signal is not None:
+            raise RunBlockedError(signal)
+        if is_login_wall(url):
             raise LoginRequiredError()
 
     def _goto(self, url: str) -> None:
         self._page.goto(url)
-        self._check_login()
+        self._check_risk()
         self._pacer.pause()
 
     def _evaluate(self, script: str) -> Any:
@@ -76,24 +94,26 @@ class LinkedInJobSource:
         try:
             self._page.wait_for_url(RESULTS_URL)
         except PlaywrightError as error:
-            self._check_login()
+            self._check_risk()
             raise PageStructureError("resultados de búsqueda", ["results_url"]) from error
-        self._check_login()
+        self._check_risk()
         self._goto(with_search_filters(self._page.url, text, search.geo_id))
         raw_cards = self._evaluate(CARDS_SCRIPT) or []
         cards = raw_cards[: self._limits.max_cards_per_search]
         parsed: list[JobPosting] = []
+        positions: list[int] = []
         skipped: list[RunWarning] = []
-        for raw in cards:
+        for position, raw in enumerate(cards, start=1):
             try:
                 parsed.append(parse_card(raw))
+                positions.append(position)
             except PageStructureError as error:
                 missing = tuple(detail.field for detail in error.details if detail.field)
                 skipped.append(RunWarning("skipped_card", search.keywords, missing))
         if skipped and not parsed:
             fields = sorted({name for warning in skipped for name in warning.missing})
             raise PageStructureError("tarjeta de resultados", fields)
-        return SearchResult(cards=tuple(parsed), skipped=tuple(skipped))
+        return SearchResult(cards=tuple(parsed), positions=tuple(positions), skipped=tuple(skipped))
 
     def open_job(self, posting: JobPosting) -> JobPosting:
         """Abre la oferta y la completa con su detalle. Cuenta contra `max_jobs_opened`."""

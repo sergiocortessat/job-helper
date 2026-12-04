@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from job_helper.application import DailyResult
@@ -29,6 +30,8 @@ def _entry(index: int, title: str = "Python Dev", company: str = "Acme") -> Shor
             "company_size": 5.0,
         },
         reasons={"stack": f"motivo {index}", "salary": "sin dato"},
+        position=1,
+        search="python",
     )
 
 
@@ -44,6 +47,7 @@ def _result(**changes: object) -> DailyResult:
         "limits_reached": (),
         "score_errors": (),
         "warnings": (),
+        "unopened_by_limit": 0,
     }
     values.update(changes)
     return DailyResult(**values)  # type: ignore[arg-type]
@@ -172,3 +176,26 @@ def test_shortlist_markdown_warnings_block_only_with_warnings() -> None:
         assert "Empresa ilegible: Otra (j8) (falta: size)" in text
         assert "Búsqueda sin tarjetas: rust" in text
         assert text.index("### Resumen") < text.index("### Avisos")
+
+
+def test_summary_shows_unopened_and_positions() -> None:
+    first = replace(_entry(1, title="Python Dev"), position=3, search="python | remoto")
+    second = replace(_entry(2, title="Go Dev"), position=11, search="go")
+    text = shortlist_markdown(_result(top=(first, second), unopened_by_limit=7))
+    assert "- Candidatas sin abrir por el límite: 7" in text
+    assert "### Posición en LinkedIn" in text
+    assert "- 1. Python Dev: posición 3 en la búsqueda «python \\| remoto»" in text
+    assert "- 2. Go Dev: posición 11 en la búsqueda «go»" in text
+    assert text.index("### Resumen") < text.index("### Posición en LinkedIn")
+
+
+def test_summary_without_top_shows_unopened_but_no_positions() -> None:
+    text = shortlist_markdown(_result(unopened_by_limit=4))
+    assert "- Candidatas sin abrir por el límite: 4" in text
+    assert "### Posición en LinkedIn" not in text
+
+
+def test_positions_come_before_warnings() -> None:
+    warnings = (RunWarning("empty_search", "rust", ()),)
+    text = shortlist_markdown(_result(top=(_entry(1),), warnings=warnings))
+    assert text.index("### Posición en LinkedIn") < text.index("### Avisos")

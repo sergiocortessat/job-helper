@@ -14,6 +14,8 @@ from job_helper.shared.errors import (
     ConfigNotFoundError,
     InvalidCriteriaError,
     LimitReachedError,
+    LoginRequiredError,
+    RunBlockedError,
     ScorerUnavailableError,
 )
 
@@ -150,6 +152,45 @@ def test_check_environment_missing_files_and_ollama_down(tmp_path, monkeypatch):
     assert any("Ollama" in item for item in problems)
 
 
+def _write_run_block(root: Path, content: str) -> Path:
+    path = root / "data" / "run-block"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def test_check_environment_fails_with_run_block(tmp_path, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    root = make_project(tmp_path)
+    _write_run_block(root, '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}')
+    problems = bootstrap.check_environment(root)
+    assert len(problems) == 1
+    assert "data/run-block" in problems[0]
+    assert "captcha" in problems[0]
+    assert "2026-12-03T09:30:00+00:00" in problems[0]
+    assert "borra" in problems[0]
+
+
+def test_check_environment_fails_with_unreadable_run_block(tmp_path, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    root = make_project(tmp_path)
+    _write_run_block(root, "{no es json")
+    problems = bootstrap.check_environment(root)
+    assert len(problems) == 1
+    assert "data/run-block" in problems[0]
+    assert "Señal" not in problems[0]
+    assert "Fecha" not in problems[0]
+
+
+def test_check_environment_passes_after_run_block_removed(tmp_path, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    root = make_project(tmp_path)
+    path = _write_run_block(root, '{"signal": "captcha", "date": "2026-12-03"}')
+    assert bootstrap.check_environment(root) != []
+    path.unlink()
+    assert bootstrap.check_environment(root) == []
+
+
 # --- run_in_worker ---
 
 
@@ -214,6 +255,7 @@ class FakeSyncPlaywright:
 class EmptySource:
     def __init__(self, page, pacer, limits):
         self.page = page
+        self.visited_pages = ()
 
     def search(self, search):
         card = JobPosting(
@@ -225,7 +267,7 @@ class EmptySource:
             is_repost=False,
             url="https://example.com/jobs/1",
         )
-        return SearchResult(cards=(card,), skipped=())
+        return SearchResult(cards=(card,), positions=(1,), skipped=())
 
     def open_job(self, posting):
         raise AssertionError("no debería abrir ofertas")
@@ -276,6 +318,54 @@ def test_run_daily_assembles(tmp_path, fakes, monkeypatch):
     assert threads and threads[0] != caller
 
 
+class RaisingSource(EmptySource):
+    error: Exception
+
+    def search(self, search):
+        raise self.error
+
+
+def _raising_source(error):
+    return type("RaisingSourceWith", (RaisingSource,), {"error": error})
+
+
+def test_next_run_fails_environment_check_after_block(tmp_path, fakes, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap, "LinkedInJobSource", _raising_source(RunBlockedError("captcha")))
+    root = make_project(tmp_path)
+    assert bootstrap.check_environment(root) == []
+
+    with pytest.raises(RunBlockedError):
+        bootstrap.run_daily(root)
+
+    assert (root / "data" / "run-block").is_file()
+    problems = bootstrap.check_environment(root)
+    assert len(problems) == 1
+    assert "captcha" in problems[0]
+    lines = (root / "data" / "runs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert '"outcome": "blocked"' in lines[0]
+
+    (root / "data" / "run-block").unlink()
+    assert bootstrap.check_environment(root) == []
+
+
+def test_check_environment_passes_after_login_required(tmp_path, fakes, monkeypatch):
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap, "LinkedInJobSource", _raising_source(LoginRequiredError()))
+    root = make_project(tmp_path)
+
+    with pytest.raises(LoginRequiredError):
+        bootstrap.run_daily(root)
+
+    assert not (root / "data" / "run-block").exists()
+    assert bootstrap.check_environment(root) == []
+    lines = (root / "data" / "runs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert '"error_code": "LOGIN_REQUIRED"' in lines[0]
+    assert '"outcome": "error"' in lines[0]
+
+
 def test_run_daily_never_launches_browser(tmp_path, fakes):
     # FakePlaywright falla con cualquier acceso, `chromium.launch` incluido.
     bootstrap.run_daily(make_project(tmp_path))
@@ -312,6 +402,35 @@ def test_run_daily_no_warning_with_real_key(tmp_path, fakes, monkeypatch):
         warnings.simplefilter("always")
         bootstrap.run_daily(make_project(tmp_path))
     assert not [w for w in caught if "LANGSMITH" in str(w.message)]
+
+
+def _assert_run_daily_refused(root, fakes, monkeypatch, signal, original):
+    def no_source(*args, **kwargs):
+        raise AssertionError("no debería crearse la fuente")
+
+    monkeypatch.setattr(bootstrap, "LinkedInJobSource", no_source)
+    runs = root / "data" / "runs.jsonl"
+    with pytest.raises(RunBlockedError) as info:
+        bootstrap.run_daily(root)
+    assert info.value.signal == signal
+    assert fakes["connect_args"] is None
+    assert fakes["log"] == []
+    assert fakes["chat_args"] is None
+    assert not runs.exists()
+    assert (root / "data" / "run-block").read_text(encoding="utf-8") == original
+
+
+def test_run_daily_refuses_with_run_block(tmp_path, fakes, monkeypatch):
+    root = make_project(tmp_path)
+    content = '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}'
+    _write_run_block(root, content)
+    _assert_run_daily_refused(root, fakes, monkeypatch, "captcha", content)
+
+
+def test_run_daily_refuses_with_unreadable_run_block(tmp_path, fakes, monkeypatch):
+    root = make_project(tmp_path)
+    _write_run_block(root, "{no es json")
+    _assert_run_daily_refused(root, fakes, monkeypatch, "unknown", "{no es json")
 
 
 def test_run_daily_fails_before_browser(tmp_path, fakes):

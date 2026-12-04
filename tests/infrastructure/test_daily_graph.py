@@ -13,7 +13,9 @@ from job_helper.shared.errors import (
     ErrorDetail,
     InvalidScoreError,
     LimitReachedError,
+    LoginRequiredError,
     PageStructureError,
+    RunBlockedError,
     ScorerUnavailableError,
 )
 
@@ -62,11 +64,19 @@ class FakeSource:
         self.company_calls: list[str] = []
         self.events: list[str] = []
 
+    @property
+    def visited_pages(self):
+        return ("https://www.linkedin.com/jobs/search/",)
+
     def search(self, search):
         self.events.append("search")
         if self.results is not None:
             return self.results.pop(0)
-        return SearchResult(cards=tuple(self.cards), skipped=())
+        return SearchResult(
+            cards=tuple(self.cards),
+            positions=tuple(range(1, len(self.cards) + 1)),
+            skipped=(),
+        )
 
     def open_job(self, posting):
         self.events.append("open")
@@ -145,6 +155,8 @@ def run(source, scorer=None, writer=None, store=None, criteria=CRITERIA):
         criteria=criteria,
         profile="perfil",
         run_at=RUN_AT,
+        run_log=FakeRunLog(),
+        run_block=FakeRunBlock(),
     )
     return result, store, writer, scorer
 
@@ -316,6 +328,8 @@ def test_second_run_same_day_appends_section(tmp_path):
             criteria=CRITERIA,
             profile="perfil",
             run_at=run_at,
+            run_log=FakeRunLog(),
+            run_block=FakeRunBlock(),
         )
 
     text = (directory / "2026-12-02.md").read_text(encoding="utf-8")
@@ -332,8 +346,8 @@ def test_empty_search_adds_warning_and_day_continues():
     source = FakeSource(
         [],
         results=[
-            SearchResult(cards=(), skipped=()),
-            SearchResult(cards=(card("1"),), skipped=()),
+            SearchResult(cards=(), positions=(), skipped=()),
+            SearchResult(cards=(card("1"),), positions=(1,), skipped=()),
         ],
     )
     result, _, writer, _ = run(source, criteria=TWO_SEARCHES)
@@ -429,7 +443,217 @@ def test_no_company_readable_does_not_stop_day():
 
 def test_skipped_cards_from_source_reach_result_warnings():
     skipped = RunWarning("skipped_card", "python", ("title",))
-    source = FakeSource([], results=[SearchResult(cards=(card("1"),), skipped=(skipped,))])
+    source = FakeSource(
+        [], results=[SearchResult(cards=(card("1"),), positions=(1,), skipped=(skipped,))]
+    )
     result, _, _, _ = run(source)
 
     assert result.warnings == (skipped,)
+
+
+CLOCK_AT = datetime(2026, 12, 2, 9, 45, tzinfo=UTC)
+
+
+class FakeRunLog:
+    def __init__(self):
+        self.records = []
+
+    def append(self, record):
+        self.records.append(record)
+
+
+class FakeRunBlock:
+    def __init__(self):
+        self.calls = []
+
+    def block(self, signal, at):
+        self.calls.append((signal, at))
+
+
+class FailingSource(FakeSource):
+    def __init__(self, error, cards=()):
+        super().__init__(list(cards))
+        self.error = error
+
+    def search(self, search):
+        raise self.error
+
+
+class PagedSource(FakeSource):
+    @property
+    def visited_pages(self):
+        return ("https://www.linkedin.com/jobs/search/", "https://www.linkedin.com/jobs/view/1")
+
+
+def run_logged(source, *, criteria=CRITERIA, scorer=None):
+    log = FakeRunLog()
+    block = FakeRunBlock()
+    result = run_daily_graph(
+        source=source,
+        store=MemoryStore(),
+        scorer=scorer if scorer is not None else FakeScorer(),
+        writer=FakeWriter(),
+        criteria=criteria,
+        profile="perfil",
+        run_at=RUN_AT,
+        run_log=log,
+        run_block=block,
+        clock=lambda: CLOCK_AT,
+    )
+    return result, log, block
+
+
+def run_failing(error, **kwargs):
+    log = FakeRunLog()
+    block = FakeRunBlock()
+    with pytest.raises(type(error)) as raised:
+        run_daily_graph(
+            source=FailingSource(error),
+            store=MemoryStore(),
+            scorer=kwargs.get("scorer", FakeScorer()),
+            writer=FakeWriter(),
+            criteria=CRITERIA,
+            profile="perfil",
+            run_at=RUN_AT,
+            run_log=log,
+            run_block=block,
+            clock=lambda: CLOCK_AT,
+        )
+    return raised.value, log, block
+
+
+def test_blocked_run_writes_run_block():
+    error, log, block = run_failing(RunBlockedError("captcha"))
+
+    assert error.code == "RUN_BLOCKED"
+    assert block.calls == [("captcha", CLOCK_AT)]
+    record = log.records[0]
+    assert (record.outcome, record.signal, record.error_code) == (
+        "blocked",
+        "captcha",
+        "RUN_BLOCKED",
+    )
+    assert record.unopened_by_limit is None
+    assert record.top == ()
+
+
+def test_login_required_does_not_write_run_block():
+    error, log, block = run_failing(LoginRequiredError())
+
+    assert error.code == "LOGIN_REQUIRED"
+    assert block.calls == []
+    assert len(log.records) == 1
+    record = log.records[0]
+    assert (record.outcome, record.signal, record.error_code) == ("error", None, "LOGIN_REQUIRED")
+
+
+def test_run_log_has_one_line_per_outcome():
+    result, log, block = run_logged(PagedSource([card("1")]))
+    assert block.calls == []
+    assert [r.outcome for r in log.records] == ["completed"]
+    done = log.records[0]
+    assert done.started_at == RUN_AT
+    assert done.finished_at == CLOCK_AT
+    assert done.pages == (
+        "https://www.linkedin.com/jobs/search/",
+        "https://www.linkedin.com/jobs/view/1",
+    )
+    assert done.limits == CRITERIA.limits.model_dump()
+    assert done.limits_reached == result.limits_reached
+    assert done.signal is None
+    assert done.error_code is None
+    assert done.unopened_by_limit == 0
+    assert [(t.job_id, t.position, t.search) for t in done.top] == [
+        ("1", 1, resolve_searches(CRITERIA)[0].keywords)
+    ]
+
+    _, blocked, _ = run_failing(RunBlockedError("checkpoint"))
+    assert [r.outcome for r in blocked.records] == ["blocked"]
+
+    _, failed, _ = run_failing(PageStructureError("resultados", ["cards"]))
+    assert [(r.outcome, r.error_code) for r in failed.records] == [("error", "PAGE_STRUCTURE")]
+
+    _, login, _ = run_failing(LoginRequiredError())
+    assert [(r.outcome, r.error_code) for r in login.records] == [("error", "LOGIN_REQUIRED")]
+
+
+def test_unexpected_exception_is_logged_as_unexpected_and_reraised():
+    error, log, block = run_failing(ValueError("boom"))
+
+    assert str(error) == "boom"
+    assert block.calls == []
+    assert [(r.outcome, r.error_code, r.signal) for r in log.records] == [
+        ("error", "UNEXPECTED", None)
+    ]
+
+
+def test_run_without_log_nor_block_still_works():
+    result, _, _, _ = run(FakeSource([card("1")]))
+
+    assert [e.job_id for e in result.top] == ["1"]
+
+
+def test_failing_block_write_chains_original_error():
+    class BrokenBlock:
+        def block(self, signal, at):
+            raise OSError("disco lleno")
+
+    original = RunBlockedError("captcha")
+    with pytest.raises(OSError) as raised:
+        run_daily_graph(
+            source=FailingSource(original),
+            store=MemoryStore(),
+            scorer=FakeScorer(),
+            writer=FakeWriter(),
+            criteria=CRITERIA,
+            profile="perfil",
+            run_at=RUN_AT,
+            run_log=FakeRunLog(),
+            run_block=BrokenBlock(),
+            clock=lambda: CLOCK_AT,
+        )
+
+    assert raised.value.__context__ is original
+
+
+def test_unopened_by_limit_counts_remaining_candidates():
+    source = FakeSource([card(str(n)) for n in range(1, 6)], open_limit_at="3")
+    result, log, _ = run_logged(source)
+
+    assert result.unopened_by_limit == 3
+    assert log.records[0].unopened_by_limit == 3
+    assert result.limits_reached == ("max_jobs_opened",)
+
+
+def test_unopened_by_limit_is_zero_without_limit():
+    result, _, _, _ = run(FakeSource([card("1"), card("2")]))
+
+    assert result.unopened_by_limit == 0
+
+
+def test_top_positions_count_broken_cards():
+    skipped = RunWarning("skipped_card", "python", ("title",))
+    source = FakeSource(
+        [],
+        results=[SearchResult(cards=(card("1"), card("2")), positions=(2, 4), skipped=(skipped,))],
+    )
+    result, _, _, _ = run(source)
+
+    assert [(e.job_id, e.position) for e in result.top] == [("1", 2), ("2", 4)]
+
+
+def test_first_appearance_wins_for_duplicate_cards():
+    first, second = (r.keywords for r in resolve_searches(TWO_SEARCHES)[:2])
+    source = FakeSource(
+        [],
+        results=[
+            SearchResult(cards=(card("1"),), positions=(5,), skipped=()),
+            SearchResult(cards=(card("1"), card("2")), positions=(1, 2), skipped=()),
+        ],
+    )
+    result, _, _, _ = run(source, criteria=TWO_SEARCHES)
+
+    assert [(e.job_id, e.position, e.search) for e in result.top] == [
+        ("1", 5, first),
+        ("2", 2, second),
+    ]
