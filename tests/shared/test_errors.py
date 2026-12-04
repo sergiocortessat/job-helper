@@ -197,3 +197,27 @@ def test_run_blocked_error_keeps_signal():
     text = str(error)
     assert "checkpoint" in text
     assert "data/run-block" in text
+
+
+def test_run_blocked_error_new_block_says_file_is_written():
+    error = RunBlockedError("captcha")
+
+    text = str(error)
+    assert "captcha" in text
+    assert "data/run-block" in text
+    assert "se escribe" in text.lower()
+    assert "ya existía" not in text
+
+
+def test_run_blocked_error_already_blocked_does_not_say_file_is_written():
+    new = RunBlockedError("captcha")
+    existing = RunBlockedError("captcha", already_blocked=True)
+
+    text = str(existing)
+    assert "captcha" in text
+    assert "data/run-block" in text
+    assert "ya existía" in text
+    assert "se escribe" not in text.lower()
+    assert (existing.kind, existing.code) == (new.kind, new.code)
+    assert existing.signal == new.signal == "captcha"
+    assert existing.details == new.details

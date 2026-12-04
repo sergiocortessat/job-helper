@@ -77,8 +77,9 @@ class LinkedInJobSource:
 
         La caja de LinkedIn recibe las palabras clave y las modalidades en un solo texto
         («Backend Python remote or hybrid»). Después se recargan los resultados con ese
-        texto y el `geoId` en la URL: LinkedIn ignora la ubicación escrita y, tras Enter, no
-        siempre deja el texto en la URL.
+        texto y el `geoId` en la URL, y con `posted_within_days` también el filtro de fecha
+        (`f_TPR`): LinkedIn ignora la ubicación escrita y, tras Enter, no siempre deja el
+        texto en la URL. El flujo de acciones es el mismo con y sin filtro.
 
         Una tarjeta sin campo obligatorio se salta con un aviso. Si todas las tarjetas
         leídas están rotas, falla con `PageStructureError`.
@@ -97,7 +98,9 @@ class LinkedInJobSource:
             self._check_risk()
             raise PageStructureError("resultados de búsqueda", ["results_url"]) from error
         self._check_risk()
-        self._goto(with_search_filters(self._page.url, text, search.geo_id))
+        self._goto(
+            with_search_filters(self._page.url, text, search.geo_id, search.posted_within_days)
+        )
         raw_cards = self._evaluate(CARDS_SCRIPT) or []
         cards = raw_cards[: self._limits.max_cards_per_search]
         parsed: list[JobPosting] = []

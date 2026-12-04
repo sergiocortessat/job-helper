@@ -72,6 +72,36 @@ def test_with_search_filters_replaces_previous_values() -> None:
     assert url.count("keywords") == 1
 
 
+def test_with_search_filters_without_posted_within_days_has_no_f_tpr() -> None:
+    url = with_search_filters(RESULTS, "go", 91000000)
+    assert "f_TPR" not in _query(url)
+    url = with_search_filters(RESULTS, "go", 91000000, None)
+    assert "f_TPR" not in _query(url)
+
+
+@pytest.mark.parametrize(("days", "seconds"), [(1, "r86400"), (3, "r259200"), (7, "r604800")])
+def test_with_search_filters_adds_f_tpr_in_seconds(days: int, seconds: str) -> None:
+    url = with_search_filters(RESULTS + "&sortBy=DD", "go", 91000000, days)
+    query = _query(url)
+    assert query["f_TPR"] == [seconds]
+    assert url.count("f_TPR") == 1
+    assert query["sortBy"] == ["DD"]
+    assert query["keywords"] == ["go"]
+    assert query["geoId"] == ["91000000"]
+    assert "currentJobId" not in query
+
+
+def test_with_search_filters_replaces_or_drops_previous_f_tpr() -> None:
+    previous = RESULTS + "&f_TPR=r86400&sortBy=DD"
+    replaced = with_search_filters(previous, "go", 91000000, 3)
+    assert _query(replaced)["f_TPR"] == ["r259200"]
+    assert replaced.count("f_TPR") == 1
+    assert _query(replaced)["sortBy"] == ["DD"]
+    dropped = with_search_filters(previous, "go", 91000000)
+    assert "f_TPR" not in _query(dropped)
+    assert _query(dropped)["sortBy"] == ["DD"]
+
+
 @pytest.mark.parametrize(
     ("url", "matches"),
     [

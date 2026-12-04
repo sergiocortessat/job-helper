@@ -189,6 +189,25 @@ def test_search_types_then_filters_by_geo_id() -> None:
     assert all(len(e[2]) == 1 for e in events if e[0] == "type")
 
 
+def test_search_reloads_results_url_with_f_tpr() -> None:
+    with_filter: list[tuple[Any, ...]] = []
+    without_filter: list[tuple[Any, ...]] = []
+    search = _search(("remote",))
+
+    _source(FakePage(with_filter, cards=[_card(1)]), with_filter).search(
+        search.model_copy(update={"posted_within_days": 3})
+    )
+    _source(FakePage(without_filter, cards=[_card(1)]), without_filter).search(search)
+
+    reloaded = _gotos(with_filter)[-1]
+    assert "f_TPR=r259200" in reloaded.split("?", 1)[1].split("&")
+    assert "keywords=py%20remote" in reloaded
+    assert "geoId=105646813" in reloaded
+    assert "f_TPR" not in _gotos(without_filter)[-1]
+    # La secuencia de acciones es la misma con y sin filtro.
+    assert [e[0] for e in with_filter] == [e[0] for e in without_filter]
+
+
 def test_search_clears_keywords_box_before_typing() -> None:
     """La caja se vacía antes de escribir, por si LinkedIn la trae rellena."""
     events: list[tuple[Any, ...]] = []

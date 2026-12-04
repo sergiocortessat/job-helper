@@ -413,11 +413,23 @@ def _assert_run_daily_refused(root, fakes, monkeypatch, signal, original):
     with pytest.raises(RunBlockedError) as info:
         bootstrap.run_daily(root)
     assert info.value.signal == signal
+    message = str(info.value)
+    assert signal in message
+    assert "data/run-block" in message
+    assert "ya existía" in message
+    assert "se escribe" not in message.lower()
     assert fakes["connect_args"] is None
     assert fakes["log"] == []
     assert fakes["chat_args"] is None
     assert not runs.exists()
     assert (root / "data" / "run-block").read_text(encoding="utf-8") == original
+
+
+def test_run_daily_refusal_message_says_block_already_exists(tmp_path, fakes, monkeypatch):
+    root = make_project(tmp_path)
+    content = '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}'
+    _write_run_block(root, content)
+    _assert_run_daily_refused(root, fakes, monkeypatch, "captcha", content)
 
 
 def test_run_daily_refuses_with_run_block(tmp_path, fakes, monkeypatch):

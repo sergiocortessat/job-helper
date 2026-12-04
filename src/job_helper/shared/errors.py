@@ -93,12 +93,22 @@ class RunBlockedError(JobHelperError):
     kind: ClassVar[str] = "UNAVAILABLE"
     code: ClassVar[str] = "RUN_BLOCKED"
 
-    def __init__(self, signal: str) -> None:
+    def __init__(self, signal: str, *, already_blocked: bool = False) -> None:
         self.signal = signal
+        if already_blocked:
+            message = (
+                f"data/run-block ya existía por una señal de riesgo anterior "
+                f"({signal}): no se ejecuta nada. Revisa LinkedIn a mano y borra "
+                "el fichero para volver a ejecutar."
+            )
+        else:
+            message = (
+                f"LinkedIn mostró una señal de riesgo ({signal}) y el día se "
+                "detuvo. Se escribe data/run-block: revisa LinkedIn a mano y "
+                "borra el fichero para volver a ejecutar."
+            )
         super().__init__(
-            f"LinkedIn mostró una señal de riesgo ({signal}) y el día se detuvo. "
-            "Se escribe data/run-block: revisa LinkedIn a mano y borra el fichero "
-            "para volver a ejecutar.",
+            message,
             [ErrorDetail(field="signal", message="señal de riesgo", value=signal)],
         )
 

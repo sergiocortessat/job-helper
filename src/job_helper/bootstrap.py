@@ -125,7 +125,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
     root = root if root is not None else find_project_root()
     blocked = FileRunBlock(root / "data" / "run-block").read()
     if blocked is not None:
-        raise RunBlockedError(blocked.signal or "unknown")
+        raise RunBlockedError(blocked.signal or "unknown", already_blocked=True)
     settings = load_settings(root)
     notice = configure_tracing(os.environ)
     if notice is not None:
