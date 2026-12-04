@@ -17,6 +17,11 @@ locations:
     aliases: [España, Spain]
     geo_id: 105646813
 
+# Antigüedad máxima de las ofertas, en días, para todas las búsquedas. Tiene que
+# ser un entero mayor o igual que 1. Con null (o sin esta clave) no se filtra
+# por fecha. Se añade a la URL de resultados de LinkedIn como f_TPR, en segundos.
+posted_within_days: 7
+
 searches:
   - keywords: "Backend Python"
     location: "Europe"

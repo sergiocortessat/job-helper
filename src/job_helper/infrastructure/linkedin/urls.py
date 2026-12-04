@@ -10,6 +10,7 @@ JOBS_HOME = "https://www.linkedin.com/jobs/"
 WORKPLACE_WORDS: dict[str, str] = {"remote": "remote", "hybrid": "hybrid", "on_site": "on-site"}
 RESULTS_URL = re.compile(r"/jobs/search(?:-results)?(?:/|\?|$)")
 
+_SECONDS_PER_DAY = 86400
 _LOGIN_PREFIXES = ("/login", "/authwall", "/checkpoint", "/uas/login", "/signup")
 _VIEW_ID = re.compile(r"/jobs/view/(?:[^/?#]*?-)?(\d+)")
 _COMPANY_SLUG = re.compile(r"^/company/([^/]+)")
@@ -27,20 +28,25 @@ def search_text(keywords: str, workplaces: Iterable[str]) -> str:
     return f"{keywords} {' or '.join(words)}"
 
 
-def with_search_filters(url: str, text: str, geo_id: int) -> str:
-    """Pone en la URL de resultados el texto buscado (`keywords`) y la ubicación (`geoId`).
+def with_search_filters(
+    url: str, text: str, geo_id: int, posted_within_days: int | None = None
+) -> str:
+    """Pone en la URL de resultados el texto buscado, la ubicación y la fecha de publicación.
 
-    Quita `currentJobId` y conserva el resto de la query. Tras pulsar Enter, LinkedIn no
-    siempre deja el texto en la URL, y sin `keywords` la recarga pierde la búsqueda; la
-    ubicación escrita como texto la ignora.
+    Añade `keywords` y `geoId`, y con `posted_within_days` también `f_TPR=r<días × 86400>`;
+    con `None` no lleva `f_TPR`. Quita `currentJobId` y cualquier `f_TPR` previo, y conserva
+    el resto de la query. Tras pulsar Enter, LinkedIn no siempre deja el texto en la URL, y
+    sin `keywords` la recarga pierde la búsqueda; la ubicación escrita como texto la ignora.
     """
     parts = urlsplit(url)
     query = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
-        if key not in {"keywords", "geoId", "currentJobId"}
+        if key not in {"keywords", "geoId", "currentJobId", "f_TPR"}
     ]
     query += [("keywords", text), ("geoId", str(geo_id))]
+    if posted_within_days is not None:
+        query.append(("f_TPR", f"r{posted_within_days * _SECONDS_PER_DAY}"))
     encoded = urlencode(query, quote_via=quote)
     return urlunsplit((parts.scheme, parts.netloc, parts.path, encoded, parts.fragment))
 

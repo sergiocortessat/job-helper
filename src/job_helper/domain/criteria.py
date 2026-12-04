@@ -2,7 +2,7 @@
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from job_helper.domain.languages import is_known_language
 from job_helper.domain.workplace import WORKPLACES, to_workplace
@@ -121,6 +121,7 @@ class ResolvedSearch(_Frozen):
     location: str
     geo_id: int
     workplace: tuple[str, ...]
+    posted_within_days: int | None = None
 
 
 def _location_key(text: str) -> str:
@@ -140,7 +141,11 @@ def _unknown_locations(searches: list[Search], locations: dict[str, LocationGrou
     return [search.location for search in searches if _location_key(search.location) not in index]
 
 
-def _resolve(searches: list[Search], locations: dict[str, LocationGroup]) -> list[ResolvedSearch]:
+def _resolve(
+    searches: list[Search],
+    locations: dict[str, LocationGroup],
+    posted_within_days: int | None = None,
+) -> list[ResolvedSearch]:
     index = _location_index(locations)
     return [
         ResolvedSearch(
@@ -148,6 +153,7 @@ def _resolve(searches: list[Search], locations: dict[str, LocationGroup]) -> lis
             location=search.location,
             geo_id=geo_id,
             workplace=search.workplace,
+            posted_within_days=posted_within_days,
         )
         for search in searches
         for geo_id in index.get(_location_key(search.location), ())
@@ -245,6 +251,7 @@ class Criteria(_Frozen):
     limits: Limits
     pacing: Pacing
     locations: dict[str, LocationGroup] = Field(default_factory=dict)
+    posted_within_days: StrictInt | None = Field(default=None, ge=1)
 
     @field_validator("locations")
     @classmethod
@@ -272,7 +279,7 @@ class Criteria(_Frozen):
 
     @model_validator(mode="after")
     def _within_search_budget(self) -> Self:
-        total = len(_resolve(self.searches, self.locations))
+        total = len(_resolve(self.searches, self.locations, self.posted_within_days))
         if total > self.limits.max_searches:
             raise ValueError(
                 f"las búsquedas suman {total} y limits.max_searches es {self.limits.max_searches}"
@@ -282,4 +289,4 @@ class Criteria(_Frozen):
 
 def resolve_searches(criteria: Criteria) -> list[ResolvedSearch]:
     """Una búsqueda por cada par (búsqueda, `geoId` de su grupo), en orden."""
-    return _resolve(criteria.searches, criteria.locations)
+    return _resolve(criteria.searches, criteria.locations, criteria.posted_within_days)

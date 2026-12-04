@@ -519,7 +519,9 @@ def test_resolution_expands_geo_ids_in_order():
         "dach": {"aliases": ["DACH"], "geo_id": [101282230, 103883259]},
     }
     searches = [search("Spain", ["hybrid"], "go"), search("dach", ["remote", "hybrid"], "rust")]
-    criteria = Criteria.model_validate(with_locations(locations, searches))
+    data = with_locations(locations, searches)
+    data["posted_within_days"] = None
+    criteria = Criteria.model_validate(data)
 
     assert resolve_searches(criteria) == [
         ResolvedSearch(keywords="go", location="Spain", geo_id=105646813, workplace=("hybrid",)),
@@ -619,21 +621,31 @@ def test_template_keeps_php_as_single_term_in_title_keywords():
 def test_resolve_template_searches():
     assert resolve_searches(template_criteria()) == [
         ResolvedSearch(
-            keywords="Backend Python", location="Europe", geo_id=91000000, workplace=("remote",)
+            keywords="Backend Python",
+            location="Europe",
+            geo_id=91000000,
+            workplace=("remote",),
+            posted_within_days=7,
         ),
         ResolvedSearch(
             keywords="FastAPI developer",
             location="Poland",
             geo_id=105072130,
             workplace=("remote",),
+            posted_within_days=7,
         ),
         ResolvedSearch(
             keywords="Python PostgreSQL AWS",
             location="Spain",
             geo_id=105646813,
             workplace=("remote", "hybrid"),
+            posted_within_days=7,
         ),
     ]
+
+
+def test_example_template_sets_posted_within_days():
+    assert template_criteria().posted_within_days == 7
 
 
 def test_template_search_budget_is_three():
@@ -641,3 +653,43 @@ def test_template_search_budget_is_three():
 
     assert criteria.limits.max_searches == 3
     assert len(resolve_searches(criteria)) == 3
+
+
+@pytest.mark.parametrize("days", [None, 1, 7, 365, 10**9])
+def test_posted_within_days_accepts_null_missing_and_positive_integers(days):
+    data = with_value(("posted_within_days",), days)
+
+    assert Criteria.model_validate(data).posted_within_days == days
+
+    del data["posted_within_days"]
+    assert Criteria.model_validate(data).posted_within_days is None
+
+
+@pytest.mark.parametrize("days", [0, -1, True, False, 2.5, 7.0, "7"])
+def test_posted_within_days_rejects_zero_negative_bool_and_non_integer(days):
+    data = with_value(("posted_within_days",), days)
+
+    assert ("posted_within_days",) in error_locations(data)
+
+
+def test_resolve_searches_carries_posted_within_days():
+    locations = {
+        "europe": {"aliases": ["Europe"], "geo_id": [91000000, 105072130]},
+        "spain": {"aliases": ["Spain"], "geo_id": 105646813},
+    }
+    data = with_locations(locations, [search("Europe"), search("Spain", keywords="fastapi")])
+    data["posted_within_days"] = 3
+
+    resolved = resolve_searches(Criteria.model_validate(data))
+
+    assert len(resolved) == 3
+    assert {item.posted_within_days for item in resolved} == {3}
+
+
+def test_resolve_searches_without_posted_within_days_has_none():
+    data = with_locations({"spain": {"aliases": ["Spain"], "geo_id": 105646813}}, [search("Spain")])
+    data.pop("posted_within_days", None)
+
+    resolved = resolve_searches(Criteria.model_validate(data))
+
+    assert [item.posted_within_days for item in resolved] == [None]
