@@ -77,6 +77,8 @@ Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/profi
 
 En `criteria.yaml`, `exclusions` lista los términos que descartan una oferta antes de puntuarla: empresas, palabras del título y de la descripción, tecnologías, seniority, sectores y tipos de contrato. Un término coincide por palabra completa, sin distinguir mayúsculas ni tildes: `PHP` descarta `Backend PHP Senior`, pero no `Experiencia con PHPUnit`.
 
+`exclusions.min_employees` (opcional) es un entero mayor o igual que 1: descarta la oferta cuyo rango de empleados tiene un máximo menor que ese mínimo. El rango sale del detalle de la oferta (`50-200`, `1,001-5,000`, un número suelto). Con `50`, un rango `11-50` no descarta y `2-10` sí. Un rango con `+` (`10,001+`), un rango que no se entiende y una oferta sin rango no descartan. La regla se aplica tras `sectors` y antes de `technologies`, y el descarte se anota con la regla `min_employees` y el rango. Un valor menor que 1, un decimal o un texto es un error de validación.
+
 Cada entrada de `exclusions` es un término o una lista de sinónimos, por ejemplo `[prácticas, internship, intern]`. Basta con que coincida uno de ellos para descartar la oferta, y el descarte se anota con el primer término de la lista. Una lista vacía o un término vacío es un error de validación.
 
 `searches[].workplace` lista las modalidades de cada búsqueda y acepta sinónimos en español y en inglés, sin distinguir mayúsculas ni tildes. Se guardan como uno de los tres valores canónicos, sin repetidos:
@@ -99,7 +101,9 @@ Cada par búsqueda × `geo_id` cuenta como una búsqueda contra `limits.max_sear
 
 `languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con marcas como `imprescindible`, `fluent` o `C1`, se descarta. Si solo lo valora como extra (`valorable`, `se valorará`, `plus`), no. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
 
-Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
+Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con `INVALID_CRITERIA` y un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
+
+`rubric.weights` tiene cinco notas: `stack`, `seniority`, `workplace_location`, `salary` y `company_size`. La plantilla las pesa 40, 20, 20, 12 y 8. Las claves `rubric.weights.company_trust` y `limits.max_company_pages` ya no existen: un `criteria.yaml` que las conserva falla con `INVALID_CRITERIA` y el detalle nombra la clave. Bórralas de tu fichero y ajusta los pesos para que sumen 100.
 
 Las plantillas describen a una persona ficticia, inventada como ejemplo: no son datos de nadie real.
 
@@ -120,7 +124,7 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 En la ventana que se abre, inicia sesión en LinkedIn a mano. El proyecto nunca inicia sesión por ti ni lanza el Chromium de Playwright: se conecta a este Chrome por CDP. La sesión queda guardada en el perfil dedicado.
 
-Pon la interfaz de LinkedIn en inglés. El adaptador localiza la caja de búsqueda por su texto de ayuda en inglés («Describe the job you want») y lee las etiquetas en inglés de las tarjetas, del detalle de la oferta y de la página de la empresa («About the job», «Full-time», «Mid-Senior level», «Reposted», «Verified page», «employees», «Founded»). Con otro idioma, la búsqueda no encuentra su caja, y la modalidad, la seniority, el tipo de contrato y las señales de empresa quedan sin leer.
+Pon la interfaz de LinkedIn en inglés. El adaptador localiza la caja de búsqueda por su texto de ayuda en inglés («Describe the job you want») y lee las etiquetas en inglés de las tarjetas y del detalle de la oferta («About the job», «Full-time», «Mid-Senior level», «Reposted», «employees»). Con otro idioma, la búsqueda no encuentra su caja, y la modalidad, la seniority, el tipo de contrato y el rango de empleados quedan sin leer.
 
 En la caja se escriben las palabras clave seguidas de las modalidades de la búsqueda («Backend Python remote or hybrid»): la búsqueda de LinkedIn las convierte en su filtro de modalidad. Después, el adaptador recarga los resultados con ese texto y el `geoId` de la ubicación en la URL (y `f_TPR` si hay `posted_within_days`), porque tras Enter LinkedIn no siempre deja el texto en la URL.
 
@@ -130,7 +134,7 @@ El adaptador de LinkedIn (`src/job_helper/infrastructure/linkedin/`) solo se con
 
 **Detección de riesgo.** Tras cada navegación, el adaptador mira la URL y el título de la pestaña en busca de cinco señales de riesgo de LinkedIn: `checkpoint` (la ruta de la URL lleva `/checkpoint`), `captcha`, `security_verification` (título con «security verification»), `unusual_activity` (título con «unusual activity») y `restricted` (título con «restricted»). Con una señal para en el acto, sin la pausa ni ninguna navegación más, y falla con `RUN_BLOCKED`. Si una página es a la vez de login y de riesgo, gana el riesgo. El día escribe `data/run-block` y, mientras ese fichero exista, el entorno falla: el notebook (celda 1) y `job-helper` lo listan como problema y no se conectan a Chrome ni a LinkedIn. La celda 2 del notebook también se niega a ejecutar el día: `run_daily` comprueba `data/run-block` antes de conectarse y lanza `RUN_BLOCKED` con la señal guardada (`unknown` si el fichero es ilegible), sin tocar `data/runs.jsonl`. El mensaje distingue los dos casos: con un bloqueo nuevo dice que LinkedIn mostró una señal de riesgo y que el día se detuvo; con el día ya bloqueado dice que `data/run-block` ya existía por una señal anterior y que no se ejecuta nada. Revisa LinkedIn a mano y borra `data/run-block` para volver a ejecutar.
 
-En cada búsqueda escribe las palabras clave y la ubicación en las cajas de búsqueda de LinkedIn, letra a letra, y después añade a la URL de resultados el filtro de modalidad de `searches[].workplace`. Lee las tarjetas de resultados. Aparte, abre una oferta para leer su detalle y la página «About» de su empresa para leer sus señales (verificada, número de empleados y año de fundación).
+En cada búsqueda escribe las palabras clave y la ubicación en las cajas de búsqueda de LinkedIn, letra a letra, y después añade a la URL de resultados el filtro de modalidad de `searches[].workplace`. Lee las tarjetas de resultados. Aparte, abre una oferta para leer su detalle, incluido el rango de empleados de la empresa (`employee_range`); no abre páginas de empresa.
 
 Las secciones `limits` y `pacing` de `criteria.yaml` gobiernan cuánto abre y a qué ritmo:
 
@@ -138,12 +142,11 @@ Las secciones `limits` y `pacing` de `criteria.yaml` gobiernan cuánto abre y a 
 | --- | --- |
 | `limits.max_cards_per_search` | Tarjetas que se leen de cada búsqueda; el resto se ignora. |
 | `limits.max_jobs_opened` | Ofertas que se abren en una ejecución. Al llegar al tope, abrir otra falla con `LIMIT_REACHED`. |
-| `limits.max_company_pages` | Páginas de empresa que se abren en una ejecución. Al llegar al tope, abrir otra falla con `LIMIT_REACHED`. Una oferta sin enlace a su empresa no abre página ni cuenta. |
 | `pacing.typing_ms_per_char` | Pausa aleatoria, en milisegundos, entre cada carácter escrito. |
 | `pacing.between_actions_s` | Pausa aleatoria, en segundos, tras cada navegación y entre las acciones de la búsqueda. |
 | `pacing.long_pause` | Pausa larga, de `seconds` segundos sorteados, cada `every_n_opens` ofertas abiertas. |
 
-Si la página no tiene la estructura esperada, el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta. Una tarjeta sin campo obligatorio se salta con un aviso. Una oferta sin descripción se salta igual. Una empresa sin sección «About» se puntúa sin señales y con aviso. El día solo para con `PAGE_STRUCTURE` cuando falla todo lo que intentó (ver «Avisos y paradas» en el paso 6). Si la búsqueda no llega a la página de resultados, falla con `PAGE_STRUCTURE`.
+Si la página no tiene la estructura esperada, el adaptador falla con `PAGE_STRUCTURE` y nombra lo que falta. Una tarjeta sin campo obligatorio se salta con un aviso. Una oferta sin descripción se salta igual. El día solo para con `PAGE_STRUCTURE` cuando falla todo lo que intentó (ver «Avisos y paradas» en el paso 6). Si la búsqueda no llega a la página de resultados, falla con `PAGE_STRUCTURE`.
 
 La ejecución del día (ver «6. Ejecutar el día») conecta el adaptador con la dirección de `CHROME_CDP_URL` y cierra al terminar la pestaña que abrió. Los tests usan páginas falsas y no abren navegador ni red.
 
@@ -180,7 +183,7 @@ Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
 1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
-3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 6 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
+3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
 #### Desde la terminal
 
@@ -219,24 +222,23 @@ Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y
 
 #### Qué hace el día
 
-El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, lee las señales de cada empresa, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
+El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
 
-**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 6 notas, los motivos y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
 
 **Resumen medido.** El resumen del notebook y del comando incluye la línea «Candidatas sin abrir por el límite»: las candidatas que quedaron sin abrir al llegar a `limits.max_jobs_opened`. Con el top no vacío añade la sección «Posición en LinkedIn», con una línea por oferta del top: su posición entre las tarjetas de la búsqueda de LinkedIn y el texto de la búsqueda. Si la oferta salió en varias búsquedas, cuenta la primera aparición. Las tarjetas rotas ocupan posición.
 
-**Registro de ejecuciones.** `data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas, con las claves `started_at`, `finished_at`, `pages` (URLs visitadas en orden, sin query ni fragmento), `limits` (los cuatro topes de `limits`), `limits_reached`, `signal` (la señal de riesgo, o `null`), `outcome`, `error_code` (el código del error, o `null`), `unopened_by_limit` (`null` si la ejecución no llegó a medirlas) y `top` (una entrada por oferta con `job_id`, `position` y `search`). `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró y `error_code` es `RUN_BLOCKED`) o `error` (otro error del proyecto, con su código, o `UNEXPECTED` si no lo era; `LOGIN_REQUIRED` queda aquí). `data/run-block` es un JSON con `signal` y `date`; el fichero lo escribe solo una señal de riesgo. `data/` no va a git.
+**Registro de ejecuciones.** `data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas, con las claves `started_at`, `finished_at`, `pages` (URLs visitadas en orden, sin query ni fragmento), `limits` (los tres topes de `limits`), `limits_reached`, `signal` (la señal de riesgo, o `null`), `outcome`, `error_code` (el código del error, o `null`), `unopened_by_limit` (`null` si la ejecución no llegó a medirlas) y `top` (una entrada por oferta con `job_id`, `position` y `search`). `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró y `error_code` es `RUN_BLOCKED`) o `error` (otro error del proyecto, con su código, o `UNEXPECTED` si no lo era; `LOGIN_REQUIRED` queda aquí). `data/run-block` es un JSON con `signal` y `date`; el fichero lo escribe solo una señal de riesgo. `data/` no va a git.
 
 **Histórico.** `data/seen.sqlite3` guarda cada oferta descartada o puntuada. Una oferta que está en el histórico se salta en las ejecuciones siguientes, antes de abrirla. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
 
-**Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. Al llegar a `limits.max_company_pages`, las ofertas que quedan se puntúan sin señales de empresa. El resumen nombra cada límite alcanzado.
+**Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. El resumen nombra cada límite alcanzado.
 
-**Avisos y paradas.** Una incidencia de lectura no tira el día entero: se anota como aviso y el día sigue. Hay cuatro avisos:
+**Avisos y paradas.** Una incidencia de lectura no tira el día entero: se anota como aviso y el día sigue. Hay tres avisos:
 
 - Una búsqueda sin tarjetas.
 - Una tarjeta sin campo obligatorio, que se salta.
 - Una oferta abierta sin descripción, que se salta: no se puntúa ni entra en el histórico, así que puede salir otro día.
-- Una página de empresa ilegible: la oferta se puntúa sin señales de empresa.
 
 Si hay avisos, el resumen del notebook y del comando, y la sección del día en `data/shortlists/AAAA-MM-DD.md`, incluyen un bloque «Avisos» con el recuento de tarjetas y ofertas saltadas y una línea por aviso, con el texto de la búsqueda o el título y el id de la oferta y los campos que faltaban. Sin avisos, el bloque no aparece.
 
@@ -245,8 +247,6 @@ El día para con `PAGE_STRUCTURE` en tres casos, porque lo más probable es que 
 - Todas las búsquedas devuelven 0 tarjetas.
 - Todas las tarjetas leídas de una búsqueda están rotas.
 - Todas las ofertas que se intentó abrir están rotas.
-
-Que ninguna empresa sea legible no para el día: todas las ofertas se puntúan sin señales.
 
 **Errores.**
 

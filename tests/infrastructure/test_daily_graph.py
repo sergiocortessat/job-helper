@@ -6,7 +6,7 @@ import yaml
 
 from job_helper.application.results import RunWarning, SearchResult
 from job_helper.domain.criteria import Criteria, resolve_searches
-from job_helper.domain.models import CompanySignals, JobPosting, SubScores
+from job_helper.domain.models import JobPosting, SubScores
 from job_helper.infrastructure.daily_graph import build_daily_graph, run_daily_graph
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.shared.errors import (
@@ -25,7 +25,7 @@ _BASE = Criteria.model_validate(yaml.safe_load(TEMPLATE.read_text(encoding="utf-
 CRITERIA = _BASE.model_copy(update={"searches": _BASE.searches[:1]})
 TWO_SEARCHES = _BASE.model_copy(update={"searches": _BASE.searches[:2]})
 RUN_AT = datetime(2026, 12, 2, 9, 30, tzinfo=UTC)
-GRAPH_NODES = ["search", "dedupe", "card_filter", "open_jobs", "company", "score", "write"]
+GRAPH_NODES = ["search", "dedupe", "card_filter", "open_jobs", "score", "write"]
 
 
 def card(job_id: str, **changes) -> JobPosting:
@@ -47,21 +47,18 @@ class FakeSource:
         cards,
         *,
         open_limit_at=None,
-        company_limit_at=None,
         descriptions=None,
+        employee_ranges=None,
         results=None,
         broken_jobs=(),
-        broken_companies=(),
     ):
         self.cards = cards
         self.results = list(results) if results is not None else None
         self.broken_jobs = set(broken_jobs)
-        self.broken_companies = set(broken_companies)
         self.open_limit_at = open_limit_at
-        self.company_limit_at = company_limit_at
         self.descriptions = descriptions or {}
+        self.employee_ranges = employee_ranges or {}
         self.opened: list[str] = []
-        self.company_calls: list[str] = []
         self.events: list[str] = []
 
     @property
@@ -86,16 +83,13 @@ class FakeSource:
             raise PageStructureError("detalle de la oferta", ["description"])
         self.opened.append(posting.job_id)
         description = self.descriptions.get(posting.job_id, "Descripción de la oferta")
-        return posting.model_copy(update={"description": description, "salary_text": "50k"})
-
-    def company_signals(self, posting):
-        self.events.append("company")
-        self.company_calls.append(posting.job_id)
-        if posting.job_id == self.company_limit_at:
-            raise LimitReachedError("max_company_pages", 1)
-        if posting.job_id in self.broken_companies:
-            raise PageStructureError("página de empresa", ["name"])
-        return CompanySignals(verified=True)
+        return posting.model_copy(
+            update={
+                "description": description,
+                "salary_text": "50k",
+                "employee_range": self.employee_ranges.get(posting.job_id),
+            }
+        )
 
 
 class FakeScorer:
@@ -103,10 +97,10 @@ class FakeScorer:
         self.invalid = set(invalid)
         self.unavailable_at = unavailable_at
         self.values = values or {}
-        self.calls: list[tuple[str, CompanySignals]] = []
+        self.calls: list[tuple[str, str | None]] = []
 
-    def score(self, posting, signals, profile, criteria):
-        self.calls.append((posting.job_id, signals))
+    def score(self, posting, profile, criteria):
+        self.calls.append((posting.job_id, posting.employee_range))
         if posting.job_id == self.unavailable_at:
             raise ScorerUnavailableError("http://x", "m", "caído")
         if posting.job_id in self.invalid:
@@ -117,7 +111,6 @@ class FakeScorer:
             seniority=grade,
             workplace_location=grade,
             salary=grade,
-            company_trust=grade,
             company_size=grade,
             reasons={"stack": "encaja"},
         )
@@ -161,7 +154,7 @@ def run(source, scorer=None, writer=None, store=None, criteria=CRITERIA):
     return result, store, writer, scorer
 
 
-def test_graph_has_seven_nodes_in_order():
+def test_graph_has_no_company_step():
     graph = build_daily_graph(
         source=FakeSource([]),
         store=MemoryStore(),
@@ -172,7 +165,10 @@ def test_graph_has_seven_nodes_in_order():
         run_at=RUN_AT,
     )
     drawable = graph.get_graph()
-    assert [n for n in drawable.nodes if not n.startswith("__")] == GRAPH_NODES
+    nodes = [n for n in drawable.nodes if not n.startswith("__")]
+    assert nodes == GRAPH_NODES
+    assert len(nodes) == 6
+    assert "company" not in nodes
     edges = {(e.source, e.target) for e in drawable.edges}
     chain = ["__start__", *GRAPH_NODES, "__end__"]
     assert edges == set(zip(chain, chain[1:], strict=False))
@@ -191,10 +187,9 @@ def test_run_returns_result_and_writes_once():
     assert store.records["1"][0] == pytest.approx(80.0)
     assert store.records["1"][1] is None
     assert [call[0] for call in scorer.calls] == ["1", "2"]
-    assert scorer.calls[0][1] == CompanySignals(verified=True)
-    first_company = source.events.index("company")
-    assert "open" in source.events[:first_company]
     assert source.events[0] == "search"
+    assert set(source.events) == {"search", "open"}
+    assert not any("/company/" in page for page in source.visited_pages)
 
 
 def test_seen_and_duplicate_cards_are_not_opened():
@@ -211,23 +206,49 @@ def test_card_discard_is_not_opened():
     result, store, _, scorer = run(source)
 
     assert source.opened == ["2"]
-    assert source.company_calls == ["2"]
     assert [c[0] for c in scorer.calls] == ["2"]
     assert [(d.job_id, d.phase) for d in result.discards] == [("1", "card")]
     assert store.records["1"][0] is None
     assert store.records["1"][1] == result.discards[0].rule
 
 
-def test_full_discard_skips_company():
+def test_full_discard_is_not_scored():
     source = FakeSource([card("1"), card("2")], descriptions={"1": "Turnos rotativos y más"})
     result, store, _, scorer = run(source)
 
     assert source.opened == ["1", "2"]
-    assert source.company_calls == ["2"]
     assert [c[0] for c in scorer.calls] == ["2"]
     assert [(d.job_id, d.phase) for d in result.discards] == [("1", "full")]
     assert result.opened == 1
     assert store.records["1"][1] == result.discards[0].rule
+
+
+def test_min_employees_discard_is_recorded():
+    exclusions = CRITERIA.exclusions.model_copy(update={"min_employees": 50})
+    criteria = CRITERIA.model_copy(update={"exclusions": exclusions})
+    source = FakeSource(
+        [card("1"), card("2"), card("3")],
+        employee_ranges={"1": "2-10", "2": "51-200"},
+    )
+    result, store, _, scorer = run(source, criteria=criteria)
+
+    assert source.opened == ["1", "2", "3"]
+    assert [c[0] for c in scorer.calls] == ["2", "3"]
+    assert [(d.job_id, d.phase, d.rule, d.matched) for d in result.discards] == [
+        ("1", "full", "min_employees", "2-10")
+    ]
+    assert store.records["1"][0] is None
+    assert store.records["1"][1] == "min_employees"
+
+
+def test_min_employees_does_not_discard_cards():
+    exclusions = CRITERIA.exclusions.model_copy(update={"min_employees": 50})
+    criteria = CRITERIA.model_copy(update={"exclusions": exclusions})
+    source = FakeSource([card("1")], employee_ranges={"1": "2-10"})
+    result, _, _, _ = run(source, criteria=criteria)
+
+    assert source.opened == ["1"]
+    assert [d.phase for d in result.discards] == ["full"]
 
 
 def test_job_limit_keeps_opened():
@@ -247,20 +268,6 @@ def test_unopened_cards_are_not_recorded():
 
     assert "2" not in store.records
     assert "3" not in store.records
-
-
-def test_company_limit_scores_without_signals():
-    source = FakeSource([card("1"), card("2"), card("3")], company_limit_at="2")
-    result, store, _, scorer = run(source)
-
-    assert source.company_calls == ["1", "2"]
-    assert result.limits_reached == ("max_company_pages",)
-    assert [c[0] for c in scorer.calls] == ["1", "2", "3"]
-    assert scorer.calls[0][1] == CompanySignals(verified=True)
-    assert scorer.calls[1][1] == CompanySignals()
-    assert scorer.calls[2][1] == CompanySignals()
-    assert len(result.top) == 3
-    assert set(store.records) == {"1", "2", "3"}
 
 
 def test_invalid_score_is_reported_not_recorded():
@@ -297,13 +304,9 @@ def test_no_candidates_writes_empty_top():
 
 
 def test_limit_listed_once():
-    source = FakeSource([card("1"), card("2")], open_limit_at="1", company_limit_at="1")
+    source = FakeSource([card("1"), card("2")], open_limit_at="1")
     result, _, _, _ = run(source)
     assert result.limits_reached == ("max_jobs_opened",)
-
-    source = FakeSource([card("1"), card("2")], company_limit_at="1")
-    result, _, _, _ = run(source)
-    assert result.limits_reached == ("max_company_pages",)
 
 
 def test_fewer_than_top_n_gives_shorter_list():
@@ -415,30 +418,6 @@ def test_all_opened_jobs_broken_raises_page_structure():
     assert [d.field for d in raised.value.details] == ["description"]
     assert writer.results == []
     assert store.records == {}
-
-
-def test_unreadable_company_scores_without_signals():
-    source = FakeSource([card("1"), card("2")], broken_companies={"1"})
-    result, store, _, scorer = run(source)
-
-    assert source.company_calls == ["1", "2"]
-    assert scorer.calls[0] == ("1", CompanySignals())
-    assert scorer.calls[1] == ("2", CompanySignals(verified=True))
-    assert [(w.kind, w.subject, w.missing) for w in result.warnings] == [
-        ("company_unreadable", "Backend Python 1 (1)", ("name",))
-    ]
-    assert [e.job_id for e in result.top] == ["1", "2"]
-    assert set(store.records) == {"1", "2"}
-
-
-def test_no_company_readable_does_not_stop_day():
-    source = FakeSource([card("1"), card("2")], broken_companies={"1", "2"})
-    result, _, writer, scorer = run(source)
-
-    assert [w.kind for w in result.warnings] == ["company_unreadable"] * 2
-    assert [c[1] for c in scorer.calls] == [CompanySignals(), CompanySignals()]
-    assert len(result.top) == 2
-    assert writer.results == [result]
 
 
 def test_skipped_cards_from_source_reach_result_warnings():
@@ -559,6 +538,7 @@ def test_run_log_has_one_line_per_outcome():
         "https://www.linkedin.com/jobs/view/1",
     )
     assert done.limits == CRITERIA.limits.model_dump()
+    assert "max_company_pages" not in done.limits
     assert done.limits_reached == result.limits_reached
     assert done.signal is None
     assert done.error_code is None

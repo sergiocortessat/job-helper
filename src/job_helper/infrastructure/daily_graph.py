@@ -30,7 +30,7 @@ from job_helper.application.results import (
     ScoreFailure,
 )
 from job_helper.domain.criteria import Criteria, resolve_searches
-from job_helper.domain.models import CompanySignals, JobPosting, RankedJob
+from job_helper.domain.models import JobPosting, RankedJob
 from job_helper.shared.errors import (
     InvalidScoreError,
     JobHelperError,
@@ -46,7 +46,6 @@ class DailyState(TypedDict):
     cards: list[JobPosting]
     candidates: list[JobPosting]
     opened: list[JobPosting]
-    signals: dict[str, CompanySignals]
     ranked: list[RankedJob]
     discards: list[Discard]
     already_seen: int
@@ -64,7 +63,6 @@ def _initial_state() -> DailyState:
         cards=[],
         candidates=[],
         opened=[],
-        signals={},
         ranked=[],
         discards=[],
         already_seen=0,
@@ -171,36 +169,12 @@ def build_daily_graph(
             "unopened": unopened,
         }
 
-    def company(state: DailyState) -> dict[str, Any]:
-        signals: dict[str, CompanySignals] = {}
-        limits = list(state["limits_reached"])
-        warnings = list(state["warnings"])
-        limit_hit = False
-        for posting in state["opened"]:
-            if limit_hit:
-                signals[posting.job_id] = CompanySignals()
-                continue
-            try:
-                signals[posting.job_id] = source.company_signals(posting)
-            except LimitReachedError as error:
-                limits = _with_limit(limits, error)
-                limit_hit = True
-                signals[posting.job_id] = CompanySignals()
-            except PageStructureError as error:
-                signals[posting.job_id] = CompanySignals()
-                warnings.append(
-                    RunWarning("company_unreadable", _job_subject(posting), _missing_fields(error))
-                )
-        return {"signals": signals, "limits_reached": limits, "warnings": warnings}
-
     def score(state: DailyState) -> dict[str, Any]:
         ranked: list[RankedJob] = []
         failures: list[ScoreFailure] = []
         for posting in state["opened"]:
             try:
-                subscores = scorer.score(
-                    posting, state["signals"][posting.job_id], profile, criteria
-                )
+                subscores = scorer.score(posting, profile, criteria)
             except InvalidScoreError as error:
                 failures.append(ScoreFailure(posting.job_id, posting.title, error.code))
                 continue
@@ -230,7 +204,6 @@ def build_daily_graph(
         ("dedupe", dedupe),
         ("card_filter", card_filter),
         ("open_jobs", open_jobs),
-        ("company", company),
         ("score", score),
         ("write", write),
     ]

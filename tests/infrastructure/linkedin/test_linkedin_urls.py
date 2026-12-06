@@ -7,7 +7,6 @@ import pytest
 
 from job_helper.infrastructure.linkedin.urls import (
     RESULTS_URL,
-    company_about_url,
     is_login_wall,
     job_id_from_url,
     job_url,
@@ -167,21 +166,6 @@ def test_is_login_wall(url: str) -> None:
 )
 def test_is_not_login_wall(url: str) -> None:
     assert is_login_wall(url) is False
-
-
-@pytest.mark.parametrize(
-    "company_url",
-    [
-        "https://www.linkedin.com/company/acme",
-        "https://www.linkedin.com/company/acme/",
-        "https://www.linkedin.com/company/acme/about/",
-        "https://www.linkedin.com/company/acme/?trk=x#frag",
-        "https://www.linkedin.com/company/acme/life/",
-        "https://www.linkedin.com/company/acme/jobs/?trk=x",
-    ],
-)
-def test_company_about_url(company_url: str) -> None:
-    assert company_about_url(company_url) == "https://www.linkedin.com/company/acme/about/"
 
 
 @pytest.mark.parametrize(

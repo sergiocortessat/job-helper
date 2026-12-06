@@ -16,7 +16,6 @@ SCORES = {
     "seniority": 8.0,
     "workplace_location": 7.0,
     "salary": None,
-    "company_trust": 6.0,
     "company_size": 5.0,
 }
 
@@ -68,6 +67,18 @@ def test_writes_day_file(tmp_path):
     assert "sin dato" in text
     assert "encaja con FastAPI" in text
     assert "https://example.com/jobs/1" in text
+
+
+def test_file_has_five_scores(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()]))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "Confianza" not in text
+    assert "company_trust" not in text
+    for label in ("Stack", "Seniority", "Modalidad y ubicación", "Salario", "Tamaño de la empresa"):
+        assert label in text
 
 
 def test_second_run_appends(tmp_path):

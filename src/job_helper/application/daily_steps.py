@@ -26,7 +26,6 @@ _SCORE_NAMES: tuple[str, ...] = (
     "seniority",
     "workplace_location",
     "salary",
-    "company_trust",
     "company_size",
 )
 

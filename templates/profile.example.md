@@ -48,6 +48,6 @@ PHP en cualquier forma (Laravel, Symfony, WordPress), mantenimiento de COBOL o m
 ## Notas para el evaluador
 
 - Una oferta que pida PHP como requisito principal no encaja, aunque mencione Python.
-- Si la oferta no dice el salario, no la descartes por eso: puntúa la confianza en la empresa con más cuidado.
+- Si la oferta no dice el salario, no la descartes por eso: puntúa el resto de notas con más cuidado y no inventes un salario.
 - «Disponibilidad» o «on-call» en la descripción suele significar guardias; trátalo como señal negativa salvo que diga que son voluntarias y pagadas.
 - Valoro más una empresa mediana estable que una startup en fase semilla.

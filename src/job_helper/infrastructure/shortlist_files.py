@@ -9,7 +9,6 @@ _SCORE_LABELS: tuple[tuple[str, str], ...] = (
     ("seniority", "Seniority"),
     ("workplace_location", "Modalidad y ubicación"),
     ("salary", "Salario"),
-    ("company_trust", "Confianza de la empresa"),
     ("company_size", "Tamaño de la empresa"),
 )
 

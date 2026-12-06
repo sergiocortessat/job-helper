@@ -26,7 +26,6 @@ def _entry(index: int, title: str = "Python Dev", company: str = "Acme") -> Shor
             "seniority": 8.0,
             "workplace_location": 7.0,
             "salary": None,
-            "company_trust": 6.0,
             "company_size": 5.0,
         },
         reasons={"stack": f"motivo {index}", "salary": "sin dato"},
@@ -83,6 +82,14 @@ def test_shortlist_with_fewer_than_five_shows_only_those() -> None:
         assert f"motivo {index}" in text
     assert "4. Python Dev" not in text
     assert "—" in text  # salario sin dato
+
+
+def test_view_has_five_score_columns() -> None:
+    text = shortlist_markdown(_result(top=(_entry(1),)))
+    header = next(line for line in text.splitlines() if line.startswith("| Puesto"))
+    cells = [cell.strip() for cell in header.strip("|").split("|")]
+    assert len(cells) == 3 + 5 + 1
+    assert "confianza" not in text.lower()
 
 
 def test_shortlist_escapes_pipes_in_table_cells() -> None:
@@ -164,7 +171,6 @@ def test_shortlist_markdown_warnings_block_only_with_warnings() -> None:
     warnings = (
         RunWarning("skipped_card", "python", ("title",)),
         RunWarning("skipped_job", "Roto (j7)", ("description",)),
-        RunWarning("company_unreadable", "Otra (j8)", ("size",)),
         RunWarning("empty_search", "rust", ()),
     )
     for top in ((_entry(1),), ()):
@@ -173,7 +179,7 @@ def test_shortlist_markdown_warnings_block_only_with_warnings() -> None:
         assert "Tarjetas saltadas: 1. Ofertas saltadas: 1." in text
         assert "Tarjeta saltada: python (falta: title)" in text
         assert "Oferta saltada: Roto (j7) (falta: description)" in text
-        assert "Empresa ilegible: Otra (j8) (falta: size)" in text
+        assert "Empresa ilegible" not in text
         assert "Búsqueda sin tarjetas: rust" in text
         assert text.index("### Resumen") < text.index("### Avisos")
 

@@ -74,15 +74,3 @@ DETAIL_SCRIPT = """
   };
 }
 """
-
-COMPANY_SCRIPT = """
-() => {
-  const root = document.querySelector('main');
-  if (!root) return null;
-  const labels = root.innerText
-    .split('\\n')
-    .map((line) => line.replace(/\\s+/g, ' ').trim())
-    .filter((line) => line && line.length <= 120);
-  return { labels: labels.slice(0, 400) };
-}
-"""

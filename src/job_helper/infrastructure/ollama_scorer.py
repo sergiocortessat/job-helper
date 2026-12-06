@@ -9,17 +9,18 @@ from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from job_helper.domain.criteria import Criteria
-from job_helper.domain.models import CompanySignals, JobPosting, SubScores
+from job_helper.domain.models import JobPosting, SubScores
 from job_helper.shared.errors import ErrorDetail, InvalidScoreError, ScorerUnavailableError
 
-_NOTES = ("stack", "seniority", "workplace_location", "salary", "company_trust", "company_size")
+_NOTES = ("stack", "seniority", "workplace_location", "salary", "company_size")
 _TAGS_TIMEOUT_SECONDS = 5.0
 
 _SYSTEM_PROMPT = (
     "Eres un reclutador técnico que puntúa ofertas de empleo para una persona concreta. "
     "Puntúa cada aspecto de 0 a 10 según el perfil y los criterios, y da un motivo breve "
-    "por nota. Usa solo los datos de la oferta y de la empresa; si un dato falta, no lo "
-    "inventes. `salary` es null si la oferta no indica salario."
+    "por nota. Usa solo los datos de la oferta; si un dato falta, no lo inventes. "
+    "`company_size` se puntúa con `employee_range` de la oferta; si consta como "
+    "`no consta`, no lo inventes. `salary` es null si la oferta no indica salario."
 )
 
 
@@ -46,7 +47,6 @@ class ScoreResponse(BaseModel):
     seniority: _Note
     workplace_location: _Note
     salary: _OptionalNote
-    company_trust: _Note
     company_size: _Note
 
 
@@ -84,14 +84,13 @@ class OllamaScorer:
     def score(
         self,
         posting: JobPosting,
-        signals: CompanySignals,
         profile: str,
         criteria: Criteria,
     ) -> SubScores:
         """Devuelve las notas de la oferta, con un motivo por nota."""
         messages = [
             ("system", _SYSTEM_PROMPT),
-            ("human", _build_prompt(posting, signals, profile, criteria)),
+            ("human", _build_prompt(posting, profile, criteria)),
         ]
         try:
             raw = self._chat.invoke(messages)
@@ -120,15 +119,12 @@ def _to_subscores(job_id: str, raw: object) -> SubScores:
         seniority=response.seniority.score,
         workplace_location=response.workplace_location.score,
         salary=response.salary.score,
-        company_trust=response.company_trust.score,
         company_size=response.company_size.score,
         reasons={name: getattr(response, name).reason for name in _NOTES},
     )
 
 
-def _build_prompt(
-    posting: JobPosting, signals: CompanySignals, profile: str, criteria: Criteria
-) -> str:
+def _build_prompt(posting: JobPosting, profile: str, criteria: Criteria) -> str:
     searches = "\n".join(
         f"- {s.keywords} | {s.location} | {', '.join(s.workplace)}" for s in criteria.searches
     )
@@ -144,7 +140,6 @@ def _build_prompt(
             f"Ubicaciones (grupos y alias):\n{locations or '- (ninguna)'}\n"
             f"Idiomas aceptados: {', '.join(criteria.languages.accepted)}",
             "## Oferta\n" + _fields(posting.model_dump(exclude={"job_id", "url", "company_url"})),
-            "## Empresa\n" + _fields(signals.model_dump()),
         ]
     )
 

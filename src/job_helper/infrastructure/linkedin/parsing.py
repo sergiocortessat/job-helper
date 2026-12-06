@@ -4,21 +4,18 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.domain.models import JobPosting
 from job_helper.domain.workplace import to_workplace
 from job_helper.infrastructure.linkedin.urls import job_url
 from job_helper.shared.errors import PageStructureError
 
 _TRAILING_LABEL = re.compile(r"\s*\(([^()]*)\)\s*$")
 _EMPLOYEES = re.compile(r"([\d,]+(?:-[\d,]+)?\+?) employees")
-_FOUNDED = re.compile(r"Founded (\d{4})")
-_YEAR = re.compile(r"^(\d{4})$")
 _SALARY = re.compile(
     r"[$€£]|\b(?:EUR|USD|GBP|PLN|CHF)\b|/(?:yr|hr|mo)\b|\bper (?:year|hour|month)\b",
     re.IGNORECASE,
 )
 _NOT_SECTOR = re.compile(r"followers|employees|on LinkedIn", re.IGNORECASE)
-_VERIFIED = {"Verified", "Verified page"}
 EMPLOYMENT_TYPES = frozenset(
     {"Full-time", "Part-time", "Contract", "Temporary", "Internship", "Volunteer", "Other"}
 )
@@ -95,6 +92,9 @@ def parse_detail(posting: JobPosting, raw: Mapping[str, Any]) -> JobPosting:
         raise PageStructureError("detalle de la oferta", ["description"])
     insights = [text for item in raw.get("insights") or [] if (text := _text(item))]
     facts = [text for item in raw.get("company_facts") or [] if (text := _text(item))]
+    employee_range = next(
+        (match.group(1) for fact in facts if (match := _EMPLOYEES.search(fact))), None
+    )
     workplace = posting.workplace or next(
         (found for item in insights if (found := to_workplace(item))), ""
     )
@@ -108,30 +108,6 @@ def parse_detail(posting: JobPosting, raw: Mapping[str, Any]) -> JobPosting:
             "salary_text": next((item for item in insights if _SALARY.search(item)), None),
             "is_repost": posting.is_repost or _is_repost(raw.get("flags")),
             "company_url": posting.company_url or _text(raw.get("company_url")),
+            "employee_range": employee_range,
         }
-    )
-
-
-def parse_company(raw: Mapping[str, Any] | None) -> CompanySignals:
-    """Convierte las líneas de la pestaña «About» de una empresa en `CompanySignals`.
-
-    Acepta «Founded 2012» en una línea o «Founded» con el año en la línea siguiente.
-    """
-    if raw is None:
-        raise PageStructureError("página de empresa", ["about"])
-    labels = [str(label).strip() for label in raw.get("labels") or []]
-    employee_range = None
-    founded_year = None
-    for index, label in enumerate(labels):
-        if employee_range is None and (match := _EMPLOYEES.search(label)):
-            employee_range = match.group(1)
-        if founded_year is None and (match := _FOUNDED.search(label)):
-            founded_year = int(match.group(1))
-        if founded_year is None and label == "Founded" and index + 1 < len(labels):
-            if match := _YEAR.match(labels[index + 1]):
-                founded_year = int(match.group(1))
-    return CompanySignals(
-        verified=any(label in _VERIFIED for label in labels),
-        employee_range=employee_range,
-        founded_year=founded_year,
     )

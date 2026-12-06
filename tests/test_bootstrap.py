@@ -272,9 +272,6 @@ class EmptySource:
     def open_job(self, posting):
         raise AssertionError("no debería abrir ofertas")
 
-    def company_signals(self, posting):
-        raise AssertionError("no debería leer empresas")
-
 
 @pytest.fixture
 def fakes(monkeypatch):

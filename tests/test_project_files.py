@@ -120,11 +120,10 @@ EXCLUSION_KEYS = {
 }
 
 RUBRIC_WEIGHTS = {
-    "stack": 35,
+    "stack": 40,
     "seniority": 20,
-    "workplace_location": 15,
+    "workplace_location": 20,
     "salary": 12,
-    "company_trust": 10,
     "company_size": 8,
 }
 
@@ -192,7 +191,6 @@ def test_criteria_template_structure():
         "max_searches": 3,
         "max_cards_per_search": 25,
         "max_jobs_opened": 20,
-        "max_company_pages": 8,
     }
 
     pacing = criteria["pacing"]
