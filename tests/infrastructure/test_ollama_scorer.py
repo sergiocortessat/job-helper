@@ -8,7 +8,7 @@ from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
 from job_helper.domain.criteria import Criteria
-from job_helper.domain.models import CompanySignals, JobPosting, SubScores
+from job_helper.domain.models import JobPosting, SubScores
 from job_helper.infrastructure import ollama_scorer
 from job_helper.infrastructure.ollama_scorer import (
     OllamaScorer,
@@ -21,7 +21,7 @@ from job_helper.shared.errors import InvalidScoreError, ScorerUnavailableError
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "templates" / "criteria.example.yaml"
 CRITERIA = Criteria.model_validate(yaml.safe_load(TEMPLATE.read_text(encoding="utf-8")))
-NOTES = ("stack", "seniority", "workplace_location", "salary", "company_trust", "company_size")
+NOTES = ("stack", "seniority", "workplace_location", "salary", "company_size")
 BASE_URL = "http://localhost:11434"
 MODEL = "qwen3:8b"
 
@@ -34,8 +34,8 @@ POSTING = JobPosting(
     description="Construirás APIs con FastAPI y PostgreSQL.",
     is_repost=False,
     url="https://example.com/jobs/42",
+    employee_range="51-200",
 )
-SIGNALS = CompanySignals(verified=True, employee_range="51-200", founded_year=2015)
 PROFILE = "# Perfil\nDesarrollador Python con diez años de experiencia."
 
 
@@ -63,16 +63,17 @@ def scorer(chat):
 
 
 def run(chat, posting=POSTING):
-    return scorer(chat).score(posting, SIGNALS, PROFILE, CRITERIA)
+    return scorer(chat).score(posting, PROFILE, CRITERIA)
 
 
-def test_score_returns_six_notes_with_reasons():
+def test_five_notes_response():
     result = run(FakeChat(ScoreResponse.model_validate(payload())))
 
     assert isinstance(result, SubScores)
     assert result.stack == 7
     assert result.company_size == 7
     assert set(result.reasons) == set(NOTES)
+    assert "company_trust" not in result.reasons
     assert result.reasons["stack"] == "motivo stack"
 
 
@@ -89,7 +90,7 @@ def test_score_keeps_salary_none():
     assert result.reasons["salary"] == "sin salario"
 
 
-def test_prompt_contains_profile_locations_posting_and_signals():
+def test_prompt_contains_profile_locations_and_posting():
     chat = FakeChat(payload())
     run(chat)
 
@@ -99,9 +100,50 @@ def test_prompt_contains_profile_locations_posting_and_signals():
         assert name in text
     assert POSTING.title in text
     assert POSTING.description in text
-    assert "51-200" in text
-    assert "2015" in text
     assert "Idiomas aceptados" in text
+
+
+def prompt_text(posting):
+    chat = FakeChat(payload())
+    run(chat, posting)
+    return "\n".join(content for _, content in chat.calls[0])
+
+
+def test_prompt_uses_employee_range():
+    text = prompt_text(POSTING)
+
+    assert "## Empresa" not in text
+    assert "employee_range: 51-200" in text.split("## Oferta", 1)[1]
+
+
+def test_prompt_never_mentions_company_trust():
+    assert "company_trust" not in prompt_text(POSTING)
+
+
+def test_missing_company_size_raises_invalid_score():
+    data = payload()
+    del data["company_size"]
+
+    with pytest.raises(InvalidScoreError) as info:
+        run(FakeChat(data))
+
+    assert any(d.field == "company_size" for d in info.value.details)
+
+
+def test_prompt_marks_missing_employee_range():
+    text = prompt_text(POSTING.model_copy(update={"employee_range": None}))
+
+    assert "## Empresa" not in text
+    assert "employee_range: no consta" in text
+
+
+def test_system_prompt_scores_company_size_with_employee_range():
+    chat = FakeChat(payload())
+    run(chat)
+
+    system = chat.calls[0][0][1]
+    assert "company_size" in system
+    assert "employee_range" in system
 
 
 @pytest.mark.parametrize("bad", [11, -1])

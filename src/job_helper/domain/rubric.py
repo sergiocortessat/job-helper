@@ -10,7 +10,6 @@ _SUBSCORE_FIELDS: tuple[str, ...] = (
     "seniority",
     "workplace_location",
     "salary",
-    "company_trust",
     "company_size",
 )
 

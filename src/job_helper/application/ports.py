@@ -5,7 +5,7 @@ from typing import Protocol
 
 from job_helper.application.results import DailyResult, RunRecord, SearchResult
 from job_helper.domain.criteria import Criteria, ResolvedSearch
-from job_helper.domain.models import CompanySignals, JobPosting, SubScores
+from job_helper.domain.models import JobPosting, SubScores
 
 
 class SeenStore(Protocol):
@@ -43,21 +43,11 @@ class JobSource(Protocol):
         """Completa la oferta con su detalle. Cuenta contra `limits.max_jobs_opened`."""
         ...
 
-    def company_signals(self, posting: JobPosting) -> CompanySignals:
-        """Lee la página de la empresa. Cuenta contra `limits.max_company_pages`."""
-        ...
-
 
 class Scorer(Protocol):
     """Puntúa una oferta con un modelo."""
 
-    def score(
-        self,
-        posting: JobPosting,
-        signals: CompanySignals,
-        profile: str,
-        criteria: Criteria,
-    ) -> SubScores:
+    def score(self, posting: JobPosting, profile: str, criteria: Criteria) -> SubScores:
         """Devuelve las notas de la oferta."""
         ...
 

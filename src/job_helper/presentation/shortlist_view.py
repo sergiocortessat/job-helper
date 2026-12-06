@@ -10,7 +10,6 @@ _SCORE_COLUMNS = (
     ("seniority", "Seniority"),
     ("workplace_location", "Modalidad y lugar"),
     ("salary", "Salario"),
-    ("company_trust", "Confianza"),
     ("company_size", "Tamaño"),
 )
 

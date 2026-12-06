@@ -9,11 +9,10 @@ from playwright.sync_api import Error as PlaywrightError
 from job_helper.application import RunWarning, SearchResult
 from job_helper.application.ports import JobSource
 from job_helper.domain.criteria import IntRange, Limits, LongPause, Pacing, ResolvedSearch
-from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.selectors import (
     CARDS_SCRIPT,
-    COMPANY_SCRIPT,
     DETAIL_SCRIPT,
     KEYWORDS_BOX,
 )
@@ -96,8 +95,6 @@ class FakePage:
             return self.cards
         if script == DETAIL_SCRIPT:
             return {"description": "Texto", "criteria": {}, "flags": []}
-        if script == COMPANY_SCRIPT:
-            return {"labels": ["Verified", "Founded 2010"]}
         raise AssertionError(script)
 
 
@@ -115,12 +112,11 @@ def _pacer(events: list[tuple[Any, ...]]) -> HumanPacer:
     return HumanPacer(pacing, Rng(), lambda s: events.append(("sleep", s)))
 
 
-def _limits(cards: int = 25, opened: int = 10, companies: int = 10) -> Limits:
+def _limits(cards: int = 25, opened: int = 10) -> Limits:
     return Limits(
         max_searches=5,
         max_cards_per_search=cards,
         max_jobs_opened=opened,
-        max_company_pages=companies,
     )
 
 
@@ -280,27 +276,7 @@ def test_open_job_limit() -> None:
     assert source.jobs_opened == 2
 
 
-def test_company_signals_limit() -> None:
-    events: list[tuple[Any, ...]] = []
-    source = _source(FakePage(events), events, _limits(companies=2))
-
-    # Sin company_url: señales vacías, sin navegar ni contar
-    assert source.company_signals(_posting(company_url=None)) == CompanySignals()
-    assert _gotos(events) == []
-    assert source.company_pages == 0
-
-    for _ in range(2):
-        assert source.company_signals(_posting()).verified is True
-    gotos_before = len(_gotos(events))
-
-    with pytest.raises(LimitReachedError):
-        source.company_signals(_posting())
-
-    assert len(_gotos(events)) == gotos_before
-    assert _gotos(events)[0] == "https://www.linkedin.com/company/acme/about/"
-
-
-@pytest.mark.parametrize("operation", ["search", "open_job", "company_signals"])
+@pytest.mark.parametrize("operation", ["search", "open_job"])
 def test_login_wall_raises(operation: str) -> None:
     events: list[tuple[Any, ...]] = []
     source = _source(FakePage(events, login_after_goto=True), events)
@@ -308,22 +284,18 @@ def test_login_wall_raises(operation: str) -> None:
     with pytest.raises(LoginRequiredError):
         if operation == "search":
             source.search(_search())
-        elif operation == "open_job":
-            source.open_job(_posting())
         else:
-            source.company_signals(_posting())
+            source.open_job(_posting())
 
 
 def _run(source: LinkedInJobSource, operation: str) -> None:
     if operation == "search":
         source.search(_search())
-    elif operation == "open_job":
-        source.open_job(_posting())
     else:
-        source.company_signals(_posting())
+        source.open_job(_posting())
 
 
-@pytest.mark.parametrize("operation", ["search", "open_job", "company_signals"])
+@pytest.mark.parametrize("operation", ["search", "open_job"])
 def test_risk_signal_stops_source(operation: str) -> None:
     events: list[tuple[Any, ...]] = []
     page = FakePage(events, title_after_goto="Security Verification | LinkedIn")
@@ -401,13 +373,22 @@ def test_visited_pages_strip_query_and_keep_order() -> None:
     source = _source(FakePage(events), events)
 
     source.open_job(_posting())
-    source.company_signals(_posting())
 
-    assert source.visited_pages == (
-        "https://www.linkedin.com/jobs/view/42/",
-        "https://www.linkedin.com/company/acme/about/",
-    )
+    assert source.visited_pages == ("https://www.linkedin.com/jobs/view/42/",)
     assert isinstance(source.visited_pages, tuple)
+
+
+def test_source_visits_no_company_pages() -> None:
+    events: list[tuple[Any, ...]] = []
+    source = _source(FakePage(events, cards=[_card(1), _card(2)]), events)
+
+    source.search(_search())
+    source.open_job(_posting())
+    source.open_job(_posting())
+
+    assert not any("/company/" in url for url in _gotos(events))
+    assert not any("/company/" in url for url in source.visited_pages)
+    assert not hasattr(source, "company_pages")
 
 
 def test_search_visited_pages_have_no_query() -> None:
@@ -440,7 +421,9 @@ def test_search_positions_respect_card_cap() -> None:
 
 
 def test_implements_job_source() -> None:
-    for name in ("search", "open_job", "company_signals"):
+    assert not hasattr(JobSource, "company_signals")
+    assert not hasattr(LinkedInJobSource, "company_signals")
+    for name in ("search", "open_job"):
         port = inspect.signature(getattr(JobSource, name))
         impl = inspect.signature(getattr(LinkedInJobSource, name))
         assert list(impl.parameters) == list(port.parameters)

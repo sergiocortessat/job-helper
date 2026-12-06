@@ -7,20 +7,18 @@ from playwright.sync_api import Page
 
 from job_helper.application import RunWarning, SearchResult
 from job_helper.domain.criteria import Limits, ResolvedSearch
-from job_helper.domain.models import CompanySignals, JobPosting
+from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
-from job_helper.infrastructure.linkedin.parsing import parse_card, parse_company, parse_detail
+from job_helper.infrastructure.linkedin.parsing import parse_card, parse_detail
 from job_helper.infrastructure.linkedin.risk import detect_risk
 from job_helper.infrastructure.linkedin.selectors import (
     CARDS_SCRIPT,
-    COMPANY_SCRIPT,
     DETAIL_SCRIPT,
     KEYWORDS_BOX,
 )
 from job_helper.infrastructure.linkedin.urls import (
     JOBS_HOME,
     RESULTS_URL,
-    company_about_url,
     is_login_wall,
     job_url,
     search_text,
@@ -47,7 +45,6 @@ class LinkedInJobSource:
         self._pacer = pacer
         self._limits = limits
         self.jobs_opened = 0
-        self.company_pages = 0
         self._visited: list[str] = []
 
     @property
@@ -127,13 +124,3 @@ class LinkedInJobSource:
         raw = self._evaluate(DETAIL_SCRIPT)
         self._pacer.after_open()
         return parse_detail(posting, raw or {})
-
-    def company_signals(self, posting: JobPosting) -> CompanySignals:
-        """Lee la página «About» de la empresa. Cuenta contra `max_company_pages`."""
-        if posting.company_url is None:
-            return CompanySignals()
-        if self.company_pages >= self._limits.max_company_pages:
-            raise LimitReachedError("limits.max_company_pages", self._limits.max_company_pages)
-        self.company_pages += 1
-        self._goto(company_about_url(posting.company_url))
-        return parse_company(self._evaluate(COMPANY_SCRIPT))

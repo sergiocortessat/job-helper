@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable
-from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from job_helper.shared.errors import PageStructureError
 
@@ -13,7 +13,6 @@ RESULTS_URL = re.compile(r"/jobs/search(?:-results)?(?:/|\?|$)")
 _SECONDS_PER_DAY = 86400
 _LOGIN_PREFIXES = ("/login", "/authwall", "/checkpoint", "/uas/login", "/signup")
 _VIEW_ID = re.compile(r"/jobs/view/(?:[^/?#]*?-)?(\d+)")
-_COMPANY_SLUG = re.compile(r"^/company/([^/]+)")
 
 
 def search_text(keywords: str, workplaces: Iterable[str]) -> str:
@@ -65,23 +64,6 @@ def job_id_from_url(url: str) -> str:
         if key == "currentJobId" and value.isdigit():
             return value
     raise PageStructureError("URL de oferta", ["job_id"])
-
-
-def company_about_url(company_url: str) -> str:
-    """URL de la pestaña «About» de una empresa, sin query, fragmento ni subpestaña.
-
-    LinkedIn enlaza a veces otra pestaña (`/company/acme/life/`); se usa solo el nombre.
-    """
-    parts = urlsplit(company_url)
-    path = unquote(parts.path)
-    match = _COMPANY_SLUG.match(path)
-    if match is None:
-        path = path.rstrip("/")
-        if not path.endswith("/about"):
-            path += "/about"
-        return urlunsplit((parts.scheme, parts.netloc, quote(path) + "/", "", ""))
-    about = f"/company/{match.group(1)}/about/"
-    return urlunsplit((parts.scheme, parts.netloc, quote(about), "", ""))
 
 
 def is_login_wall(url: str) -> bool:

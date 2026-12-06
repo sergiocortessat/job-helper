@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from job_helper.domain.models import JobPosting
-from job_helper.infrastructure.linkedin.parsing import parse_card, parse_company, parse_detail
+from job_helper.infrastructure.linkedin.parsing import parse_card, parse_detail
 from job_helper.shared.errors import PageStructureError
 
 
@@ -142,6 +142,42 @@ def test_parse_detail_missing_data_is_none() -> None:
     assert detail.salary_text is None
 
 
+def test_parse_detail_employee_range() -> None:
+    assert parse_detail(_posting(), _detail()).employee_range == "51-200"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("10,001+ employees", "10,001+"),
+        ("1,001-5,000 employees", "1,001-5,000"),
+        ("120 employees", "120"),
+    ],
+)
+def test_parse_detail_employee_range_formats(line: str, expected: str) -> None:
+    detail = parse_detail(_posting(), _detail(company_facts=["Acme", line]))
+    assert detail.employee_range == expected
+
+
+def test_parse_detail_employee_range_first_line_wins() -> None:
+    facts = ["Acme", "2-10 employees", "51-200 employees"]
+    detail = parse_detail(_posting(), _detail(company_facts=facts))
+    assert detail.employee_range == "2-10"
+
+
+def test_parse_detail_employee_range_absent_is_none() -> None:
+    facts = ["Acme", "1,200 followers", "Software Development"]
+    detail = parse_detail(_posting(), _detail(company_facts=facts))
+    assert detail.employee_range is None
+    assert detail.sector == "Software Development"
+    assert detail.description == "Build services."
+
+
+def test_parse_detail_employee_range_without_company_facts() -> None:
+    detail = parse_detail(_posting(), {"description": "Text", "flags": []})
+    assert detail.employee_range is None
+
+
 @pytest.mark.parametrize("description", [None, "", "  "])
 def test_parse_detail_without_description_raises(description: str | None) -> None:
     with pytest.raises(PageStructureError) as error:
@@ -165,52 +201,3 @@ def test_parse_detail_company_url_fallback() -> None:
     assert parse_detail(without, {"description": "x", "company_url": other}).company_url == other
     kept = parse_detail(_posting(), {"description": "x", "company_url": other})
     assert kept.company_url == "https://www.linkedin.com/company/acme/"
-
-
-def test_parse_company() -> None:
-    signals = parse_company({"labels": ["Verified", "51-200 employees", "Founded 2012"]})
-    assert signals.verified is True
-    assert signals.employee_range == "51-200"
-    assert signals.founded_year == 2012
-
-
-def test_parse_company_new_about_page_lines() -> None:
-    labels = [
-        "Acme",
-        "Verified page",
-        "August 22, 2025",
-        "Company size",
-        "51-200 employees",
-        "Founded",
-        "2020",
-    ]
-    signals = parse_company({"labels": labels})
-    assert signals.verified is True
-    assert signals.employee_range == "51-200"
-    assert signals.founded_year == 2020
-
-
-def test_parse_company_founded_without_year_after_it() -> None:
-    signals = parse_company({"labels": ["Founded", "Privately Held"]})
-    assert signals.founded_year is None
-
-
-def test_parse_company_without_verified_mark() -> None:
-    signals = parse_company({"labels": ["1,001-5,000 employees", "Founded 1999"]})
-    assert signals.verified is False
-    assert signals.employee_range == "1,001-5,000"
-    assert signals.founded_year == 1999
-
-
-def test_parse_company_open_ended_range_and_no_data() -> None:
-    assert parse_company({"labels": ["10,001+ employees"]}).employee_range == "10,001+"
-    empty = parse_company({"labels": []})
-    assert empty.verified is False
-    assert empty.employee_range is None
-    assert empty.founded_year is None
-
-
-def test_parse_company_without_about_section_raises() -> None:
-    with pytest.raises(PageStructureError) as error:
-        parse_company(None)
-    assert error.value.details[0].field == "about"

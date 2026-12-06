@@ -17,9 +17,9 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
     """Devuelve la primera regla que descarta la oferta, o `None` si ninguna lo hace.
 
     Las reglas van en este orden: empresa, título, contrato, seniority, sector,
-    tecnologías, palabras de la descripción e idioma no aceptado. Una regla cuyo
-    campo vale `None` (fase tarjeta) se salta; la de tecnologías busca entonces
-    solo en el título.
+    mínimo de empleados, tecnologías, palabras de la descripción e idioma no aceptado.
+    Una regla cuyo campo vale `None` (fase tarjeta) se salta; la de tecnologías busca
+    entonces solo en el título.
     """
     exclusions = criteria.exclusions
     field_rules: tuple[tuple[str, tuple[str | None, ...], list[TermGroup]], ...] = (
@@ -32,6 +32,10 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
         ("description_keywords", (posting.description,), exclusions.description_keywords),
     )
     for rule, texts, terms in field_rules:
+        if rule == "technologies":
+            small = _too_small(posting.employee_range, exclusions.min_employees)
+            if small is not None:
+                return Exclusion(rule="min_employees", matched=small)
         matched = _first_match(texts, terms)
         if matched is not None:
             return Exclusion(rule=rule, matched=matched)
@@ -41,6 +45,28 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
         if language is not None:
             return Exclusion(rule="languages", matched=language)
     return None
+
+
+def _too_small(employee_range: str | None, minimum: int | None) -> str | None:
+    """Devuelve el rango si su máximo es menor que el mínimo; `None` si no descarta."""
+    if minimum is None or employee_range is None:
+        return None
+    ceiling = _employee_ceiling(employee_range)
+    if ceiling is not None and ceiling < minimum:
+        return employee_range
+    return None
+
+
+def _employee_ceiling(range_text: str) -> int | None:
+    """Devuelve el máximo de un rango de empleados, o `None` si no tiene o no se entiende.
+
+    Lee `a-b` (devuelve `b`) y un entero suelto. Un rango con `+` no tiene máximo.
+    """
+    text = range_text.replace(",", "").strip()
+    if text.endswith("+"):
+        return None
+    upper = text.rsplit("-", 1)[-1]
+    return int(upper) if upper.isascii() and upper.isdigit() else None
 
 
 def _first_match(texts: Iterable[str | None], groups: Iterable[TermGroup]) -> str | None:

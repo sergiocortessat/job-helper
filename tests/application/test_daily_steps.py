@@ -61,7 +61,6 @@ def subscores(**changes) -> SubScores:
         "seniority": 8,
         "workplace_location": 8,
         "salary": 8,
-        "company_trust": 8,
         "company_size": 8,
         "reasons": {"stack": "encaja"},
     }
@@ -155,7 +154,7 @@ def test_to_ranked_drops_salary_without_salary_text():
     ranked = to_ranked(job, scores, CRITERIA, store, RUN_AT)
 
     assert ranked.subscores.salary is None
-    expected = 10 * (35 * 10 + 20 * 8 + 15 * 8 + 10 * 8 + 8 * 8) / 88
+    expected = 10 * (40 * 10 + 20 * 8 + 20 * 8 + 8 * 8) / 88
     assert ranked.total == pytest.approx(expected)
     assert store.records["1"][0] == pytest.approx(expected)
     assert scores.salary == 0
@@ -177,7 +176,7 @@ def _finish(ranked, **changes) -> DailyResult:
         "opened": 4,
         "already_seen": 2,
         "duplicates": 1,
-        "limits_reached": ["limits.max_company_pages"],
+        "limits_reached": ["limits.max_jobs_opened"],
         "score_errors": [ScoreFailure("9", "X", "INVALID_SCORE")],
         "warnings": [],
         "origins": defaultdict(lambda: CardOrigin(1, "python")),
@@ -202,7 +201,6 @@ def test_finish_ranks_top():
         "seniority",
         "workplace_location",
         "salary",
-        "company_trust",
         "company_size",
     ]
     assert first.scores["salary"] is None
@@ -218,7 +216,7 @@ def test_finish_carries_counters_as_tuples():
     assert result.run_at == RUN_AT
     assert result.discards == (discard,)
     assert (result.opened, result.already_seen, result.duplicates) == (4, 2, 1)
-    assert result.limits_reached == ("limits.max_company_pages",)
+    assert result.limits_reached == ("limits.max_jobs_opened",)
     assert result.score_errors == (ScoreFailure("9", "X", "INVALID_SCORE"),)
 
 
@@ -270,7 +268,7 @@ def test_build_run_record_completed_uses_result():
     assert record.started_at == RUN_AT
     assert record.pages == ("https://www.linkedin.com/jobs/search/",)
     assert record.limits == {"max_jobs_opened": 2}
-    assert record.limits_reached == ("limits.max_company_pages",)
+    assert record.limits_reached == ("limits.max_jobs_opened",)
     assert record.unopened_by_limit == 5
     assert record.top == (TopPosition("1", 3, "python"),)
     assert record.signal is None

@@ -56,6 +56,7 @@ class Exclusions(_Frozen):
     companies: list[TermGroup] = Field(default_factory=list)
     sectors: list[TermGroup] = Field(default_factory=list)
     contract_types: list[TermGroup] = Field(default_factory=list)
+    min_employees: StrictInt | None = Field(default=None, ge=1)
 
     @field_validator(
         "title_keywords",
@@ -181,7 +182,6 @@ class RubricWeights(_Frozen):
     seniority: int = Field(ge=0)
     workplace_location: int = Field(ge=0)
     salary: int = Field(ge=0)
-    company_trust: int = Field(ge=0)
     company_size: int = Field(ge=0)
 
     @model_validator(mode="after")
@@ -209,7 +209,6 @@ class Limits(_Frozen):
     max_searches: int = Field(ge=1)
     max_cards_per_search: int = Field(ge=1)
     max_jobs_opened: int = Field(ge=1)
-    max_company_pages: int = Field(ge=1)
 
 
 class IntRange(_Frozen):

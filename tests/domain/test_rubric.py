@@ -21,7 +21,6 @@ def subscores(**changes) -> SubScores:
         "seniority": 8,
         "workplace_location": 8,
         "salary": 8,
-        "company_trust": 8,
         "company_size": 8,
     }
     return SubScores(**{**notes, **changes})
@@ -46,11 +45,10 @@ def ids(jobs: list[RankedJob]) -> list[str]:
 
 def test_template_weights_and_thresholds():
     assert WEIGHTS.model_dump() == {
-        "stack": 35,
+        "stack": 40,
         "seniority": 20,
-        "workplace_location": 15,
+        "workplace_location": 20,
         "salary": 12,
-        "company_trust": 10,
         "company_size": 8,
     }
     assert THRESHOLDS.min_score == 65
@@ -58,27 +56,27 @@ def test_template_weights_and_thresholds():
 
 
 def test_weighted_total_with_salary():
-    scores = subscores(
-        stack=9, seniority=7, workplace_location=8, salary=6, company_trust=5, company_size=4
-    )
-    expected = 10 * (35 * 9 + 20 * 7 + 15 * 8 + 12 * 6 + 10 * 5 + 8 * 4) / 100
+    scores = subscores(stack=9, seniority=7, workplace_location=8, salary=6, company_size=4)
+    expected = 10 * (40 * 9 + 20 * 7 + 20 * 8 + 12 * 6 + 8 * 4) / 100
 
     assert weighted_total(scores, WEIGHTS) == pytest.approx(expected)
-    assert weighted_total(scores, WEIGHTS) == pytest.approx(72.9)
+    assert weighted_total(scores, WEIGHTS) == pytest.approx(76.4)
+
+
+def test_weighted_total_five_notes():
+    assert set(WEIGHTS.model_dump()) == set(SubScores.model_fields) - {"reasons"}
+    assert sum(WEIGHTS.model_dump().values()) == 100
+    assert weighted_total(subscores(), WEIGHTS) == pytest.approx(80)
 
 
 def test_weighted_total_all_tens_is_100():
-    scores = subscores(
-        stack=10, seniority=10, workplace_location=10, salary=10, company_trust=10, company_size=10
-    )
+    scores = subscores(stack=10, seniority=10, workplace_location=10, salary=10, company_size=10)
 
     assert weighted_total(scores, WEIGHTS) == pytest.approx(100)
 
 
 def test_weighted_total_all_zeros_is_0():
-    scores = subscores(
-        stack=0, seniority=0, workplace_location=0, salary=0, company_trust=0, company_size=0
-    )
+    scores = subscores(stack=0, seniority=0, workplace_location=0, salary=0, company_size=0)
 
     assert weighted_total(scores, WEIGHTS) == 0
 
@@ -95,17 +93,13 @@ def test_weighted_total_without_salary_does_not_penalize():
 
 
 def test_weighted_total_without_salary_uses_remaining_weights():
-    scores = subscores(
-        stack=10, seniority=0, workplace_location=0, salary=None, company_trust=0, company_size=0
-    )
+    scores = subscores(stack=10, seniority=0, workplace_location=0, salary=None, company_size=0)
 
-    assert weighted_total(scores, WEIGHTS) == pytest.approx(10 * 35 * 10 / 88)
+    assert weighted_total(scores, WEIGHTS) == pytest.approx(10 * 40 * 10 / 88)
 
 
 def test_weighted_total_zero_remaining_weights_is_0():
-    weights = RubricWeights(
-        stack=0, seniority=0, workplace_location=0, salary=100, company_trust=0, company_size=0
-    )
+    weights = RubricWeights(stack=0, seniority=0, workplace_location=0, salary=100, company_size=0)
 
     assert weighted_total(subscores(salary=None), weights) == 0.0
 

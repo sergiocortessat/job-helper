@@ -48,7 +48,7 @@ class ScoreFailure:
 class RunWarning:
     """Un aviso de la ejecución: algo se saltó o no se pudo leer y el día siguió."""
 
-    kind: Literal["empty_search", "skipped_card", "skipped_job", "company_unreadable"]
+    kind: Literal["empty_search", "skipped_card", "skipped_job"]
     subject: str
     missing: tuple[str, ...]
 
@@ -120,7 +120,6 @@ _WARNING_TEXT: dict[str, str] = {
     "empty_search": "Búsqueda sin tarjetas",
     "skipped_card": "Tarjeta saltada",
     "skipped_job": "Oferta saltada",
-    "company_unreadable": "Empresa ilegible",
 }
 
 

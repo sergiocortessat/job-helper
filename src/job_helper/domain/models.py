@@ -1,4 +1,4 @@
-"""Modelos del dominio: la oferta, las señales de la empresa, las notas y el resultado."""
+"""Modelos del dominio: la oferta, las notas y el resultado."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,17 +25,7 @@ class JobPosting(BaseModel):
     is_repost: bool
     url: str
     company_url: str | None = None
-
-
-class CompanySignals(BaseModel):
-    """Lo que se sabe de la empresa que publica la oferta. Todo es opcional."""
-
-    model_config = ConfigDict(frozen=True)
-
-    verified: bool | None = None
     employee_range: str | None = None
-    founded_year: int | None = None
-    looks_like_agency: bool | None = None
 
 
 class SubScores(BaseModel):
@@ -47,7 +37,6 @@ class SubScores(BaseModel):
     seniority: float = Field(ge=0, le=10)
     workplace_location: float = Field(ge=0, le=10)
     salary: float | None = Field(ge=0, le=10)
-    company_trust: float = Field(ge=0, le=10)
     company_size: float = Field(ge=0, le=10)
     reasons: dict[str, str] = Field(default_factory=dict)
 

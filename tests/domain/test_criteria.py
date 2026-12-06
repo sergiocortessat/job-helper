@@ -46,15 +46,64 @@ def test_template_is_valid():
 
     assert criteria.languages.accepted == ["español", "inglés"]
     assert "required_languages" not in type(criteria.exclusions).model_fields
-    assert criteria.rubric.weights.stack == 35
+    assert criteria.rubric.weights.stack == 40
     assert criteria.pacing.between_actions_s.min == 4
     assert criteria.pacing.between_actions_s.max == 12
 
 
 def test_weights_must_sum_100():
-    data = with_value(("rubric", "weights", "stack"), 40)
+    data = with_value(("rubric", "weights", "stack"), 45)
 
     assert error_locations(data) == [("rubric", "weights")]
+
+
+def test_template_weights():
+    weights = Criteria.model_validate(template_data()).rubric.weights
+
+    assert weights.model_dump() == {
+        "stack": 40,
+        "seniority": 20,
+        "workplace_location": 20,
+        "salary": 12,
+        "company_size": 8,
+    }
+    assert sum(weights.model_dump().values()) == 100
+
+
+def test_old_keys_are_rejected():
+    data = copy.deepcopy(template_data())
+    data["rubric"]["weights"]["company_trust"] = 10
+
+    with pytest.raises(ValidationError) as info:
+        Criteria.model_validate(data)
+
+    assert [tuple(e["loc"]) for e in info.value.errors()] == [
+        ("rubric", "weights", "company_trust")
+    ]
+
+
+def test_max_company_pages_is_rejected():
+    data = copy.deepcopy(template_data())
+    data["limits"]["max_company_pages"] = 8
+
+    with pytest.raises(ValidationError) as info:
+        Criteria.model_validate(data)
+
+    assert [tuple(e["loc"]) for e in info.value.errors()] == [("limits", "max_company_pages")]
+
+
+def test_old_six_note_weights_do_not_pass():
+    data = copy.deepcopy(template_data())
+    data["rubric"]["weights"] = {
+        "stack": 35,
+        "seniority": 20,
+        "workplace_location": 15,
+        "salary": 12,
+        "company_trust": 10,
+        "company_size": 8,
+    }
+
+    assert error_locations(data) == [("rubric", "weights", "company_trust")]
 
 
 @pytest.mark.parametrize(
@@ -117,6 +166,24 @@ def test_limits_and_thresholds_bounds(path, value):
     locations = error_locations(data)
 
     assert path in locations
+
+
+@pytest.mark.parametrize("value", [1, 50, 10_000])
+def test_min_employees_accepts_positive_integers(value):
+    data = with_value(("exclusions", "min_employees"), value)
+
+    assert Criteria.model_validate(data).exclusions.min_employees == value
+
+
+def test_min_employees_is_optional():
+    assert Criteria.model_validate(template_data()).exclusions.min_employees is None
+
+
+@pytest.mark.parametrize("value", [0, -5, 10.5, "50", True, False])
+def test_min_employees_validation(value):
+    data = with_value(("exclusions", "min_employees"), value)
+
+    assert ("exclusions", "min_employees") in error_locations(data)
 
 
 def test_missing_weight_rejected():
@@ -213,7 +280,6 @@ def valid_subscores(**overrides) -> dict:
         "seniority": 7,
         "workplace_location": 10,
         "salary": None,
-        "company_trust": 0,
         "company_size": 5,
     }
     values.update(overrides)
@@ -235,7 +301,6 @@ def test_subscores_accept_bounds_and_missing_salary():
         ("workplace_location", 11),
         ("salary", -1),
         ("salary", 11),
-        ("company_trust", -1),
         ("company_size", 10.01),
     ],
 )

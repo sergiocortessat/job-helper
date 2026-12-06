@@ -239,3 +239,71 @@ def test_group_with_repeated_terms_reports_first_term():
     result = find_exclusion(posting(title="Python Internship"), criteria)
 
     assert result == Exclusion(rule="title_keywords", matched="intern")
+
+
+def with_minimum(minimum: int | None) -> Criteria:
+    exclusions = CRITERIA.exclusions.model_copy(update={"min_employees": minimum})
+    return CRITERIA.model_copy(update={"exclusions": exclusions})
+
+
+@pytest.mark.parametrize(
+    ("employee_range", "excluded"),
+    [
+        ("11-50", False),
+        ("51-200", False),
+        ("10,001+", False),
+        ("50", False),
+        ("1,001-5,000", False),
+        ("2-10", True),
+        ("10", True),
+        ("1-10", True),
+        ("49", True),
+        ("texto ilegible", False),
+        ("a-b", False),
+        ("", False),
+        ("+", False),
+    ],
+)
+def test_min_employees_by_range_maximum(employee_range, excluded):
+    result = find_exclusion(posting(employee_range=employee_range), with_minimum(50))
+
+    if excluded:
+        assert result == Exclusion(rule="min_employees", matched=employee_range)
+    else:
+        assert result is None
+
+
+def test_min_employees_thousands_comma_is_read_as_one_number():
+    assert find_exclusion(posting(employee_range="1,001-5,000"), with_minimum(5001)).rule == (
+        "min_employees"
+    )
+    assert find_exclusion(posting(employee_range="1,001-5,000"), with_minimum(5000)) is None
+
+
+def test_min_employees_open_ended_range_is_never_excluded():
+    assert find_exclusion(posting(employee_range="10,001+"), with_minimum(1_000_000)) is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "minimum"),
+    [
+        ({"employee_range": None}, 50),
+        ({"employee_range": "2-10"}, None),
+        ({}, 50),
+    ],
+    ids=["without-range", "without-rule", "card-phase-posting"],
+)
+def test_min_employees_skipped_without_range_or_rule(changes, minimum):
+    assert find_exclusion(posting(**changes), with_minimum(minimum)) is None
+
+
+def test_min_employees_runs_after_sectors_and_before_technologies():
+    job = posting(sector="Apuestas", employee_range="2-10")
+    assert find_exclusion(job, with_minimum(50)).rule == "sectors"
+
+    job = posting(
+        employee_range="2-10",
+        description="Mantenimiento de un monolito Laravel con FastAPI al lado.",
+    )
+    assert find_exclusion(job, with_minimum(50)) == Exclusion(rule="min_employees", matched="2-10")
+    assert find_exclusion(job, with_minimum(None)).rule == "technologies"
