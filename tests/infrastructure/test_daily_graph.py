@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from job_helper.application.results import RunWarning, SearchResult
+from job_helper.application.results import RunWarning, SearchResult, SimilarOffer
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, SubScores
 from job_helper.infrastructure.daily_graph import build_daily_graph, run_daily_graph
@@ -17,6 +17,7 @@ from job_helper.shared.errors import (
     PageStructureError,
     RunBlockedError,
     ScorerUnavailableError,
+    SemanticMemoryError,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -639,3 +640,139 @@ def test_first_appearance_wins_for_duplicate_cards():
         ("1", 5, first),
         ("2", 2, second),
     ]
+
+
+class FakeSemanticMemory:
+    def __init__(self, seeded=(), *, fail_on=None):
+        self.seeded = list(seeded)
+        self.fail_on = fail_on
+        self.events: list[str] = []
+        self.added: list[tuple[str, str, datetime]] = []
+
+    def _check(self, name):
+        self.events.append(name)
+        if self.fail_on == name.split(":")[0]:
+            raise SemanticMemoryError("memoria caída")
+
+    def add(self, posting, state, saved_at):
+        self._check(f"add:{posting.job_id}")
+        self.added.append((posting.job_id, state, saved_at))
+
+    def similar(self, posting, *, limit, threshold):
+        self._check(f"similar:{posting.job_id}")
+        return list(self.seeded)
+
+    def set_state(self, job_id, state):
+        return True
+
+    def remove(self, job_id):
+        return True
+
+    def close(self) -> None:
+        pass
+
+
+def run_with_memory(source, memory, scorer=None):
+    writer = FakeWriter()
+    result = run_daily_graph(
+        source=source,
+        store=MemoryStore(),
+        scorer=scorer if scorer is not None else FakeScorer(),
+        writer=writer,
+        criteria=CRITERIA,
+        profile="perfil",
+        run_at=RUN_AT,
+        run_log=FakeRunLog(),
+        run_block=FakeRunBlock(),
+        memory=memory,
+    )
+    return result, writer
+
+
+APPLIED = SimilarOffer("old", "Backend Python previo", "Acme", "applied", 0.9)
+
+
+def test_score_stores_scored_offer_in_memory():
+    memory = FakeSemanticMemory()
+
+    run_with_memory(FakeSource([card("1"), card("2")]), memory)
+
+    assert memory.added == [("1", "scored", RUN_AT), ("2", "scored", RUN_AT)]
+
+
+def test_score_searches_before_storing_so_offer_never_finds_itself():
+    memory = FakeSemanticMemory()
+
+    run_with_memory(FakeSource([card("1"), card("2")]), memory)
+
+    assert memory.events == ["similar:1", "add:1", "similar:2", "add:2"]
+
+
+def test_discarded_and_failed_offers_are_not_stored_in_memory():
+    memory = FakeSemanticMemory()
+    source = FakeSource([card("1"), card("2"), card("3")], broken_jobs={"3"})
+    scorer = FakeScorer(invalid={"2"})
+    store_seen = MemoryStore(seen={"4"})
+
+    run_daily_graph(
+        source=source,
+        store=store_seen,
+        scorer=scorer,
+        writer=FakeWriter(),
+        criteria=CRITERIA,
+        profile="perfil",
+        run_at=RUN_AT,
+        run_log=FakeRunLog(),
+        run_block=FakeRunBlock(),
+        memory=memory,
+    )
+
+    assert [job_id for job_id, _, _ in memory.added] == ["1"]
+    assert "similar:2" not in memory.events
+    assert "similar:3" not in memory.events
+
+
+def test_top_entry_carries_similar_offers():
+    memory = FakeSemanticMemory([APPLIED])
+
+    result, writer = run_with_memory(FakeSource([card("1")]), memory)
+
+    assert result.top[0].similar == (APPLIED,)
+    assert writer.results[0].top[0].similar == (APPLIED,)
+
+
+def test_entry_without_similar_has_empty_tuple():
+    result, _ = run_with_memory(FakeSource([card("1")]), FakeSemanticMemory())
+
+    assert result.top[0].similar == ()
+
+
+def test_memory_failure_warns_once_and_day_continues():
+    memory = FakeSemanticMemory(fail_on="similar")
+
+    result, writer = run_with_memory(FakeSource([card("1"), card("2"), card("3")]), memory)
+
+    warnings = [w for w in result.warnings if w.kind == "memory_unavailable"]
+    assert len(warnings) == 1
+    assert memory.events == ["similar:1"]
+    assert len(result.top) == 3
+    assert len(writer.results) == 1
+
+
+def test_memory_failure_on_add_also_warns_once():
+    memory = FakeSemanticMemory(fail_on="add")
+
+    result, _ = run_with_memory(FakeSource([card("1"), card("2")]), memory)
+
+    assert [w.kind for w in result.warnings].count("memory_unavailable") == 1
+    assert memory.events == ["similar:1", "add:1"]
+    assert len(result.top) == 2
+
+
+def test_run_without_memory_works_the_same():
+    with_memory, _ = run_with_memory(FakeSource([card("1")]), FakeSemanticMemory())
+    without, _, _, _ = run(FakeSource([card("1")]))
+
+    assert [e.job_id for e in without.top] == [e.job_id for e in with_memory.top]
+    assert all(e.similar == () for e in without.top)
+    assert without.warnings == with_memory.warnings

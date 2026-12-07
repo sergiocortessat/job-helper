@@ -4,11 +4,15 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 from rich.console import Console
 from rich.markdown import Markdown
 
 from job_helper.bootstrap import (
+    MarkAction,
+    MarkResult,
+    ReopenResult,
     check_environment,
     find_project_root,
     list_offers,
@@ -81,14 +85,14 @@ def _show(console: Console | None, text: str) -> None:
 def _mark(console: Console | None, root: Path, action: str, ref: str) -> int:
     """Marca o reabre una oferta, sin comprobar el entorno."""
     try:
-        outcome = mark_offer(root, action, ref)  # type: ignore[arg-type]
+        outcome = mark_offer(root, cast(MarkAction, action), ref)
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1
-    if isinstance(outcome, bool):
-        _show(console, reopen_markdown(parse_job_ref(ref), outcome))
+    if action == "reopen":
+        _show(console, reopen_markdown(parse_job_ref(ref), cast(ReopenResult, outcome)))
     else:
-        _show(console, mark_markdown(outcome))
+        _show(console, mark_markdown(cast(MarkResult, outcome)))
     return 0
 
 

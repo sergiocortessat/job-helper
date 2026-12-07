@@ -12,8 +12,9 @@ opencode.json
 .vscode/
 
 # Configuración personal y datos generados
-config/profile.md
-config/criteria.yaml
+config/
+docs/profile/
+docs/scoring-review-2026-12-04.md
 data/
 
 # Entorno virtual de uv

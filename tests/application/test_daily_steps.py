@@ -6,19 +6,25 @@ import pytest
 import yaml
 
 from job_helper.application.daily_steps import (
+    MAX_SIMILAR,
+    SIMILARITY_THRESHOLD,
     build_run_record,
     card_exclusion,
     finish,
     full_exclusion,
     new_cards,
+    similar_offers,
     to_ranked,
 )
 from job_helper.application.results import (
     CardOrigin,
     DailyResult,
     Discard,
+    RunWarning,
     ScoreFailure,
+    SimilarOffer,
     TopPosition,
+    warning_lines,
 )
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.models import JobPosting, RankedJob, SubScores
@@ -241,6 +247,70 @@ def test_finish_fills_position_and_search_from_origins():
 
 def test_finish_carries_unopened_by_limit():
     assert _finish([_ranked("1", 90)], unopened_by_limit=4).unopened_by_limit == 4
+
+
+def test_finish_carries_similar_offers_by_job_id():
+    similar = {"1": [SimilarOffer("9", "Otra", "Acme", "applied", 0.9)]}
+
+    result = _finish([_ranked("1", 90), _ranked("2", 80)], similar=similar)
+
+    assert result.top[0].similar == (SimilarOffer("9", "Otra", "Acme", "applied", 0.9),)
+    assert result.top[1].similar == ()
+
+
+def test_finish_without_similar_gives_empty_tuples():
+    assert _finish([_ranked("1", 90)]).top[0].similar == ()
+
+
+class FakeMemory:
+    def __init__(self, found):
+        self.found = found
+        self.calls = []
+
+    def similar(self, posting, *, limit, threshold):
+        self.calls.append((posting.job_id, limit, threshold))
+        return list(self.found)
+
+
+def _similar(job_id, score, state="applied"):
+    return SimilarOffer(job_id, f"T{job_id}", "Acme", state, score)
+
+
+def test_similar_offers_threshold_and_limit():
+    memory = FakeMemory(
+        [
+            _similar("a", 0.85),
+            _similar("b", 0.95, "rejected"),
+            _similar("c", 0.79),
+            _similar("d", 0.8),
+            _similar("e", 0.81),
+            _similar("1", 0.99),
+        ]
+    )
+
+    found = similar_offers(posting(), memory)
+
+    assert (SIMILARITY_THRESHOLD, MAX_SIMILAR) == (0.8, 3)
+    assert memory.calls == [("1", MAX_SIMILAR, SIMILARITY_THRESHOLD)]
+    assert [o.job_id for o in found] == ["b", "a", "e"]
+
+
+def test_similar_offers_passes_threshold_to_memory():
+    memory = FakeMemory([])
+
+    similar_offers(posting(), memory)
+
+    assert [call[2] for call in memory.calls] == [0.8]
+
+
+def test_similar_offers_without_matches_is_empty():
+    assert similar_offers(posting(), FakeMemory([])) == ()
+
+
+def test_memory_unavailable_warning_has_text():
+    lines = warning_lines([RunWarning("memory_unavailable", "memoria", ())])
+
+    assert any("Memoria semántica no disponible" in line for line in lines)
 
 
 def _record(result, **changes):

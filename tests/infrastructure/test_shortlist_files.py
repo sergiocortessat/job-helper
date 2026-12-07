@@ -8,6 +8,7 @@ from job_helper.application.results import (
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
+    SimilarOffer,
 )
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 
@@ -166,3 +167,49 @@ def test_writer_warnings_block_only_with_warnings(tmp_path):
         assert "- Búsqueda sin tarjetas: rust" in section
     assert second.index("### Avisos") < second.index("Backend Python 2")
     assert third.index("### Avisos") < third.index("Ninguna oferta nueva")
+
+
+def test_entry_lists_similar_offer(tmp_path):
+    similar = (
+        SimilarOffer("9", "Backend Python previo", "Acme", "applied", 0.91),
+        SimilarOffer("8", "Dev Go", "Beta", "rejected", 0.75),
+    )
+    base = entry()
+    with_similar = type(base)(**{**base.__dict__, "similar": similar})
+
+    MarkdownShortlistWriter(tmp_path).write(
+        result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [with_similar])
+    )
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "- Parecida a: Backend Python previo (aplicada, 0,91)" in text
+    assert "- Parecida a: Dev Go (rechazada, 0,75)" in text
+    assert text.index("encaja con FastAPI") < text.index("Parecida a") < text.index("Enlace:")
+
+
+def test_similar_line_shows_score_with_decimal_comma(tmp_path):
+    similar = (
+        SimilarOffer("1", "Uno", "Acme", "applied", 0.81),
+        SimilarOffer("2", "Dos", "Acme", "rejected", 0.8),
+        SimilarOffer("3", "Tres", "Acme", "applied", 0.8149),
+    )
+    base = entry()
+    with_similar = type(base)(**{**base.__dict__, "similar": similar})
+
+    MarkdownShortlistWriter(tmp_path).write(
+        result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [with_similar])
+    )
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "- Parecida a: Uno (aplicada, 0,81)" in text
+    assert "- Parecida a: Dos (rechazada, 0,80)" in text
+    assert "- Parecida a: Tres (aplicada, 0,81)" in text
+    assert "0.81" not in text
+
+
+def test_entry_without_similar_has_no_parecida_line(tmp_path):
+    MarkdownShortlistWriter(tmp_path).write(
+        result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()])
+    )
+
+    assert "Parecida a" not in (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from job_helper.domain.models import JobPosting
+from job_helper.domain.models import JobPosting, OfferRecord
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,18 @@ class ShortlistEntry:
     reasons: Mapping[str, str]
     position: int
     search: str
+    similar: tuple["SimilarOffer", ...] = ()
+
+
+@dataclass(frozen=True)
+class SimilarOffer:
+    """Una oferta que la persona ya aplicó o rechazó y que se parece a otra."""
+
+    job_id: str
+    title: str
+    company: str
+    state: Literal["applied", "rejected"]
+    score: float
 
 
 @dataclass(frozen=True)
@@ -48,7 +60,7 @@ class ScoreFailure:
 class RunWarning:
     """Un aviso de la ejecución: algo se saltó o no se pudo leer y el día siguió."""
 
-    kind: Literal["empty_search", "skipped_card", "skipped_job"]
+    kind: Literal["empty_search", "skipped_card", "skipped_job", "memory_unavailable"]
     subject: str
     missing: tuple[str, ...]
 
@@ -120,6 +132,7 @@ _WARNING_TEXT: dict[str, str] = {
     "empty_search": "Búsqueda sin tarjetas",
     "skipped_card": "Tarjeta saltada",
     "skipped_job": "Oferta saltada",
+    "memory_unavailable": "Memoria semántica no disponible",
 }
 
 
@@ -136,3 +149,19 @@ def warning_lines(warnings: Sequence[RunWarning]) -> list[str]:
             line += " (puede que no haya ofertas o que LinkedIn haya cambiado la página)"
         lines.append(line)
     return lines
+
+
+@dataclass(frozen=True)
+class MarkResult:
+    """Resultado de `mark applied|rejected`: el registro y qué pasó con la memoria."""
+
+    record: OfferRecord
+    memory: Literal["updated", "missing", "unavailable"]
+
+
+@dataclass(frozen=True)
+class ReopenResult:
+    """Resultado de `mark reopen`: si estaba en el almacén y si la memoria quedó al día."""
+
+    removed: bool
+    memory_ok: bool

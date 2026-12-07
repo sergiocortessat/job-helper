@@ -2,7 +2,14 @@
 
 from collections.abc import Sequence
 
-from job_helper.application import DailyResult, OfferRecord, offer_url, warning_lines
+from job_helper.application import (
+    DailyResult,
+    MarkResult,
+    OfferRecord,
+    ReopenResult,
+    offer_url,
+    warning_lines,
+)
 from job_helper.shared.errors import JobHelperError
 
 _SCORE_COLUMNS = (
@@ -12,6 +19,12 @@ _SCORE_COLUMNS = (
     ("salary", "Salario"),
     ("company_size", "Tamaño"),
 )
+
+_STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
+
+
+def _decimal_comma(score: float) -> str:
+    return f"{score:.2f}".replace(".", ",")
 
 
 def _cell(text: object) -> str:
@@ -69,6 +82,11 @@ def shortlist_markdown(result: DailyResult) -> str:
         for position, entry in enumerate(result.top, start=1):
             lines.extend(["", f"**{position}. {_cell(entry.title)} ({_cell(entry.company)})**", ""])
             lines.extend(f"- {name}: {_cell(reason)}" for name, reason in entry.reasons.items())
+            lines.extend(
+                f"- Parecida a: {_cell(similar.title)} "
+                f"({_STATE_LABELS[similar.state]}, {_decimal_comma(similar.score)})"
+                for similar in entry.similar
+            )
     limits = ", ".join(result.limits_reached) if result.limits_reached else "ninguno"
     lines.extend(
         [
@@ -152,24 +170,34 @@ def offers_markdown(records: Sequence[OfferRecord]) -> str:
     return "\n".join(lines)
 
 
-def mark_markdown(record: OfferRecord) -> str:
-    """Resumen de una oferta marcada como aplicada o rechazada."""
+def mark_markdown(result: MarkResult) -> str:
+    """Resumen de una oferta marcada como aplicada o rechazada, con el aviso de la memoria."""
+    record = result.record
     title = record.title or offer_url(record.job_id)
     when = record.marked_at or record.first_seen
-    return (
+    text = (
         f"Oferta {_cell(record.job_id)} ({_cell(title)}) marcada como {record.state} "
         f"el {when:%Y-%m-%d %H:%M}."
     )
+    if result.memory == "missing":
+        text += " La oferta no estaba en la memoria: solo se marcó en el almacén de estados."
+    elif result.memory == "unavailable":
+        text += " Memoria no actualizada: falló la memoria semántica."
+    return text
 
 
-def reopen_markdown(job_id: str, removed: bool) -> str:
-    """Resumen de `mark reopen`: la oferta se borró o no estaba en el almacén."""
-    if removed:
-        return (
+def reopen_markdown(job_id: str, result: ReopenResult) -> str:
+    """Resumen de `mark reopen`: la oferta se borró o no estaba, con el aviso de la memoria."""
+    if result.removed:
+        text = (
             f"Oferta {_cell(job_id)} reabierta: se abrirá y puntuará de nuevo "
             "si LinkedIn la muestra."
         )
-    return f"La oferta {_cell(job_id)} no estaba en el almacén."
+    else:
+        text = f"La oferta {_cell(job_id)} no estaba en el almacén."
+    if not result.memory_ok:
+        text += " Memoria no actualizada: falló la memoria semántica."
+    return text
 
 
 def error_markdown(error: JobHelperError) -> str:

@@ -10,7 +10,12 @@ import pytest
 
 from job_helper import cli
 from job_helper.application import DailyResult
-from job_helper.application.results import Discard, ShortlistEntry
+from job_helper.application.results import (
+    Discard,
+    MarkResult,
+    ReopenResult,
+    ShortlistEntry,
+)
 from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
@@ -386,7 +391,9 @@ def _install_offers(
     def fake_mark(root_arg: Path, action: str, ref: str) -> object:
         calls["mark"].append((root_arg, action, ref))
         if mark is None:
-            return _record()
+            if action == "reopen":
+                return ReopenResult(True, True)
+            return MarkResult(_record(), "updated")
         return mark(root_arg, action, ref)  # type: ignore[operator]
 
     def fake_list(root_arg: Path, state: str | None) -> list[OfferRecord]:
@@ -419,12 +426,12 @@ def test_mark_prints_summary_and_skips_environment(
     action: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     record = _record(state=action)
-    calls = _install_offers(monkeypatch, mark=lambda root, act, ref: record)
+    calls = _install_offers(monkeypatch, mark=lambda root, act, ref: MarkResult(record, "updated"))
 
     assert cli.main(["mark", action, "123"]) == 0
 
     assert calls["mark"] == [(ROOT, action, "123")]
-    assert capsys.readouterr().out == _plain(mark_markdown(record))
+    assert capsys.readouterr().out == _plain(mark_markdown(MarkResult(record, "updated")))
 
 
 def test_mark_and_list_skip_environment_check(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -450,33 +457,33 @@ def test_mark_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_reopen_removed_offer(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: True)
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(True, True))
 
     assert cli.main(["mark", "reopen", "123"]) == 0
 
-    assert capsys.readouterr().out == _plain(reopen_markdown("123", True))
+    assert capsys.readouterr().out == _plain(reopen_markdown("123", ReopenResult(True, True)))
 
 
 def test_reopen_missing_offer_exits_zero(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: False)
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(False, True))
 
     assert cli.main(["mark", "reopen", "123"]) == 0
 
     out = capsys.readouterr().out
-    assert out == _plain(reopen_markdown("123", False))
+    assert out == _plain(reopen_markdown("123", ReopenResult(False, True)))
     assert "no estaba" in out
 
 
 def test_reopen_missing_offer_with_url_uses_job_id(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: False)
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(False, True))
 
     assert cli.main(["mark", "reopen", "https://www.linkedin.com/jobs/view/987/"]) == 0
 
-    assert capsys.readouterr().out == _plain(reopen_markdown("987", False))
+    assert capsys.readouterr().out == _plain(reopen_markdown("987", ReopenResult(False, True)))
 
 
 def test_mark_invalid_ref_exits_one(
@@ -568,7 +575,12 @@ def test_list_empty_exits_zero(
 def test_plain_flag_in_subcommands_on_terminal(
     argv: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: _record() if act != "reopen" else True)
+    _install_offers(
+        monkeypatch,
+        mark=lambda root, act, ref: (
+            MarkResult(_record(), "updated") if act != "reopen" else ReopenResult(True, True)
+        ),
+    )
     output = TerminalOutput()
     monkeypatch.setattr(sys, "stdout", output)
 
@@ -630,3 +642,74 @@ def test_subcommand_invalid_choice_exit_2(entry: list[str], tmp_path: Path) -> N
     assert completed.stdout == ""
     assert "invalid choice" in completed.stderr
     assert "Traceback" not in completed.stderr
+
+
+@pytest.mark.parametrize(
+    ("memory", "expected"),
+    [
+        ("updated", None),
+        ("missing", "no estaba en la memoria"),
+        ("unavailable", "Memoria no actualizada"),
+    ],
+)
+def test_mark_memory_outcome_text_and_exit_zero(
+    memory: str,
+    expected: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = MarkResult(_record(), memory)  # type: ignore[arg-type]
+    _install_offers(monkeypatch, mark=lambda root, act, ref: result)
+
+    assert cli.main(["mark", "applied", "123"]) == 0
+
+    out = capsys.readouterr().out
+    assert out == _plain(mark_markdown(result))
+    if expected is None:
+        assert "memoria" not in out.lower()
+    else:
+        assert expected in out
+
+
+def test_mark_applied_updates_memory(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: MarkResult(_record(), "updated"))
+
+    assert cli.main(["mark", "applied", "123"]) == 0
+
+    out = capsys.readouterr().out
+    assert "marcada como applied" in out
+    assert "memoria" not in out.lower()
+
+
+def test_mark_missing_in_memory_warns(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: MarkResult(_record(), "missing"))
+
+    assert cli.main(["mark", "rejected", "123"]) == 0
+
+    assert "La oferta no estaba en la memoria" in capsys.readouterr().out
+
+
+def test_mark_memory_failure_exit_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: MarkResult(_record(), "unavailable"))
+
+    assert cli.main(["mark", "applied", "123"]) == 0
+
+    assert "Memoria no actualizada" in capsys.readouterr().out
+
+
+def test_reopen_memory_failure_exit_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(True, False))
+
+    assert cli.main(["mark", "reopen", "123"]) == 0
+
+    out = capsys.readouterr().out
+    assert "reabierta" in out
+    assert "Memoria no actualizada" in out
