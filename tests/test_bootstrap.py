@@ -127,7 +127,21 @@ def test_check_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: calls.append((url, model)))
     root = make_project(tmp_path)
     assert bootstrap.check_environment(root) == []
-    assert calls == [("http://127.0.0.1:11434", "llama3.2:latest")]
+    assert calls == [
+        ("http://127.0.0.1:11434", "llama3.2:latest"),
+        ("http://127.0.0.1:11434", "nomic-embed-text"),
+    ]
+
+
+def test_check_environment_reports_missing_embedding_model(tmp_path, monkeypatch):
+    def only_chat_model(url, model):
+        if model == "nomic-embed-text":
+            raise ScorerUnavailableError(url, model, "modelo ausente")
+
+    monkeypatch.setattr(bootstrap, "check_ollama", only_chat_model)
+    problems = bootstrap.check_environment(make_project(tmp_path))
+    assert len(problems) == 1
+    assert "nomic-embed-text" in problems[0]
 
 
 def test_check_environment_reports_problems(tmp_path, monkeypatch):
@@ -147,7 +161,7 @@ def test_check_environment_missing_files_and_ollama_down(tmp_path, monkeypatch):
     monkeypatch.setattr(bootstrap, "check_ollama", down)
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     problems = bootstrap.check_environment(tmp_path)
-    assert len(problems) == 3
+    assert len(problems) == 4
     assert any("criteria.yaml" in item for item in problems)
     assert any("Ollama" in item for item in problems)
 
@@ -315,19 +329,111 @@ def test_run_daily_assembles(tmp_path, fakes, monkeypatch):
     assert threads and threads[0] != caller
 
 
-def test_mark_and_list_offers(tmp_path):
+def test_run_daily_passes_memory_to_graph(tmp_path, fakes, monkeypatch):
+    created = []
+
+    class SpyMemory:
+        def __init__(self, data_dir, ollama_base_url, llm_model):
+            created.append((Path(data_dir), ollama_base_url, llm_model))
+            self.closed = 0
+
+        def close(self):
+            self.closed += 1
+
+    captured = {}
+
+    original = bootstrap.run_daily_graph
+
+    def fake_graph(**kwargs):
+        captured.update(kwargs)
+        return original(**kwargs)
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", SpyMemory)
+    monkeypatch.setattr(bootstrap, "run_daily_graph", fake_graph)
+    root = make_project(tmp_path)
+    bootstrap.run_daily(root)
+
+    assert created == [
+        (root.resolve() / "data" / "mem0", "http://127.0.0.1:11434", "llama3.2:latest")
+    ]
+    assert isinstance(captured["memory"], SpyMemory)
+    assert not (root / "data" / "mem0").exists()
+
+
+def _closing_memory(monkeypatch):
+    closed = []
+
+    class ClosingMemory:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def set_state(self, job_id, state):
+            return True
+
+        def remove(self, job_id):
+            return True
+
+        def close(self):
+            closed.append(1)
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", ClosingMemory)
+    return closed
+
+
+def test_run_daily_closes_memory(tmp_path, fakes, monkeypatch):
+    closed = _closing_memory(monkeypatch)
+    bootstrap.run_daily(make_project(tmp_path))
+    assert closed == [1]
+
+
+def test_run_daily_closes_memory_on_error(tmp_path, fakes, monkeypatch):
+    closed = _closing_memory(monkeypatch)
+
+    def boom(**kwargs):
+        raise LimitReachedError("max_jobs_opened", 1)
+
+    monkeypatch.setattr(bootstrap, "run_daily_graph", boom)
+    with pytest.raises(LimitReachedError):
+        bootstrap.run_daily(make_project(tmp_path))
+    assert closed == [1]
+
+
+def test_mark_offer_closes_memory(tmp_path, monkeypatch):
+    closed = _closing_memory(monkeypatch)
+    bootstrap.mark_offer(tmp_path, "applied", "123")
+    bootstrap.mark_offer(tmp_path, "reopen", "123")
+    assert closed == [1, 1]
+
+
+def test_mark_and_list_offers(tmp_path, monkeypatch):
     from datetime import UTC, datetime
+
+    class NullMemory:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def set_state(self, job_id, state):
+            return True
+
+        def remove(self, job_id):
+            return True
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", NullMemory)
 
     at = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     record = bootstrap.mark_offer(
         tmp_path, "applied", "https://www.linkedin.com/jobs/view/123/", at
     )
-    assert record.job_id == "123"
-    assert record.state == "applied"
+    assert record.memory == "updated"
+    assert record.record.job_id == "123"
+    assert record.record.state == "applied"
     assert [r.job_id for r in bootstrap.list_offers(tmp_path)] == ["123"]
     assert bootstrap.list_offers(tmp_path, "rejected") == []
-    assert bootstrap.mark_offer(tmp_path, "reopen", "123") is True
-    assert bootstrap.mark_offer(tmp_path, "reopen", "123") is False
+    assert bootstrap.mark_offer(tmp_path, "reopen", "123").removed is True
+    assert bootstrap.mark_offer(tmp_path, "reopen", "123").removed is False
     assert bootstrap.list_offers(tmp_path) == []
 
 

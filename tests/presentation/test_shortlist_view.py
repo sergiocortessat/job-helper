@@ -1,8 +1,14 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from job_helper.application import DailyResult, OfferRecord
-from job_helper.application.results import Discard, RunWarning, ScoreFailure, ShortlistEntry
+from job_helper.application import DailyResult, MarkResult, OfferRecord, ReopenResult
+from job_helper.application.results import (
+    Discard,
+    RunWarning,
+    ScoreFailure,
+    ShortlistEntry,
+    SimilarOffer,
+)
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -279,18 +285,52 @@ def test_offers_markdown_prefers_marked_at_and_escapes_pipes() -> None:
 
 def test_mark_markdown_reports_state_and_date() -> None:
     marked = datetime(2026, 12, 5, 18, 0, tzinfo=UTC)
-    text = mark_markdown(_record(state="applied", marked_at=marked))
+    text = mark_markdown(MarkResult(_record(state="applied", marked_at=marked), "updated"))
     assert text == "Oferta 123 (Python Dev) marcada como applied el 2026-12-05 18:00."
 
 
 def test_mark_markdown_uses_url_without_title() -> None:
-    text = mark_markdown(_record("55", state="rejected", title=None))
+    text = mark_markdown(MarkResult(_record("55", state="rejected", title=None), "updated"))
     assert "https://www.linkedin.com/jobs/view/55/" in text
     assert "marcada como rejected" in text
 
 
 def test_reopen_markdown_removed_and_missing() -> None:
-    assert "reabierta" in reopen_markdown("123", True)
-    missing = reopen_markdown("123", False)
+    assert "reabierta" in reopen_markdown("123", ReopenResult(True, True))
+    missing = reopen_markdown("123", ReopenResult(False, True))
     assert "123" in missing
     assert "no estaba" in missing
+
+
+def test_motivos_show_similar_offer() -> None:
+    similar = (
+        SimilarOffer("9", "Backend previo", "Acme", "applied", 0.9),
+        SimilarOffer("8", "Dev | Go", "Beta", "rejected", 0.8),
+    )
+    entry = replace(_entry(1), similar=similar)
+
+    text = shortlist_markdown(_result(top=(entry,)))
+
+    assert "- Parecida a: Backend previo (aplicada, 0,90)" in text
+    assert "- Parecida a: Dev \\| Go (rechazada, 0,80)" in text
+    assert text.index("motivo 1") < text.index("Parecida a")
+
+
+def test_similar_line_shows_score_with_decimal_comma() -> None:
+    similar = (
+        SimilarOffer("1", "Uno", "Acme", "applied", 0.81),
+        SimilarOffer("2", "Dos", "Acme", "rejected", 0.8),
+        SimilarOffer("3", "Tres", "Acme", "applied", 0.8149),
+    )
+    entry = replace(_entry(1), similar=similar)
+
+    text = shortlist_markdown(_result(top=(entry,)))
+
+    assert "- Parecida a: Uno (aplicada, 0,81)" in text
+    assert "- Parecida a: Dos (rechazada, 0,80)" in text
+    assert "- Parecida a: Tres (aplicada, 0,81)" in text
+    assert "0.81" not in text
+
+
+def test_motivos_without_similar_have_no_parecida_line() -> None:
+    assert "Parecida a" not in shortlist_markdown(_result(top=(_entry(1),)))

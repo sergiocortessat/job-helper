@@ -14,6 +14,7 @@ from job_helper.shared.errors import (
     PageStructureError,
     RunBlockedError,
     ScorerUnavailableError,
+    SemanticMemoryError,
 )
 
 
@@ -234,3 +235,18 @@ def test_invalid_job_ref_error():
     assert result.details[0].field == "ref"
     assert result.details[0].value == "hola"
     assert "hola" in str(result)
+
+
+def test_semantic_memory_error():
+    cause = OSError("bloqueado")
+    try:
+        raise SemanticMemoryError("qdrant bloqueado") from cause
+    except SemanticMemoryError as error:
+        result = error
+
+    assert isinstance(result, JobHelperError)
+    assert result.kind == "UNAVAILABLE"
+    assert result.code == "SEMANTIC_MEMORY_UNAVAILABLE"
+    assert result.__cause__ is cause
+    assert result.details[0].field == "memory"
+    assert "qdrant bloqueado" in str(result)

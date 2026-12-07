@@ -12,6 +12,8 @@ _SCORE_LABELS: tuple[tuple[str, str], ...] = (
     ("company_size", "Tamaño de la empresa"),
 )
 
+_STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
+
 
 class MarkdownShortlistWriter:
     """Añade cada ejecución al fichero `AAAA-MM-DD.md` de su día."""
@@ -53,5 +55,8 @@ def _entry_lines(entry: ShortlistEntry) -> list[str]:
         reason = entry.reasons.get(name)
         if reason:
             lines.append(f"- {label}: {reason}")
+    for similar in entry.similar:
+        score = f"{similar.score:.2f}".replace(".", ",")
+        lines.append(f"- Parecida a: {similar.title} ({_STATE_LABELS[similar.state]}, {score})")
     lines += ["", f"Enlace: {entry.url}", ""]
     return lines

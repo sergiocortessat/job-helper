@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
 from job_helper.application import offer_state
-from job_helper.application.results import DailyResult
+from job_helper.application.results import DailyResult, MarkResult, ReopenResult
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.infrastructure.config_files import load_criteria, load_profile
 from job_helper.infrastructure.daily_graph import run_daily_graph
@@ -27,6 +27,7 @@ from job_helper.infrastructure.offer_state_store import (
 )
 from job_helper.infrastructure.ollama_scorer import OllamaScorer, build_ollama_chat, check_ollama
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
+from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.shared.errors import (
     ConfigNotFoundError,
@@ -34,6 +35,8 @@ from job_helper.shared.errors import (
     RunBlockedError,
     ScorerUnavailableError,
 )
+
+MarkAction = Literal["applied", "rejected", "reopen"]
 
 TRACING_PLACEHOLDER = "<your-api-key>"
 _TRACING_VAR = "LANGSMITH_TRACING"
@@ -116,6 +119,10 @@ def check_environment(root: Path) -> list[str]:
         check_ollama(settings.ollama_base_url, settings.ollama_model)
     except ScorerUnavailableError as error:
         problems.append(str(error))
+    try:
+        check_ollama(settings.ollama_base_url, EMBEDDING_MODEL)
+    except ScorerUnavailableError as error:
+        problems.append(str(error))
     return problems
 
 
@@ -126,21 +133,26 @@ def open_offer_store(root: Path) -> OfferStateStoreAdapter:
 
 def mark_offer(
     root: Path,
-    action: Literal["applied", "rejected", "reopen"],
+    action: MarkAction,
     ref: str,
     at: datetime | None = None,
-) -> OfferRecord | bool:
-    """Marca una oferta como `applied` o `rejected` y devuelve su registro.
+) -> MarkResult | ReopenResult:
+    """Marca una oferta como `applied` o `rejected` en el almacén y en la memoria.
 
-    Con `reopen` la borra del almacén y devuelve si estaba.
+    Con `reopen` la borra de las dos. La memoria se crea sin abrirse hasta que se usa.
     """
+    settings = load_settings(root)
+    memory = Mem0SemanticMemory(
+        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
+    )
     store = open_offer_store(root)
     try:
         if action == "reopen":
-            return offer_state.reopen_offer(store, ref)
+            return offer_state.reopen_offer(store, memory, ref)
         when = at if at is not None else datetime.now().astimezone()
-        return offer_state.mark_offer(store, ref, action, when)
+        return offer_state.mark_offer(store, memory, ref, action, when)
     finally:
+        memory.close()
         store.close()
 
 
@@ -191,6 +203,9 @@ def run_daily(root: Path | None = None) -> DailyResult:
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
     )
+    memory = Mem0SemanticMemory(
+        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
+    )
     run_log = JsonlRunLog(root / "data" / "runs.jsonl")
     run_block = FileRunBlock(root / "data" / "run-block")
     run_at = datetime.now().astimezone()
@@ -211,6 +226,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
                     run_at=run_at,
                     run_log=run_log,
                     run_block=run_block,
+                    memory=memory,
                     clock=lambda: datetime.now().astimezone(),
                 )
             finally:
@@ -219,4 +235,5 @@ def run_daily(root: Path | None = None) -> DailyResult:
     try:
         return run_in_worker(work)
     finally:
+        memory.close()
         store.close()

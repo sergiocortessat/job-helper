@@ -4,9 +4,10 @@ import re
 from datetime import datetime
 from urllib.parse import parse_qsl, urlsplit
 
-from job_helper.application.ports import OfferStateStore
+from job_helper.application.ports import OfferStateStore, SemanticMemory
+from job_helper.application.results import MarkResult, ReopenResult
 from job_helper.domain.models import OfferRecord, OfferState
-from job_helper.shared.errors import InvalidJobRefError
+from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
 _VIEW_ID = re.compile(r"/jobs/view/(?:[^/?#]*?-)?(\d+)")
 _LINKEDIN_HOSTS = ("linkedin.com",)
@@ -40,17 +41,38 @@ def parse_job_ref(ref: str) -> str:
     raise InvalidJobRefError(ref)
 
 
-def mark_offer(store: OfferStateStore, ref: str, state: OfferState, at: datetime) -> OfferRecord:
-    """Marca la oferta con un estado y la hora; si no estaba en el almacén, la crea."""
-    return store.mark(parse_job_ref(ref), state, at)
+def mark_offer(
+    store: OfferStateStore,
+    memory: SemanticMemory,
+    ref: str,
+    state: OfferState,
+    at: datetime,
+) -> MarkResult:
+    """Marca la oferta en el almacén y después actualiza su estado en la memoria.
 
-
-def reopen_offer(store: OfferStateStore, ref: str) -> bool:
-    """Borra la oferta del almacén para que se abra y puntúe de nuevo.
-
-    Devuelve `False` si no estaba.
+    Si no estaba en el almacén, la crea. Un fallo de la memoria no deshace el almacén.
     """
-    return store.reopen(parse_job_ref(ref))
+    job_id = parse_job_ref(ref)
+    record = store.mark(job_id, state, at)
+    try:
+        found = memory.set_state(job_id, state)
+    except SemanticMemoryError:
+        return MarkResult(record, "unavailable")
+    return MarkResult(record, "updated" if found else "missing")
+
+
+def reopen_offer(store: OfferStateStore, memory: SemanticMemory, ref: str) -> ReopenResult:
+    """Borra la oferta del almacén y de la memoria para que se abra y puntúe de nuevo.
+
+    `removed` es `False` si no estaba en el almacén. Un fallo de la memoria no deshace el almacén.
+    """
+    job_id = parse_job_ref(ref)
+    removed = store.reopen(job_id)
+    try:
+        memory.remove(job_id)
+    except SemanticMemoryError:
+        return ReopenResult(removed, memory_ok=False)
+    return ReopenResult(removed, memory_ok=True)
 
 
 def list_offers(store: OfferStateStore, state: OfferState | None = None) -> list[OfferRecord]:

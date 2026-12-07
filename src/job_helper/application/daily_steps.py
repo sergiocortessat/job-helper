@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from job_helper.application.ports import SeenStore
+from job_helper.application.ports import SeenStore, SemanticMemory
 from job_helper.application.results import (
     CardOrigin,
     DailyResult,
@@ -14,6 +14,7 @@ from job_helper.application.results import (
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
+    SimilarOffer,
     TopPosition,
 )
 from job_helper.domain.criteria import Criteria
@@ -28,6 +29,10 @@ _SCORE_NAMES: tuple[str, ...] = (
     "salary",
     "company_size",
 )
+
+
+SIMILARITY_THRESHOLD = 0.8
+MAX_SIMILAR = 3
 
 
 @dataclass(frozen=True)
@@ -104,6 +109,21 @@ def to_ranked(
     return RankedJob(posting=posting, total=total, subscores=subscores)
 
 
+def similar_offers(posting: JobPosting, memory: SemanticMemory) -> tuple[SimilarOffer, ...]:
+    """Hasta `MAX_SIMILAR` ofertas aplicadas o rechazadas con similitud de `SIMILARITY_THRESHOLD`
+    o más, la más parecida primero. Una oferta no es parecida a sí misma."""
+    found = memory.similar(posting, limit=MAX_SIMILAR, threshold=SIMILARITY_THRESHOLD)
+    kept = [
+        offer
+        for offer in found
+        if offer.job_id != posting.job_id
+        and offer.state in ("applied", "rejected")
+        and offer.score >= SIMILARITY_THRESHOLD
+    ]
+    kept.sort(key=lambda offer: offer.score, reverse=True)
+    return tuple(kept[:MAX_SIMILAR])
+
+
 def finish(
     ranked: Sequence[RankedJob],
     *,
@@ -118,10 +138,12 @@ def finish(
     warnings: Sequence[RunWarning],
     origins: Mapping[str, CardOrigin],
     unopened_by_limit: int,
+    similar: Mapping[str, Sequence[SimilarOffer]] | None = None,
 ) -> DailyResult:
     """Aplica el ranking y construye el resultado del día."""
     top = tuple(
-        _entry(job, origins[job.posting.job_id]) for job in rank(ranked, criteria.thresholds)
+        _entry(job, origins[job.posting.job_id], (similar or {}).get(job.posting.job_id, ()))
+        for job in rank(ranked, criteria.thresholds)
     )
     return DailyResult(
         run_at=run_at,
@@ -198,7 +220,9 @@ def _exclude(
     )
 
 
-def _entry(job: RankedJob, origin: CardOrigin) -> ShortlistEntry:
+def _entry(
+    job: RankedJob, origin: CardOrigin, similar: Sequence[SimilarOffer] = ()
+) -> ShortlistEntry:
     return ShortlistEntry(
         job_id=job.posting.job_id,
         title=job.posting.title,
@@ -209,4 +233,5 @@ def _entry(job: RankedJob, origin: CardOrigin) -> ShortlistEntry:
         reasons=dict(job.subscores.reasons),
         position=origin.position,
         search=origin.search,
+        similar=tuple(similar),
     )

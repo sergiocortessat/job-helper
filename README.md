@@ -42,6 +42,20 @@ Con Ollama nativo:
 ollama pull llama3.2:latest
 ```
 
+Descarga también `nomic-embed-text`, el modelo de embeddings de la memoria semántica (ver «Memoria semántica»). Con el contenedor:
+
+```bash
+docker compose exec ollama ollama pull nomic-embed-text
+```
+
+Con Ollama nativo:
+
+```bash
+ollama pull nomic-embed-text
+```
+
+La comprobación del entorno exige los dos modelos: sin `nomic-embed-text` el día no arranca. Su nombre es fijo y no depende de `.env`.
+
 En macOS, Docker no da acceso a la GPU y el modelo puede ir lento. En ese caso, usa Ollama nativo en lugar del contenedor: escucha con su puerto por defecto en `http://127.0.0.1:11434`, así que `OLLAMA_BASE_URL` no cambia. El contenedor y Ollama nativo usan los dos `127.0.0.1:11434` y no pueden correr a la vez: para usar el nativo, no levantes el contenedor o páralo con `docker compose down`.
 
 ### 3. Variables de entorno
@@ -156,7 +170,7 @@ La ejecución del día (ver «6. Ejecutar el día») conecta el adaptador con la
 
 Antes de lanzar el día tienen que estar listos:
 
-- Ollama escuchando en `OLLAMA_BASE_URL`, con el modelo de `OLLAMA_MODEL` descargado (paso 2).
+- Ollama escuchando en `OLLAMA_BASE_URL`, con el modelo de `OLLAMA_MODEL` y `nomic-embed-text` descargados (paso 2).
 - `.env` creado (paso 3) y `config/profile.md` y `config/criteria.yaml` copiados de `templates/` (paso 4).
 - El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano (paso 5).
 
@@ -181,7 +195,7 @@ En los dos casos, `uv run` usa el entorno del proyecto (`.venv`), así que el no
 
 Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
-1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
+1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene los dos modelos (`OLLAMA_MODEL` y `nomic-embed-text`). Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
 3. Si la celda 2 produjo un resultado, muestra el top (columna «ID» con el `job_id`, columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
@@ -230,19 +244,19 @@ uv run job-helper list
 uv run job-helper list applied --plain
 ```
 
-- `mark applied|rejected|reopen REF` marca la oferta como aplicada o rechazada, o la reabre. `REF` es el id numérico o una URL de LinkedIn con `/jobs/view/<id>`, `/jobs/view/<slug>-<id>` o `currentJobId=<id>`. Marcar una oferta que no está en el histórico la crea con ese estado y la hora de la marca. `reopen` borra la oferta del histórico: si LinkedIn la vuelve a mostrar, se abre y se puntúa de nuevo. Con `reopen` de una oferta que no estaba, el comando lo dice y sale con `0`.
+- `mark applied|rejected|reopen REF` marca la oferta como aplicada o rechazada, o la reabre, en el histórico y en la memoria semántica (ver «Memoria semántica»). `REF` es el id numérico o una URL de LinkedIn con `/jobs/view/<id>`, `/jobs/view/<slug>-<id>` o `currentJobId=<id>`. Marcar una oferta que no está en el histórico la crea con ese estado y la hora de la marca. `reopen` borra la oferta del histórico: si LinkedIn la vuelve a mostrar, se abre y se puntúa de nuevo. Con `reopen` de una oferta que no estaba, el comando lo dice y sale con `0`. Los avisos sobre la memoria no cambian el código de salida: si la oferta no estaba en la memoria (nunca se puntuó), `mark applied|rejected` lo dice y solo la marca en el histórico; si la memoria falla (Ollama parado, `data/mem0` bloqueado por otro proceso), `mark` y `reopen` dicen «Memoria no actualizada» y el histórico queda cambiado.
 - `list [estado]` muestra una tabla con id, título, empresa, estado, nota o regla, fecha y URL, la más reciente primero. `estado` es `discarded`, `scored`, `applied`, `rejected` o `seen`; sin él, lista todas. La URL es la guardada o, si no la hay, `https://www.linkedin.com/jobs/view/<id>/`; sin título ni empresa guardados, esas columnas muestran «—». Sin ofertas, dice que no hay ninguna.
 - `--plain` vale en el comando solo y en cada subcomando (`job-helper --plain list` y `job-helper list --plain`), e imprime el markdown tal cual, sin formato.
 
 Los códigos de salida de `mark` y `list` son `0` (hecho, también `reopen` de una oferta ausente y `list` sin ofertas), `1` (`INVALID_JOB_REF`; el comando muestra el error con su código, el mensaje y los detalles) y `2` (acción o estado fuera de la lista, o falta `REF`; `argparse` muestra el uso).
 
-Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y no lanza el día si la comprobación encuentra problemas. `uv run job-helper --help` muestra la ayuda.
+`mark` crea la memoria sin abrirla hasta que la usa y `list` no la toca. Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y no lanza el día si la comprobación encuentra problemas. `uv run job-helper --help` muestra la ayuda.
 
 #### Qué hace el día
 
 El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
 
-**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos (con una línea «Parecida a: <título> (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido a dos decimales por oferta parecida; ver «Memoria semántica») y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
 
 **Resumen medido.** El resumen del notebook y del comando incluye la línea «Candidatas sin abrir por el límite»: las candidatas que quedaron sin abrir al llegar a `limits.max_jobs_opened`. Con el top no vacío añade la sección «Posición en LinkedIn», con una línea por oferta del top: su posición entre las tarjetas de la búsqueda de LinkedIn y el texto de la búsqueda. Si la oferta salió en varias búsquedas, cuenta la primera aparición. Las tarjetas rotas ocupan posición.
 
@@ -250,13 +264,21 @@ El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las of
 
 **Histórico.** `data/offer-state.sqlite` guarda el estado de cada oferta, una por `job_id`. Los estados son `seen` (vista, sin puntuación ni regla: ningún flujo del día la escribe, pero es un estado válido), `discarded` (descartada por una regla), `scored` (puntuada), `applied` y `rejected` (marcadas por la persona con `job-helper mark`). Cada oferta guarda su estado, `first_seen`, `marked_at` (solo si la marcó la persona), la nota total o la regla de descarte, y el título, la empresa y la URL cuando se conocen. El paso `dedupe` salta, antes de abrirla, cualquier oferta con estado, sea cual sea. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
 
+**Memoria semántica.** El día recuerda las ofertas que ya aplicaste o rechazaste y marca en «Motivos» las nuevas que se parecen a alguna. Usa Mem0 con Qdrant en fichero y los embeddings de `nomic-embed-text` en tu Ollama, todo local; la telemetría de Mem0 está apagada y no se llama a ningún LLM (`infer=False`). Los datos van a `data/mem0` (fuera de git). La memoria se cierra al terminar `run_daily` y `mark`, así que `data/mem0` queda libre para otro proceso (Qdrant en fichero solo admite uno a la vez); solo falla un `mark` lanzado mientras el día sigue en marcha.
+
+- Guarda cada oferta que el modelo puntúa, como `scored`: título, empresa y la descripción recortada a 2.000 caracteres, con `job_id`, estado y fecha. No guarda las descartadas ni las que fallan al puntuar.
+- Al puntuar, busca antes de guardar entre las ofertas `applied` y `rejected`. Con similitud de 0,8 o más, añade a «Motivos» de esa oferta del top una línea «Parecida a: X (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido a dos decimales y coma decimal, hasta 3 por oferta, la más parecida primero. Solo se muestran en el top; una oferta no es parecida a sí misma. El umbral de 0,8 sale de la calibración: con 0,7 todas las ofertas de la misma búsqueda de IA salían parecidas. El umbral (`SIMILARITY_THRESHOLD`) y el máximo (`MAX_SIMILAR`) son constantes de `application/daily_steps.py`.
+- `job-helper mark applied|rejected` cambia el estado de la oferta en la memoria, y `mark reopen` la borra. Así las aplicadas y rechazadas son las que alimentan «Parecida a».
+- Si la memoria falla durante el día, el día sigue: el resultado lleva un aviso «Memoria semántica no disponible» en el bloque «Avisos», una sola vez, y el resto de la ejecución no la usa. El error es `SEMANTIC_MEMORY_UNAVAILABLE`.
+
 **Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. El resumen nombra cada límite alcanzado.
 
-**Avisos y paradas.** Una incidencia de lectura no tira el día entero: se anota como aviso y el día sigue. Hay tres avisos:
+**Avisos y paradas.** Una incidencia no tira el día entero: se anota como aviso y el día sigue. Hay cuatro avisos:
 
 - Una búsqueda sin tarjetas.
 - Una tarjeta sin campo obligatorio, que se salta.
 - Una oferta abierta sin descripción, que se salta: no se puntúa ni entra en el histórico, así que puede salir otro día.
+- La memoria semántica no disponible («Memoria semántica no disponible»): el día sigue sin «Parecida a» y sin guardar más ofertas en la memoria.
 
 Si hay avisos, el resumen del notebook y del comando, y la sección del día en `data/shortlists/AAAA-MM-DD.md`, incluyen un bloque «Avisos» con el recuento de tarjetas y ofertas saltadas y una línea por aviso, con el texto de la búsqueda o el título y el id de la oferta y los campos que faltaban. Sin avisos, el bloque no aparece.
 
@@ -276,9 +298,10 @@ El día para con `PAGE_STRUCTURE` en tres casos, porque lo más probable es que 
 | `BROWSER_UNAVAILABLE`, `LOGIN_REQUIRED` | Fallos del adaptador de LinkedIn (ver «Cómo usa el adaptador esta sesión»). Detienen la ejecución. `LOGIN_REQUIRED` solo sale por login, registro o authwall sin señal de riesgo y no escribe `data/run-block`: inicia sesión a mano y vuelve a lanzar el día. La verificación (`/checkpoint`) da `RUN_BLOCKED`. |
 | `RUN_BLOCKED` | LinkedIn mostró una señal de riesgo (ver «Detección de riesgo»). Detiene la ejecución y el entorno falla hasta que borres `data/run-block`. Tiene dos mensajes: bloqueo nuevo (la señal acaba de aparecer, el día se detuvo y se escribe `data/run-block`) y día ya bloqueado (`data/run-block` ya existía por una señal anterior, no se escribe de nuevo y no se ejecuta nada). Qué hacer: revisa LinkedIn a mano en el Chrome de `scripts/start-chrome.sh` y borra `data/run-block`. |
 | `INVALID_JOB_REF` | La referencia de `mark` no es un id numérico ni una URL de oferta de LinkedIn. El detalle `ref` la nombra. No cambia el histórico. Qué hacer: copia el id de la columna «ID» del top o la URL de la oferta. |
+| `SEMANTIC_MEMORY_UNAVAILABLE` | La memoria semántica no se abre o falla al leer o escribir (Ollama falla al calcular un embedding, `data/mem0` en uso por otro proceso o fichero de Qdrant dañado; la falta de `nomic-embed-text` la frena antes `check_environment`). No detiene nada: en el día es un aviso y en `mark` y `reopen` un mensaje «Memoria no actualizada». |
 | `PAGE_STRUCTURE` | La página no tiene la estructura esperada. Detiene la ejecución solo en las tres paradas de «Avisos y paradas» y si la búsqueda no llega a la página de resultados; el resto son avisos. |
 
-Cuando la ejecución para, lo ya guardado en el histórico se conserva. `INVALID_JOB_REF` también sale de `job-helper mark`.
+Cuando la ejecución para, lo ya guardado en el histórico se conserva. `INVALID_JOB_REF` también sale de `job-helper mark`; `SEMANTIC_MEMORY_UNAVAILABLE` no sale de ningún comando porque `mark` y el día lo convierten en aviso.
 
 ## Calidad
 

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.application.results import DailyResult, RunRecord, SearchResult
+from job_helper.application.results import DailyResult, RunRecord, SearchResult, SimilarOffer
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 
@@ -50,6 +50,34 @@ class OfferStateStore(SeenStore, Protocol):
 
     def list_offers(self, state: OfferState | None = None) -> list[OfferRecord]:
         """Todas las ofertas, o las de un estado, la más reciente primero."""
+        ...
+
+
+class SemanticMemory(Protocol):
+    """Memoria semántica de ofertas puntuadas. Todas las operaciones lanzan
+    `SemanticMemoryError` si falla el almacén."""
+
+    def add(self, posting: JobPosting, state: OfferState, saved_at: datetime) -> None:
+        """Guarda la oferta con su estado y la fecha."""
+        ...
+
+    def similar(self, posting: JobPosting, *, limit: int, threshold: float) -> list[SimilarOffer]:
+        """Ofertas `applied` o `rejected` parecidas, de mayor a menor similitud.
+
+        No incluye la propia oferta.
+        """
+        ...
+
+    def set_state(self, job_id: str, state: OfferState) -> bool:
+        """Cambia el estado de la oferta. Devuelve `False` si no está en la memoria."""
+        ...
+
+    def remove(self, job_id: str) -> bool:
+        """Borra la oferta. Devuelve `False` si no estaba."""
+        ...
+
+    def close(self) -> None:
+        """Libera los recursos de la memoria. Es idempotente y no lanza."""
         ...
 
 

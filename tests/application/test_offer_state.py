@@ -10,8 +10,9 @@ from job_helper.application.offer_state import (
     reopen_offer,
 )
 from job_helper.application.ports import OfferStateStore
+from job_helper.application.results import SimilarOffer
 from job_helper.domain.models import OfferRecord, OfferState
-from job_helper.shared.errors import InvalidJobRefError
+from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
 SEEN_AT = datetime(2026, 12, 1, 9, 0)
 MARKED_AT = datetime(2026, 12, 5, 18, 30)
@@ -53,6 +54,61 @@ class InMemoryOfferStore:
         self.calls.append("list_offers")
         found = [r for r in self.records.values() if state is None or r.state == state]
         return sorted(found, key=lambda r: r.marked_at or r.first_seen, reverse=True)
+
+
+class _NullMemory:
+    """Memoria falsa mínima: no guarda nada."""
+
+    def add(self, posting, state, saved_at) -> None:
+        pass
+
+    def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
+        return []
+
+    def set_state(self, job_id: str, state: OfferState) -> bool:
+        return True
+
+    def remove(self, job_id: str) -> bool:
+        return True
+
+    def close(self) -> None:
+        pass
+
+
+MEMORY = _NullMemory()
+
+
+class _RecordingMemory:
+    """Memoria falsa: guarda `job_id -> estado`, anota las llamadas y puede fallar."""
+
+    def __init__(self, states: dict[str, str] | None = None, *, fail: bool = False):
+        self.states = dict(states or {})
+        self.fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    def add(self, posting, state, saved_at) -> None:
+        pass
+
+    def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
+        return []
+
+    def set_state(self, job_id: str, state: OfferState) -> bool:
+        self.calls.append(("set_state", job_id))
+        if self.fail:
+            raise SemanticMemoryError("qdrant bloqueado")
+        if job_id not in self.states:
+            return False
+        self.states[job_id] = state
+        return True
+
+    def remove(self, job_id: str) -> bool:
+        self.calls.append(("remove", job_id))
+        if self.fail:
+            raise SemanticMemoryError("qdrant bloqueado")
+        return self.states.pop(job_id, None) is not None
+
+    def close(self) -> None:
+        pass
 
 
 def _scored(job_id: str, *, first_seen: datetime = SEEN_AT) -> OfferRecord:
@@ -125,7 +181,7 @@ def test_parse_job_ref_invalid(ref):
 def test_mark_offer_existing():
     store = InMemoryOfferStore([_scored("4012345678")])
 
-    result = mark_offer(store, "4012345678", "applied", MARKED_AT)
+    result = mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT).record
 
     assert result.state == "applied"
     assert result.marked_at == MARKED_AT
@@ -139,9 +195,9 @@ def test_mark_offer_existing():
 
 def test_mark_offer_rejected_over_applied():
     store = InMemoryOfferStore([_scored("4012345678")])
-    mark_offer(store, "4012345678", "applied", MARKED_AT)
+    mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT)
 
-    result = mark_offer(store, "4012345678", "rejected", datetime(2026, 12, 6, 8, 0))
+    result = mark_offer(store, MEMORY, "4012345678", "rejected", datetime(2026, 12, 6, 8, 0)).record
 
     assert result.state == "rejected"
     assert result.marked_at == datetime(2026, 12, 6, 8, 0)
@@ -151,7 +207,7 @@ def test_mark_offer_rejected_over_applied():
 def test_mark_offer_creates_missing():
     store = InMemoryOfferStore()
 
-    result = mark_offer(store, "4012345678", "applied", MARKED_AT)
+    result = mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT).record
 
     assert result.job_id == "4012345678"
     assert result.state == "applied"
@@ -166,8 +222,12 @@ def test_mark_offer_accepts_url():
     store = InMemoryOfferStore()
 
     result = mark_offer(
-        store, "https://www.linkedin.com/jobs/view/acme-role-4012345678/", "applied", MARKED_AT
-    )
+        store,
+        MEMORY,
+        "https://www.linkedin.com/jobs/view/acme-role-4012345678/",
+        "applied",
+        MARKED_AT,
+    ).record
 
     assert result.job_id == "4012345678"
     assert store.get("4012345678") is not None
@@ -177,7 +237,7 @@ def test_mark_offer_invalid_ref_leaves_store_untouched():
     store = InMemoryOfferStore([_scored("1")])
 
     with pytest.raises(InvalidJobRefError) as info:
-        mark_offer(store, "no-es-una-oferta", "applied", MARKED_AT)
+        mark_offer(store, MEMORY, "no-es-una-oferta", "applied", MARKED_AT)
 
     assert info.value.ref == "no-es-una-oferta"
     assert store.calls == []
@@ -187,7 +247,7 @@ def test_mark_offer_invalid_ref_leaves_store_untouched():
 def test_reopen_offer():
     store = InMemoryOfferStore([_scored("4012345678")])
 
-    assert reopen_offer(store, "4012345678") is True
+    assert reopen_offer(store, MEMORY, "4012345678").removed is True
 
     assert store.get("4012345678") is None
     assert store.is_seen("4012345678") is False
@@ -196,14 +256,17 @@ def test_reopen_offer():
 def test_reopen_offer_from_url():
     store = InMemoryOfferStore([_scored("4012345678")])
 
-    assert reopen_offer(store, "https://www.linkedin.com/jobs/view/4012345678/") is True
+    assert (
+        reopen_offer(store, MEMORY, "https://www.linkedin.com/jobs/view/4012345678/").removed
+        is True
+    )
     assert store.get("4012345678") is None
 
 
 def test_reopen_offer_missing_returns_false():
     store = InMemoryOfferStore([_scored("1")])
 
-    assert reopen_offer(store, "999") is False
+    assert reopen_offer(store, MEMORY, "999").removed is False
     assert list(store.records) == ["1"]
 
 
@@ -211,7 +274,7 @@ def test_reopen_offer_invalid_ref_leaves_store_untouched():
     store = InMemoryOfferStore([_scored("1")])
 
     with pytest.raises(InvalidJobRefError):
-        reopen_offer(store, "abc")
+        reopen_offer(store, MEMORY, "abc")
 
     assert store.calls == []
     assert list(store.records) == ["1"]
@@ -246,3 +309,81 @@ def test_list_offers_filters_by_state():
 
 def test_list_offers_empty_store():
     assert list_offers(InMemoryOfferStore()) == []
+
+
+def test_mark_updates_memory_state():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory({"4012345678": "scored"})
+
+    result = mark_offer(store, memory, "4012345678", "applied", MARKED_AT)
+
+    assert result.memory == "updated"
+    assert memory.states == {"4012345678": "applied"}
+    assert result.record.state == "applied"
+
+
+def test_mark_missing_in_memory():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory()
+
+    result = mark_offer(store, memory, "4012345678", "rejected", MARKED_AT)
+
+    assert result.memory == "missing"
+    assert result.record.state == "rejected"
+    assert store.get("4012345678").state == "rejected"
+    assert memory.states == {}
+
+
+def test_mark_memory_failure_keeps_store_change():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory(fail=True)
+
+    result = mark_offer(store, memory, "4012345678", "applied", MARKED_AT)
+
+    assert result.memory == "unavailable"
+    assert result.record.state == "applied"
+    assert store.get("4012345678").state == "applied"
+    assert store.calls == ["mark"]
+
+
+def test_mark_invalid_ref_does_not_touch_memory():
+    memory = _RecordingMemory()
+
+    with pytest.raises(InvalidJobRefError):
+        mark_offer(InMemoryOfferStore(), memory, "abc", "applied", MARKED_AT)
+
+    assert memory.calls == []
+
+
+def test_reopen_removes_from_memory():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory({"4012345678": "applied"})
+
+    result = reopen_offer(store, memory, "4012345678")
+
+    assert result.removed is True
+    assert result.memory_ok is True
+    assert memory.states == {}
+    assert store.get("4012345678") is None
+
+
+def test_reopen_missing_in_memory_is_not_an_error():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory()
+
+    result = reopen_offer(store, memory, "4012345678")
+
+    assert result.removed is True
+    assert result.memory_ok is True
+    assert memory.calls == [("remove", "4012345678")]
+
+
+def test_reopen_memory_failure_keeps_store_change():
+    store = InMemoryOfferStore([_scored("4012345678")])
+    memory = _RecordingMemory(fail=True)
+
+    result = reopen_offer(store, memory, "4012345678")
+
+    assert result.removed is True
+    assert result.memory_ok is False
+    assert store.get("4012345678") is None

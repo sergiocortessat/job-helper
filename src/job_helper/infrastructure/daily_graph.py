@@ -12,6 +12,7 @@ from job_helper.application.daily_steps import (
     finish,
     full_exclusion,
     new_cards,
+    similar_offers,
     to_ranked,
 )
 from job_helper.application.ports import (
@@ -20,6 +21,7 @@ from job_helper.application.ports import (
     RunLog,
     Scorer,
     SeenStore,
+    SemanticMemory,
     ShortlistWriter,
 )
 from job_helper.application.results import (
@@ -28,6 +30,7 @@ from job_helper.application.results import (
     Discard,
     RunWarning,
     ScoreFailure,
+    SimilarOffer,
 )
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, RankedJob
@@ -37,6 +40,7 @@ from job_helper.shared.errors import (
     LimitReachedError,
     PageStructureError,
     RunBlockedError,
+    SemanticMemoryError,
 )
 
 
@@ -55,6 +59,7 @@ class DailyState(TypedDict):
     warnings: list[RunWarning]
     origins: dict[str, CardOrigin]
     unopened: int
+    similar: dict[str, tuple[SimilarOffer, ...]]
     result: DailyResult | None
 
 
@@ -72,6 +77,7 @@ def _initial_state() -> DailyState:
         warnings=[],
         origins={},
         unopened=0,
+        similar={},
         result=None,
     )
 
@@ -97,6 +103,7 @@ def build_daily_graph(
     criteria: Criteria,
     profile: str,
     run_at: datetime,
+    memory: SemanticMemory | None = None,
 ) -> Any:
     """Construye y compila el grafo del día con sus dependencias en el cierre de cada nodo."""
 
@@ -172,6 +179,9 @@ def build_daily_graph(
     def score(state: DailyState) -> dict[str, Any]:
         ranked: list[RankedJob] = []
         failures: list[ScoreFailure] = []
+        warnings = list(state["warnings"])
+        similar: dict[str, tuple[SimilarOffer, ...]] = {}
+        active = memory
         for posting in state["opened"]:
             try:
                 subscores = scorer.score(posting, profile, criteria)
@@ -179,7 +189,23 @@ def build_daily_graph(
                 failures.append(ScoreFailure(posting.job_id, posting.title, error.code))
                 continue
             ranked.append(to_ranked(posting, subscores, criteria, store, run_at))
-        return {"ranked": ranked, "score_errors": failures}
+            if active is None:
+                continue
+            try:
+                found = similar_offers(posting, active)
+                active.add(posting, "scored", run_at)
+            except SemanticMemoryError as error:
+                warnings.append(RunWarning("memory_unavailable", str(error.args[0]), ()))
+                active = None
+                continue
+            if found:
+                similar[posting.job_id] = found
+        return {
+            "ranked": ranked,
+            "score_errors": failures,
+            "warnings": warnings,
+            "similar": similar,
+        }
 
     def write(state: DailyState) -> dict[str, Any]:
         result = finish(
@@ -195,6 +221,7 @@ def build_daily_graph(
             warnings=state["warnings"],
             origins=state["origins"],
             unopened_by_limit=state["unopened"],
+            similar=state["similar"],
         )
         writer.write(result)
         return {"result": result}
@@ -228,6 +255,7 @@ def run_daily_graph(
     run_at: datetime,
     run_log: RunLog,
     run_block: RunBlock,
+    memory: SemanticMemory | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
 ) -> DailyResult:
     """Ejecuta el grafo, registra la ejecución y bloquea el día si salta una señal de riesgo.
@@ -242,6 +270,7 @@ def run_daily_graph(
         criteria=criteria,
         profile=profile,
         run_at=run_at,
+        memory=memory,
     )
     limits = criteria.limits.model_dump()
 

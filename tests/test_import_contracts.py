@@ -10,7 +10,15 @@ LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
 
 LAYERS = ["(presentation) | (infrastructure)", "(application)", "(domain)", "(shared)"]
 FORBIDDEN_SOURCES = {"domain", "application", "presentation", "shared"}
-FORBIDDEN_LIBRARIES = {"playwright", "langchain", "langchain_core", "langchain_ollama", "langgraph"}
+FORBIDDEN_LIBRARIES = {
+    "playwright",
+    "langchain",
+    "langchain_core",
+    "langchain_ollama",
+    "langgraph",
+    "mem0",
+    "qdrant_client",
+}
 
 
 def importlinter_config() -> dict:
@@ -97,3 +105,9 @@ def test_violations_break_contracts(tmp_path):
         assert f"{contract['name']} BROKEN" in output
     assert "job_helper.shared.helpers -> job_helper.domain" in output
     assert "job_helper.domain.model -> job_helper.infrastructure" in output
+
+
+def test_forbidden_contract_lists_libraries():
+    forbidden = contracts_by_type()["forbidden"]
+    assert {"mem0", "qdrant_client"} <= set(forbidden["forbidden_modules"])
+    assert set(forbidden["forbidden_modules"]) == FORBIDDEN_LIBRARIES

@@ -218,3 +218,16 @@ class InvalidJobRefError(JobHelperError):
                 )
             ],
         )
+
+
+class SemanticMemoryError(JobHelperError):
+    """La memoria semántica no se puede abrir o falla al leer o escribir."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "SEMANTIC_MEMORY_UNAVAILABLE"
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            f"La memoria semántica no está disponible: {reason}",
+            [ErrorDetail(field="memory", message=reason)],
+        )
