@@ -183,7 +183,7 @@ Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
 1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene el modelo. Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
-3. Si la celda 2 produjo un resultado, muestra el top (columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
+3. Si la celda 2 produjo un resultado, muestra el top (columna «ID» con el `job_id`, columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
 #### Desde la terminal
 
@@ -216,7 +216,25 @@ La salida del comando va a la salida estándar; el uso ante un argumento descono
 | --- | --- |
 | `0` | El día terminó, también con el top vacío. |
 | `1` | La comprobación del entorno encontró problemas, o el día falló con un error del proyecto. Un fallo inesperado de Python también sale con `1`, con su traza. |
-| `2` | Argumento desconocido. El comando muestra el uso y termina sin comprobar el entorno. |
+| `2` | Argumento desconocido. El comando muestra el uso y termina sin comprobar el entorno. Los subcomandos `mark` y `list` tienen sus propios casos (ver «Marcar y listar ofertas»). |
+
+#### Marcar y listar ofertas
+
+El histórico guarda el estado de cada oferta (ver «Histórico»). Dos subcomandos lo leen y lo cambian sin lanzar el día: no comprueban el entorno ni se conectan a Chrome, a LinkedIn ni a Ollama. El id de cada oferta es la columna «ID» del top.
+
+```bash
+uv run job-helper mark applied 4012345678
+uv run job-helper mark rejected https://www.linkedin.com/jobs/view/backend-python-4012345678/
+uv run job-helper mark reopen 4012345678
+uv run job-helper list
+uv run job-helper list applied --plain
+```
+
+- `mark applied|rejected|reopen REF` marca la oferta como aplicada o rechazada, o la reabre. `REF` es el id numérico o una URL de LinkedIn con `/jobs/view/<id>`, `/jobs/view/<slug>-<id>` o `currentJobId=<id>`. Marcar una oferta que no está en el histórico la crea con ese estado y la hora de la marca. `reopen` borra la oferta del histórico: si LinkedIn la vuelve a mostrar, se abre y se puntúa de nuevo. Con `reopen` de una oferta que no estaba, el comando lo dice y sale con `0`.
+- `list [estado]` muestra una tabla con id, título, empresa, estado, nota o regla, fecha y URL, la más reciente primero. `estado` es `discarded`, `scored`, `applied`, `rejected` o `seen`; sin él, lista todas. La URL es la guardada o, si no la hay, `https://www.linkedin.com/jobs/view/<id>/`; sin título ni empresa guardados, esas columnas muestran «—». Sin ofertas, dice que no hay ninguna.
+- `--plain` vale en el comando solo y en cada subcomando (`job-helper --plain list` y `job-helper list --plain`), e imprime el markdown tal cual, sin formato.
+
+Los códigos de salida de `mark` y `list` son `0` (hecho, también `reopen` de una oferta ausente y `list` sin ofertas), `1` (`INVALID_JOB_REF`; el comando muestra el error con su código, el mensaje y los detalles) y `2` (acción o estado fuera de la lista, o falta `REF`; `argparse` muestra el uso).
 
 Frente al notebook, el comando no necesita JupyterLab, ejecuta todo de una vez y no lanza el día si la comprobación encuentra problemas. `uv run job-helper --help` muestra la ayuda.
 
@@ -230,7 +248,7 @@ El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las of
 
 **Registro de ejecuciones.** `data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas, con las claves `started_at`, `finished_at`, `pages` (URLs visitadas en orden, sin query ni fragmento), `limits` (los tres topes de `limits`), `limits_reached`, `signal` (la señal de riesgo, o `null`), `outcome`, `error_code` (el código del error, o `null`), `unopened_by_limit` (`null` si la ejecución no llegó a medirlas) y `top` (una entrada por oferta con `job_id`, `position` y `search`). `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró y `error_code` es `RUN_BLOCKED`) o `error` (otro error del proyecto, con su código, o `UNEXPECTED` si no lo era; `LOGIN_REQUIRED` queda aquí). `data/run-block` es un JSON con `signal` y `date`; el fichero lo escribe solo una señal de riesgo. `data/` no va a git.
 
-**Histórico.** `data/seen.sqlite3` guarda cada oferta descartada o puntuada. Una oferta que está en el histórico se salta en las ejecuciones siguientes, antes de abrirla. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
+**Histórico.** `data/offer-state.sqlite` guarda el estado de cada oferta, una por `job_id`. Los estados son `seen` (vista, sin puntuación ni regla: ningún flujo del día la escribe, pero es un estado válido), `discarded` (descartada por una regla), `scored` (puntuada), `applied` y `rejected` (marcadas por la persona con `job-helper mark`). Cada oferta guarda su estado, `first_seen`, `marked_at` (solo si la marcó la persona), la nota total o la regla de descarte, y el título, la empresa y la URL cuando se conocen. El paso `dedupe` salta, antes de abrirla, cualquier oferta con estado, sea cual sea. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
 
 **Límites.** Al llegar a `limits.max_jobs_opened`, el día deja de abrir ofertas y sigue con las ya abiertas. El resumen nombra cada límite alcanzado.
 
@@ -257,9 +275,10 @@ El día para con `PAGE_STRUCTURE` en tres casos, porque lo más probable es que 
 | `INVALID_SCORE` | La respuesta del modelo para una oferta no cumple el esquema o se sale de 0–10. Esa oferta queda en los fallos de puntuación y el día sigue con las demás. |
 | `BROWSER_UNAVAILABLE`, `LOGIN_REQUIRED` | Fallos del adaptador de LinkedIn (ver «Cómo usa el adaptador esta sesión»). Detienen la ejecución. `LOGIN_REQUIRED` solo sale por login, registro o authwall sin señal de riesgo y no escribe `data/run-block`: inicia sesión a mano y vuelve a lanzar el día. La verificación (`/checkpoint`) da `RUN_BLOCKED`. |
 | `RUN_BLOCKED` | LinkedIn mostró una señal de riesgo (ver «Detección de riesgo»). Detiene la ejecución y el entorno falla hasta que borres `data/run-block`. Tiene dos mensajes: bloqueo nuevo (la señal acaba de aparecer, el día se detuvo y se escribe `data/run-block`) y día ya bloqueado (`data/run-block` ya existía por una señal anterior, no se escribe de nuevo y no se ejecuta nada). Qué hacer: revisa LinkedIn a mano en el Chrome de `scripts/start-chrome.sh` y borra `data/run-block`. |
+| `INVALID_JOB_REF` | La referencia de `mark` no es un id numérico ni una URL de oferta de LinkedIn. El detalle `ref` la nombra. No cambia el histórico. Qué hacer: copia el id de la columna «ID» del top o la URL de la oferta. |
 | `PAGE_STRUCTURE` | La página no tiene la estructura esperada. Detiene la ejecución solo en las tres paradas de «Avisos y paradas» y si la búsqueda no llega a la página de resultados; el resto son avisos. |
 
-Cuando la ejecución para, lo ya guardado en el histórico se conserva.
+Cuando la ejecución para, lo ya guardado en el histórico se conserva. `INVALID_JOB_REF` también sale de `job-helper mark`.
 
 ## Calidad
 

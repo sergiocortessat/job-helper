@@ -1,5 +1,8 @@
 """Modelos del dominio: la oferta, las notas y el resultado."""
 
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -58,3 +61,26 @@ class RankedJob(BaseModel):
     posting: JobPosting
     total: float
     subscores: SubScores
+
+
+OfferState = Literal["seen", "discarded", "scored", "applied", "rejected"]
+
+
+class OfferRecord(BaseModel):
+    """El estado guardado de una oferta.
+
+    `marked_at` solo existe si la persona la marcó; `score` y `excluded_rule` valen `None`
+    mientras no se hayan dado; `title`, `company` y `url` valen `None` si no se conocen.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    job_id: str
+    state: OfferState
+    first_seen: datetime
+    marked_at: datetime | None = None
+    score: float | None = None
+    excluded_rule: str | None = None
+    title: str | None = None
+    company: str | None = None
+    url: str | None = None

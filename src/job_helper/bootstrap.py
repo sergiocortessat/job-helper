@@ -9,20 +9,25 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
+from job_helper.application import offer_state
 from job_helper.application.results import DailyResult
+from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.infrastructure.config_files import load_criteria, load_profile
 from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
+from job_helper.infrastructure.offer_state_store import (
+    OfferStateStoreAdapter,
+)
 from job_helper.infrastructure.ollama_scorer import OllamaScorer, build_ollama_chat, check_ollama
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
-from job_helper.infrastructure.sqlite_store import SqliteSeenStore
 from job_helper.shared.errors import (
     ConfigNotFoundError,
     InvalidCriteriaError,
@@ -114,6 +119,45 @@ def check_environment(root: Path) -> list[str]:
     return problems
 
 
+def open_offer_store(root: Path) -> OfferStateStoreAdapter:
+    """Abre el almacén de estado de las ofertas, `data/offer-state.sqlite`."""
+    return OfferStateStoreAdapter(root / "data" / "offer-state.sqlite")
+
+
+def mark_offer(
+    root: Path,
+    action: Literal["applied", "rejected", "reopen"],
+    ref: str,
+    at: datetime | None = None,
+) -> OfferRecord | bool:
+    """Marca una oferta como `applied` o `rejected` y devuelve su registro.
+
+    Con `reopen` la borra del almacén y devuelve si estaba.
+    """
+    store = open_offer_store(root)
+    try:
+        if action == "reopen":
+            return offer_state.reopen_offer(store, ref)
+        when = at if at is not None else datetime.now().astimezone()
+        return offer_state.mark_offer(store, ref, action, when)
+    finally:
+        store.close()
+
+
+def parse_job_ref(ref: str) -> str:
+    """Devuelve el id de la oferta que nombra una referencia (id o URL)."""
+    return offer_state.parse_job_ref(ref)
+
+
+def list_offers(root: Path, state: OfferState | None = None) -> list[OfferRecord]:
+    """Ofertas del almacén, filtradas por estado si se da, la más reciente primero."""
+    store = open_offer_store(root)
+    try:
+        return offer_state.list_offers(store, state)
+    finally:
+        store.close()
+
+
 def run_in_worker[T](fn: Callable[[], T]) -> T:
     """Ejecuta `fn` en un hilo aparte y devuelve su resultado o relanza su excepción."""
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -140,7 +184,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
         profile = load_profile(profile_path)
     except FileNotFoundError as error:
         raise ConfigNotFoundError(profile_path) from error
-    store = SqliteSeenStore(root / "data" / "seen.sqlite3")
+    store = open_offer_store(root)
     writer = MarkdownShortlistWriter(root / "data" / "shortlists")
     scorer = OllamaScorer(
         build_ollama_chat(settings.ollama_model, settings.ollama_base_url),
@@ -172,4 +216,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
             finally:
                 page.close()
 
-    return run_in_worker(work)
+    try:
+        return run_in_worker(work)
+    finally:
+        store.close()

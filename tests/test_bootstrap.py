@@ -306,13 +306,29 @@ def test_run_daily_assembles(tmp_path, fakes, monkeypatch):
     result = bootstrap.run_daily(root)
 
     assert isinstance(result, DailyResult)
-    assert (root / "data" / "seen.sqlite3").is_file()
+    assert (root / "data" / "offer-state.sqlite").is_file()
     assert len(list((root / "data" / "shortlists").glob("*.md"))) == 1
     assert fakes["page"].closed
     assert fakes["log"] == ["enter", "exit"]
     assert fakes["connect_args"][1] == "http://127.0.0.1:9222"
     assert fakes["chat_args"] == ("llama3.2:latest", "http://127.0.0.1:11434")
     assert threads and threads[0] != caller
+
+
+def test_mark_and_list_offers(tmp_path):
+    from datetime import UTC, datetime
+
+    at = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    record = bootstrap.mark_offer(
+        tmp_path, "applied", "https://www.linkedin.com/jobs/view/123/", at
+    )
+    assert record.job_id == "123"
+    assert record.state == "applied"
+    assert [r.job_id for r in bootstrap.list_offers(tmp_path)] == ["123"]
+    assert bootstrap.list_offers(tmp_path, "rejected") == []
+    assert bootstrap.mark_offer(tmp_path, "reopen", "123") is True
+    assert bootstrap.mark_offer(tmp_path, "reopen", "123") is False
+    assert bootstrap.list_offers(tmp_path) == []
 
 
 class RaisingSource(EmptySource):

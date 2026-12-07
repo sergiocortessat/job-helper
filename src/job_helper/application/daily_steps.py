@@ -92,7 +92,15 @@ def to_ranked(
     if posting.salary_text is None:
         subscores = subscores.model_copy(update={"salary": None})
     total = weighted_total(subscores, criteria.rubric.weights)
-    store.record(posting.job_id, score=total, excluded_rule=None, seen_at=run_at)
+    store.record(
+        posting.job_id,
+        score=total,
+        excluded_rule=None,
+        seen_at=run_at,
+        title=posting.title,
+        company=posting.company,
+        url=posting.url,
+    )
     return RankedJob(posting=posting, total=total, subscores=subscores)
 
 
@@ -171,7 +179,15 @@ def _exclude(
     exclusion = find_exclusion(posting, criteria)
     if exclusion is None:
         return None
-    store.record(posting.job_id, score=None, excluded_rule=exclusion.rule, seen_at=run_at)
+    store.record(
+        posting.job_id,
+        score=None,
+        excluded_rule=exclusion.rule,
+        seen_at=run_at,
+        title=posting.title,
+        company=posting.company,
+        url=posting.url,
+    )
     return Discard(
         job_id=posting.job_id,
         title=posting.title,

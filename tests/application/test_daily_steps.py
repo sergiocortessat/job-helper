@@ -47,12 +47,14 @@ class MemoryStore:
     def __init__(self, seen=()):
         self.seen = set(seen)
         self.records = {}
+        self.meta = {}
 
     def is_seen(self, job_id):
         return job_id in self.seen or job_id in self.records
 
-    def record(self, job_id, *, score, excluded_rule, seen_at):
+    def record(self, job_id, *, score, excluded_rule, seen_at, title=None, company=None, url=None):
         self.records[job_id] = (score, excluded_rule, seen_at)
+        self.meta[job_id] = (title, company, url)
 
 
 def subscores(**changes) -> SubScores:
@@ -284,3 +286,19 @@ def test_build_run_record_without_result_has_no_top_nor_unopened():
     assert record.unopened_by_limit is None
     assert record.top == ()
     assert record.limits_reached == ()
+
+
+def test_record_state_and_metadata():
+    store = MemoryStore()
+    ok = posting(job_id="1", salary_text="40.000 EUR")
+    bad = posting(job_id="2", title="Desarrollador PHP")
+
+    card_exclusion([bad], CRITERIA, store, RUN_AT)
+    to_ranked(ok, subscores(), CRITERIA, store, RUN_AT)
+
+    assert store.records["2"][0] is None
+    assert store.records["2"][1] == "title_keywords"
+    assert store.meta["2"] == (bad.title, bad.company, bad.url)
+    assert store.records["1"][1] is None
+    assert store.records["1"][0] == pytest.approx(80.0)
+    assert store.meta["1"] == (ok.title, ok.company, ok.url)
