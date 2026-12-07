@@ -3,7 +3,13 @@
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.application.results import DailyResult, RunRecord, SearchResult, SimilarOffer
+from job_helper.application.results import (
+    DailyResult,
+    RelatedOffer,
+    RunRecord,
+    SearchResult,
+    SimilarOffer,
+)
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 
@@ -65,6 +71,14 @@ class SemanticMemory(Protocol):
         """Ofertas `applied` o `rejected` parecidas, de mayor a menor similitud.
 
         No incluye la propia oferta.
+        """
+        ...
+
+    def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
+        """Las `limit` ofertas guardadas más parecidas a la dada, de mayor a menor parecido.
+
+        Parte del texto guardado de la oferta, sin umbral y de cualquier estado, y no incluye
+        la propia. Devuelve `None` si la oferta no está en la memoria y lista vacía si está sola.
         """
         ...
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from job_helper.domain.models import JobPosting, OfferRecord
+from job_helper.domain.models import JobPosting, OfferRecord, OfferState
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,30 @@ class SimilarOffer:
     company: str
     state: Literal["applied", "rejected"]
     score: float
+
+
+@dataclass(frozen=True)
+class RelatedOffer:
+    """Una oferta guardada en la memoria, de cualquier estado, y su parecido con otra."""
+
+    job_id: str
+    title: str
+    company: str
+    state: OfferState
+    score: float
+
+
+@dataclass(frozen=True)
+class SimilarOffersResult:
+    """Resultado de buscar las ofertas parecidas a una guardada.
+
+    `offers` es `None` si la oferta no está en la memoria. `threshold` es el umbral de
+    «Parecida a», que esta búsqueda no aplica.
+    """
+
+    job_id: str
+    offers: tuple[RelatedOffer, ...] | None
+    threshold: float
 
 
 @dataclass(frozen=True)

@@ -7,10 +7,12 @@ from job_helper.application import (
     MarkResult,
     OfferRecord,
     ReopenResult,
+    SimilarOffersResult,
     offer_url,
     warning_lines,
 )
 from job_helper.shared.errors import JobHelperError
+from job_helper.shared.text import truncated_similarity
 
 _SCORE_COLUMNS = (
     ("stack", "Stack"),
@@ -24,7 +26,7 @@ _STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
 
 
 def _decimal_comma(score: float) -> str:
-    return f"{score:.2f}".replace(".", ",")
+    return truncated_similarity(score)
 
 
 def _cell(text: object) -> str:
@@ -198,6 +200,39 @@ def reopen_markdown(job_id: str, result: ReopenResult) -> str:
     if not result.memory_ok:
         text += " Memoria no actualizada: falló la memoria semántica."
     return text
+
+
+def similar_markdown(result: SimilarOffersResult) -> str:
+    """Tabla de las ofertas guardadas más parecidas a una, con el umbral de «Parecida a» debajo.
+
+    Si la oferta no está en la memoria o no hay otras guardadas, lo dice en una línea.
+    """
+    job_id = _cell(result.job_id)
+    if result.offers is None:
+        return f"La oferta {job_id} no está en la memoria."
+    if not result.offers:
+        return f"No hay otras ofertas guardadas en la memoria parecidas a {job_id}."
+    rows = [
+        [
+            _decimal_comma(offer.score),
+            _cell(offer.job_id),
+            _cell(offer.title or "—"),
+            _cell(offer.company or "—"),
+            _cell(offer.state),
+            _cell(offer_url(offer.job_id)),
+        ]
+        for offer in result.offers
+    ]
+    lines = [f"## Parecidas a {job_id}", ""]
+    lines.extend(_table(["Parecido", "ID", "Título", "Empresa", "Estado", "URL"], rows))
+    lines.extend(
+        [
+            "",
+            f"Umbral de «Parecida a»: {_decimal_comma(result.threshold)} "
+            "(esta búsqueda no lo aplica).",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def error_markdown(error: JobHelperError) -> str:

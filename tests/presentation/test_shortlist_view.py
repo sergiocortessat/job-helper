@@ -4,10 +4,12 @@ from datetime import UTC, datetime
 from job_helper.application import DailyResult, MarkResult, OfferRecord, ReopenResult
 from job_helper.application.results import (
     Discard,
+    RelatedOffer,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
     SimilarOffer,
+    SimilarOffersResult,
 )
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
@@ -17,6 +19,7 @@ from job_helper.presentation.shortlist_view import (
     offers_markdown,
     reopen_markdown,
     shortlist_markdown,
+    similar_markdown,
 )
 from job_helper.shared.errors import ErrorDetail, InvalidScoreError, ScorerUnavailableError
 
@@ -332,5 +335,84 @@ def test_similar_line_shows_score_with_decimal_comma() -> None:
     assert "0.81" not in text
 
 
+def test_similarity_is_truncated_not_rounded() -> None:
+    similar = (
+        SimilarOffer("1", "Uno", "Acme", "applied", 0.798),
+        SimilarOffer("2", "Dos", "Acme", "applied", 0.999),
+    )
+    entry = replace(_entry(1), similar=similar)
+    result = SimilarOffersResult(
+        "1",
+        (
+            RelatedOffer("2", "Dos", "Beta", "applied", 0.798),
+            RelatedOffer("3", "Tres", "Gamma", "rejected", 0.999),
+        ),
+        0.7,
+    )
+
+    text = shortlist_markdown(_result(top=(entry,)))
+    lines = similar_markdown(result).splitlines()
+
+    assert "- Parecida a: Uno (aplicada, 0,79)" in text
+    assert "- Parecida a: Dos (aplicada, 0,99)" in text
+    assert lines[4].startswith("| 0,79 | 2 |")
+    assert lines[5].startswith("| 0,99 | 3 |")
+
+
 def test_motivos_without_similar_have_no_parecida_line() -> None:
     assert "Parecida a" not in shortlist_markdown(_result(top=(_entry(1),)))
+
+
+def test_similar_markdown_table() -> None:
+    result = SimilarOffersResult(
+        "1",
+        (
+            RelatedOffer("2", "Dos", "Beta", "applied", 0.5),
+            RelatedOffer("3", "Tres", "Gamma", "rejected", 0.25),
+        ),
+        0.7,
+    )
+
+    lines = similar_markdown(result).splitlines()
+
+    assert lines[0] == "## Parecidas a 1"
+    assert lines[2] == "| Parecido | ID | Título | Empresa | Estado | URL |"
+    assert lines[4] == "| 0,50 | 2 | Dos | Beta | applied | https://www.linkedin.com/jobs/view/2/ |"
+    assert lines[5] == (
+        "| 0,25 | 3 | Tres | Gamma | rejected | https://www.linkedin.com/jobs/view/3/ |"
+    )
+    assert "Umbral de «Parecida a»: 0,7" in lines[-1]
+    assert "." not in lines[-1].split(":")[1].split("(")[0]
+
+
+def test_similar_markdown_missing_offer() -> None:
+    text = similar_markdown(SimilarOffersResult("77", None, 0.7))
+
+    assert "77" in text
+    assert "no está en la memoria" in text
+    assert "|" not in text
+
+
+def test_similar_markdown_no_other_offers() -> None:
+    text = similar_markdown(SimilarOffersResult("77", (), 0.7))
+
+    assert "77" in text
+    assert "No hay otras ofertas" in text
+    assert "|" not in text
+
+
+def test_similar_markdown_escapes_cells_and_dashes_empty_fields() -> None:
+    result = SimilarOffersResult(
+        "1",
+        (
+            RelatedOffer("2", "Dev | Sr", "Acme\nSL", "applied", 0.5),
+            RelatedOffer("3", "", "", "rejected", 0.4),
+        ),
+        0.7,
+    )
+
+    lines = similar_markdown(result).splitlines()
+
+    assert "Dev \\| Sr" in lines[4]
+    assert "Acme SL" in lines[4]
+    assert "| 0,40 | 3 | — | — | rejected |" in lines[5]

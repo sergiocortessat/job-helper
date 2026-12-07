@@ -314,3 +314,95 @@ def test_client_creation_sets_mem0_logger_to_error(tmp_path, monkeypatch):
     Mem0SemanticMemory(tmp_path / "mem0", "http://x", "llm")._get_client()
 
     assert seen == [logging.ERROR]
+
+
+def _own_copy(job_id: str = "1", memory: str = "Ingeniero de datos\nAcme\ndescripción") -> dict:
+    return {"id": f"mem-{job_id}", "memory": memory, "metadata": {"job_id": job_id}}
+
+
+def test_similar_to_searches_without_threshold(tmp_path):
+    client = FakeClient([hit("2", "applied", 0.4)])
+    client.stored = [_own_copy("1")]
+    make_memory(tmp_path, client).similar_to("1", limit=3)
+
+    ((get_args, get_kwargs),) = client.named("get_all")
+    assert get_kwargs["filters"] == {"user_id": USER_ID, "job_id": "1"}
+    ((args, kwargs),) = client.named("search")
+    assert args == ("Ingeniero de datos\nAcme\ndescripción",)
+    assert kwargs["threshold"] == 0.0
+    assert kwargs["filters"] == {"user_id": USER_ID}
+    assert kwargs["top_k"] == 3 + 1
+
+
+def test_similar_to_does_not_filter_by_state(tmp_path):
+    client = FakeClient(
+        [hit("2", "applied", 0.9), hit("3", "rejected", 0.8), hit("4", "seen", 0.7)]
+    )
+    client.stored = [_own_copy("1")]
+    result = make_memory(tmp_path, client).similar_to("1", limit=5)
+
+    ((_, kwargs),) = client.named("search")
+    assert "state" not in kwargs["filters"]
+    assert [offer.state for offer in result] == ["applied", "rejected", "seen"]
+
+
+def test_similar_to_respects_limit(tmp_path):
+    client = FakeClient([hit(str(n), "applied", 1 - n / 10) for n in range(2, 8)])
+    client.stored = [_own_copy("1")]
+    result = make_memory(tmp_path, client).similar_to("1", limit=2)
+
+    assert [offer.job_id for offer in result] == ["2", "3"]
+
+
+def test_similar_to_excludes_own_offer_and_sorts(tmp_path):
+    client = FakeClient(
+        [
+            hit("2", "applied", 0.5, title="Dos", company="Beta"),
+            hit("1", "applied", 0.99),
+            hit("3", "rejected", 0.9, title="Tres"),
+        ]
+    )
+    client.stored = [_own_copy("1")]
+    result = make_memory(tmp_path, client).similar_to("1", limit=5)
+
+    assert [offer.job_id for offer in result] == ["3", "2"]
+    assert result[0].title == "Tres"
+    assert result[0].company == "Beta"
+    assert result[0].state == "rejected"
+    assert result[0].score == 0.9
+
+
+def test_similar_to_returns_none_when_missing(tmp_path):
+    client = FakeClient()
+    assert make_memory(tmp_path, client).similar_to("9", limit=3) is None
+    assert client.named("search") == []
+
+
+def test_similar_to_returns_empty_list_when_alone(tmp_path):
+    client = FakeClient([hit("1", "applied", 0.99)])
+    client.stored = [_own_copy("1")]
+    assert make_memory(tmp_path, client).similar_to("1", limit=3) == []
+
+
+def test_similar_to_excludes_duplicate_copies(tmp_path):
+    client = FakeClient(
+        [
+            hit("1", "applied", 0.99),
+            hit("1", "applied", 0.98),
+            hit("2", "applied", 0.6),
+            hit("3", "applied", 0.5),
+        ]
+    )
+    client.stored = [_own_copy("1"), _own_copy("1")]
+    result = make_memory(tmp_path, client).similar_to("1", limit=2)
+
+    ((_, kwargs),) = client.named("search")
+    assert kwargs["top_k"] == 2 + 2
+    assert [offer.job_id for offer in result] == ["2", "3"]
+
+
+def test_similar_to_wraps_failures(tmp_path):
+    client = FakeClient()
+    client.error = RuntimeError("qdrant bloqueado")
+    with pytest.raises(SemanticMemoryError, match="qdrant bloqueado"):
+        make_memory(tmp_path, client).similar_to("1", limit=3)

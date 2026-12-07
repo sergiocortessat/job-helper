@@ -13,8 +13,10 @@ from job_helper.application import DailyResult
 from job_helper.application.results import (
     Discard,
     MarkResult,
+    RelatedOffer,
     ReopenResult,
     ShortlistEntry,
+    SimilarOffersResult,
 )
 from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
@@ -25,11 +27,13 @@ from job_helper.presentation.shortlist_view import (
     offers_markdown,
     reopen_markdown,
     shortlist_markdown,
+    similar_markdown,
 )
 from job_helper.shared.errors import (
     ErrorDetail,
     InvalidJobRefError,
     InvalidScoreError,
+    SemanticMemoryError,
 )
 
 ROOT = Path("/proyecto")
@@ -713,3 +717,143 @@ def test_reopen_memory_failure_exit_zero(
     out = capsys.readouterr().out
     assert "reabierta" in out
     assert "Memoria no actualizada" in out
+
+
+# --- Subcomando `similar` ---------------------------------------------------------------------
+
+
+def _related(*, with_rows: bool = True) -> SimilarOffersResult:
+    offers = (RelatedOffer("2", "Dos", "Beta", "applied", 0.5),) if with_rows else ()
+    return SimilarOffersResult("1", offers, 0.7)
+
+
+def _install_similar(
+    monkeypatch: pytest.MonkeyPatch, *, result: object = None, error: Exception | None = None
+) -> list[tuple[Path, str, int]]:
+    """Sustituye la raíz y `similar_offers`; el chequeo de entorno y el día fallan si se llaman."""
+    calls: list[tuple[Path, str, int]] = []
+
+    def must_not_call(*args: object) -> None:
+        raise AssertionError("no debe llamarse")
+
+    def fake_similar(root_arg: Path, ref: str, limit: int) -> object:
+        calls.append((root_arg, ref, limit))
+        if error is not None:
+            raise error
+        return result if result is not None else _related()
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: ROOT)
+    monkeypatch.setattr(cli, "check_environment", must_not_call)
+    monkeypatch.setattr(cli, "run_daily", must_not_call)
+    monkeypatch.setattr(cli, "similar_offers", fake_similar)
+    return calls
+
+
+def test_similar_prints_table_and_threshold(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_similar(monkeypatch)
+
+    assert cli.main(["similar", "1"]) == 0
+
+    assert calls == [(ROOT, "1", 10)]
+    out = capsys.readouterr().out
+    assert out == _plain(similar_markdown(_related()))
+    assert "| Parecido | ID | Título | Empresa | Estado | URL |" in out
+    assert "Umbral de «Parecida a»: 0,7" in out
+
+
+def test_similar_limit_default_and_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_similar(monkeypatch)
+
+    assert cli.main(["similar", "1"]) == 0
+    assert cli.main(["similar", "1", "--limit", "1"]) == 0
+    assert cli.main(["similar", "1", "--limit", "50"]) == 0
+    assert cli.main(["similar", "1", "--limit", "25"]) == 0
+
+    assert [limit for _, _, limit in calls] == [10, 1, 50, 25]
+
+
+@pytest.mark.parametrize("value", ["0", "51", "-3", "abc", "2.5"])
+def test_similar_limit_out_of_range_exits_2(
+    value: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_similar(monkeypatch)
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["similar", "1", "--limit", value])
+
+    assert exit_info.value.code == 2
+    assert calls == []
+    assert "--limit" in capsys.readouterr().err
+
+
+def test_similar_missing_offer_exits_0(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = SimilarOffersResult("77", None, 0.7)
+    _install_similar(monkeypatch, result=result)
+
+    assert cli.main(["similar", "77"]) == 0
+
+    out = capsys.readouterr().out
+    assert out == _plain(similar_markdown(result))
+    assert "no está en la memoria" in out
+
+
+def test_similar_no_other_offers_exits_0(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _related(with_rows=False)
+    _install_similar(monkeypatch, result=result)
+
+    assert cli.main(["similar", "1"]) == 0
+
+    assert capsys.readouterr().out == _plain(similar_markdown(result))
+
+
+def test_similar_invalid_ref_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    error = InvalidJobRefError("no-es-oferta")
+    _install_similar(monkeypatch, error=error)
+
+    assert cli.main(["similar", "no-es-oferta"]) == 1
+
+    out = capsys.readouterr().out
+    assert out == _plain(error_markdown(error))
+    assert "INVALID_JOB_REF" in out
+
+
+def test_similar_memory_unavailable_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    error = SemanticMemoryError("caída")
+    _install_similar(monkeypatch, error=error)
+
+    assert cli.main(["similar", "1"]) == 1
+
+    out = capsys.readouterr().out
+    assert out == _plain(error_markdown(error))
+    assert "SEMANTIC_MEMORY_UNAVAILABLE" in out
+
+
+def test_similar_accepts_plain_and_limit_in_any_position(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_similar(monkeypatch)
+
+    assert cli.main(["similar", "--limit", "3", "--plain", "1"]) == 0
+    assert cli.main(["similar", "1", "--plain", "--limit", "4"]) == 0
+
+    assert [(ref, limit) for _, ref, limit in calls] == [("1", 3), ("1", 4)]
+    assert "## Parecidas a 1" in capsys.readouterr().out
+
+
+def test_similar_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "https://www.linkedin.com/jobs/view/4300000001/"
+    calls = _install_similar(monkeypatch)
+
+    assert cli.main(["similar", url]) == 0
+
+    assert calls == [(ROOT, url, 10)]

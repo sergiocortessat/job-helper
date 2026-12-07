@@ -271,6 +271,9 @@ class FakeMemory:
         self.calls.append((posting.job_id, limit, threshold))
         return list(self.found)
 
+    def similar_to(self, job_id, *, limit):
+        return None
+
 
 def _similar(job_id, score, state="applied"):
     return SimilarOffer(job_id, f"T{job_id}", "Acme", state, score)
