@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from job_helper.application.results import DailyResult, ShortlistEntry, warning_lines
+from job_helper.shared.text import truncated_similarity
 
 _SCORE_LABELS: tuple[tuple[str, str], ...] = (
     ("stack", "Stack"),
@@ -56,7 +57,7 @@ def _entry_lines(entry: ShortlistEntry) -> list[str]:
         if reason:
             lines.append(f"- {label}: {reason}")
     for similar in entry.similar:
-        score = f"{similar.score:.2f}".replace(".", ",")
+        score = truncated_similarity(similar.score)
         lines.append(f"- Parecida a: {similar.title} ({_STATE_LABELS[similar.state]}, {score})")
     lines += ["", f"Enlace: {entry.url}", ""]
     return lines

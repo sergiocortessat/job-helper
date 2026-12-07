@@ -207,6 +207,25 @@ def test_similar_line_shows_score_with_decimal_comma(tmp_path):
     assert "0.81" not in text
 
 
+def test_similar_line_truncates_score(tmp_path):
+    similar = (
+        SimilarOffer("1", "Uno", "Acme", "applied", 0.798),
+        SimilarOffer("2", "Dos", "Acme", "rejected", 0.999),
+        SimilarOffer("3", "Tres", "Acme", "applied", 0.80999999),
+    )
+    base = entry()
+    with_similar = type(base)(**{**base.__dict__, "similar": similar})
+
+    MarkdownShortlistWriter(tmp_path).write(
+        result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [with_similar])
+    )
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert "- Parecida a: Uno (aplicada, 0,79)" in text
+    assert "- Parecida a: Dos (rechazada, 0,99)" in text
+    assert "- Parecida a: Tres (aplicada, 0,80)" in text
+
+
 def test_entry_without_similar_has_no_parecida_line(tmp_path):
     MarkdownShortlistWriter(tmp_path).write(
         result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [entry()])

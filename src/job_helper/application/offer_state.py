@@ -4,8 +4,9 @@ import re
 from datetime import datetime
 from urllib.parse import parse_qsl, urlsplit
 
+from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
 from job_helper.application.ports import OfferStateStore, SemanticMemory
-from job_helper.application.results import MarkResult, ReopenResult
+from job_helper.application.results import MarkResult, ReopenResult, SimilarOffersResult
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
@@ -78,3 +79,15 @@ def reopen_offer(store: OfferStateStore, memory: SemanticMemory, ref: str) -> Re
 def list_offers(store: OfferStateStore, state: OfferState | None = None) -> list[OfferRecord]:
     """Ofertas del almacén, filtradas por estado si se da, la más reciente primero."""
     return store.list_offers(state)
+
+
+def find_similar_offers(memory: SemanticMemory, ref: str, *, limit: int) -> SimilarOffersResult:
+    """Ofertas guardadas en la memoria parecidas a la dada, de cualquier estado y sin umbral.
+
+    Lanza `InvalidJobRefError` si la referencia no es válida. No captura
+    `SemanticMemoryError`.
+    """
+    job_id = parse_job_ref(ref)
+    related = memory.similar_to(job_id, limit=limit)
+    offers = None if related is None else tuple(related)
+    return SimilarOffersResult(job_id, offers, SIMILARITY_THRESHOLD)

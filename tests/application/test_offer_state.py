@@ -2,7 +2,9 @@ from datetime import datetime
 
 import pytest
 
+from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
 from job_helper.application.offer_state import (
+    find_similar_offers,
     list_offers,
     mark_offer,
     offer_url,
@@ -10,7 +12,7 @@ from job_helper.application.offer_state import (
     reopen_offer,
 )
 from job_helper.application.ports import OfferStateStore
-from job_helper.application.results import SimilarOffer
+from job_helper.application.results import RelatedOffer, SimilarOffer
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
@@ -65,6 +67,9 @@ class _NullMemory:
     def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
         return []
 
+    def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
+        return None
+
     def set_state(self, job_id: str, state: OfferState) -> bool:
         return True
 
@@ -91,6 +96,9 @@ class _RecordingMemory:
 
     def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
         return []
+
+    def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
+        return None
 
     def set_state(self, job_id: str, state: OfferState) -> bool:
         self.calls.append(("set_state", job_id))
@@ -387,3 +395,66 @@ def test_reopen_memory_failure_keeps_store_change():
     assert result.removed is True
     assert result.memory_ok is False
     assert store.get("4012345678") is None
+
+
+class _SimilarToMemory(_NullMemory):
+    """Memoria falsa que devuelve una respuesta fija a `similar_to` y registra la llamada."""
+
+    def __init__(self, related=None, fail=False):
+        self.related = related
+        self.fail = fail
+        self.calls: list[tuple[str, int]] = []
+
+    def similar_to(self, job_id, *, limit):
+        self.calls.append((job_id, limit))
+        if self.fail:
+            raise SemanticMemoryError("caída")
+        return self.related
+
+
+def test_find_similar_offers_returns_offers_and_threshold():
+    related = [
+        RelatedOffer("2", "Dos", "Beta", "applied", 0.5),
+        RelatedOffer("3", "Tres", "Beta", "rejected", 0.4),
+    ]
+    memory = _SimilarToMemory(related)
+    result = find_similar_offers(memory, "1", limit=5)
+
+    assert result.job_id == "1"
+    assert result.offers == tuple(related)
+    assert result.threshold == SIMILARITY_THRESHOLD
+    assert memory.calls == [("1", 5)]
+
+
+def test_find_similar_offers_accepts_url():
+    memory = _SimilarToMemory([])
+    result = find_similar_offers(
+        memory, "https://www.linkedin.com/jobs/view/4300000001/?trk=x", limit=10
+    )
+
+    assert result.job_id == "4300000001"
+    assert memory.calls == [("4300000001", 10)]
+
+
+def test_find_similar_offers_missing_offer():
+    result = find_similar_offers(_SimilarToMemory(None), "7", limit=3)
+
+    assert result.offers is None
+
+
+def test_find_similar_offers_alone_gives_empty_tuple():
+    result = find_similar_offers(_SimilarToMemory([]), "7", limit=3)
+
+    assert result.offers == ()
+
+
+def test_find_similar_offers_invalid_ref():
+    memory = _SimilarToMemory([])
+    with pytest.raises(InvalidJobRefError):
+        find_similar_offers(memory, "no-es-una-oferta", limit=3)
+    assert memory.calls == []
+
+
+def test_find_similar_offers_does_not_catch_memory_errors():
+    with pytest.raises(SemanticMemoryError):
+        find_similar_offers(_SimilarToMemory(fail=True), "1", limit=3)

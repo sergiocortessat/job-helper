@@ -1,6 +1,6 @@
 import pytest
 
-from job_helper.shared.text import contains_term, normalize, split_sentences
+from job_helper.shared.text import contains_term, normalize, split_sentences, truncated_similarity
 
 
 def test_normalize_lowercases_and_strips_accents():
@@ -57,3 +57,19 @@ def test_split_sentences_question_semicolon_and_end_of_text():
 def test_split_sentences_drops_empty():
     assert split_sentences("Uno.\n\n   \nDos.") == ["Uno.", "Dos."]
     assert split_sentences("") == []
+
+
+@pytest.mark.parametrize(
+    ("score", "expected"),
+    [
+        (0.798, "0,79"),
+        (0.999, "0,99"),
+        (0.8, "0,80"),
+        (0.81, "0,81"),
+        (0.80999999, "0,80"),
+        (0.0, "0,00"),
+        (1.0, "1,00"),
+    ],
+)
+def test_truncated_similarity_truncates_with_decimal_comma(score, expected):
+    assert truncated_similarity(score) == expected

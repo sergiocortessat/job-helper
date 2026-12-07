@@ -15,7 +15,12 @@ from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
 from job_helper.application import offer_state
-from job_helper.application.results import DailyResult, MarkResult, ReopenResult
+from job_helper.application.results import (
+    DailyResult,
+    MarkResult,
+    ReopenResult,
+    SimilarOffersResult,
+)
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.infrastructure.config_files import load_criteria, load_profile
 from job_helper.infrastructure.daily_graph import run_daily_graph
@@ -168,6 +173,18 @@ def list_offers(root: Path, state: OfferState | None = None) -> list[OfferRecord
         return offer_state.list_offers(store, state)
     finally:
         store.close()
+
+
+def similar_offers(root: Path, ref: str, limit: int = 10) -> SimilarOffersResult:
+    """Ofertas guardadas en la memoria parecidas a la dada. No abre el almacén de estados."""
+    settings = load_settings(root)
+    memory = Mem0SemanticMemory(
+        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
+    )
+    try:
+        return offer_state.find_similar_offers(memory, ref, limit=limit)
+    finally:
+        memory.close()
 
 
 def run_in_worker[T](fn: Callable[[], T]) -> T:

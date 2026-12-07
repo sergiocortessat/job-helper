@@ -634,3 +634,67 @@ def test_env_example_variables():
         "LANGSMITH_AGENT_ENVIRONMENT",
     } <= names
     assert "OPENAI_API_KEY" not in (ROOT / ".env.example").read_text(encoding="utf-8")
+
+
+def _similar_memory(monkeypatch, *, result=None, fail=None):
+    events = []
+
+    class SimilarMemory:
+        def __init__(self, *args, **kwargs):
+            events.append(("init", args))
+
+        def similar_to(self, job_id, *, limit):
+            events.append(("similar_to", job_id, limit))
+            if fail is not None:
+                raise fail
+            return result
+
+        def close(self):
+            events.append(("close",))
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", SimilarMemory)
+    return events
+
+
+def test_similar_offers_closes_memory(tmp_path, monkeypatch):
+    from job_helper.application.results import RelatedOffer
+
+    related = [RelatedOffer("2", "Dos", "Beta", "applied", 0.5)]
+    events = _similar_memory(monkeypatch, result=related)
+
+    result = bootstrap.similar_offers(tmp_path, "https://www.linkedin.com/jobs/view/1/", limit=5)
+
+    assert result.job_id == "1"
+    assert result.offers == tuple(related)
+    assert ("similar_to", "1", 5) in events
+    assert events[-1] == ("close",)
+    assert events[0][1][0] == tmp_path / "data" / "mem0"
+    assert not (tmp_path / "data" / "offers.db").exists()
+
+
+def test_similar_offers_default_limit_is_10(tmp_path, monkeypatch):
+    events = _similar_memory(monkeypatch, result=[])
+
+    bootstrap.similar_offers(tmp_path, "1")
+
+    assert ("similar_to", "1", 10) in events
+
+
+def test_similar_offers_closes_memory_on_error(tmp_path, monkeypatch):
+    from job_helper.shared.errors import SemanticMemoryError
+
+    events = _similar_memory(monkeypatch, fail=SemanticMemoryError("caída"))
+
+    with pytest.raises(SemanticMemoryError):
+        bootstrap.similar_offers(tmp_path, "1")
+    assert events[-1] == ("close",)
+
+
+def test_similar_offers_invalid_ref_closes_memory(tmp_path, monkeypatch):
+    from job_helper.shared.errors import InvalidJobRefError
+
+    events = _similar_memory(monkeypatch, result=[])
+
+    with pytest.raises(InvalidJobRefError):
+        bootstrap.similar_offers(tmp_path, "no-es-oferta")
+    assert events[-1] == ("close",)

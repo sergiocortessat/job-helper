@@ -662,6 +662,9 @@ class FakeSemanticMemory:
         self._check(f"similar:{posting.job_id}")
         return list(self.seeded)
 
+    def similar_to(self, job_id, *, limit):
+        return None
+
     def set_state(self, job_id, state):
         return True
 

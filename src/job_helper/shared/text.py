@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from decimal import ROUND_DOWN, Decimal
 
 # Fin de frase: un salto de línea, o `.`, `!`, `?` o `;` seguidos de espacio.
 # Un punto dentro de un número (`3.12`) no va seguido de espacio y no parte.
@@ -32,3 +33,12 @@ def split_sentences(text: str) -> list[str]:
     """Parte el texto en frases, sin espacios en los extremos y sin frases vacías."""
     sentences = (sentence.strip() for sentence in _SENTENCE_BREAK.split(text))
     return [sentence for sentence in sentences if sentence]
+
+
+def truncated_similarity(score: float) -> str:
+    """Escribe el parecido truncado (no redondeado) a dos decimales y con coma decimal.
+
+    Usa la representación más corta del `float`, así que 0.81 da «0,81» y 0.999 da «0,99».
+    """
+    truncated = Decimal(str(score)).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return f"{truncated:.2f}".replace(".", ",")

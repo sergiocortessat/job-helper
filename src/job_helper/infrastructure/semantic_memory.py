@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from job_helper.application.results import SimilarOffer
+from job_helper.application.results import RelatedOffer, SimilarOffer
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import SemanticMemoryError
 
@@ -64,6 +64,26 @@ class Mem0SemanticMemory:
         others.sort(key=lambda offer: offer.score, reverse=True)
         return others[:limit]
 
+    def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
+        """Busca con el texto guardado de la oferta, sin umbral ni filtro de estado."""
+        try:
+            own = self._find_items(job_id)
+            if not own:
+                return None
+            # Mem0 aplica un umbral por defecto: `threshold=0.0` lo quita.
+            response = self._get_client().search(
+                str(own[0].get("memory", "")),
+                top_k=limit + len(own),
+                filters={"user_id": USER_ID},
+                threshold=0.0,
+            )
+            found = [_to_related(item) for item in response.get("results", [])]
+        except Exception as error:
+            raise _memory_error(error) from error
+        others = [offer for offer in found if offer.job_id != job_id]
+        others.sort(key=lambda offer: offer.score, reverse=True)
+        return others[:limit]
+
     def set_state(self, job_id: str, state: OfferState) -> bool:
         """Cambia el `state` con `update` de Mem0, que conserva el texto y el `saved_at`."""
         try:
@@ -99,10 +119,13 @@ class Mem0SemanticMemory:
                 logger.debug("No se pudo cerrar un recurso de la memoria semántica", exc_info=True)
 
     def _find_ids(self, job_id: str) -> list[str]:
+        return [item["id"] for item in self._find_items(job_id)]
+
+    def _find_items(self, job_id: str) -> list[dict[str, Any]]:
         response = self._get_client().get_all(
             filters={"user_id": USER_ID, "job_id": job_id}, top_k=_FETCH_LIMIT
         )
-        return [item["id"] for item in response.get("results", [])]
+        return list(response.get("results", []))
 
     def _get_client(self) -> Any:
         if self._client is None:
@@ -160,6 +183,18 @@ def _to_similar(item: dict[str, Any]) -> SimilarOffer:
         title=lines[0],
         company=lines[1] if len(lines) > 1 else "",
         state=cast(Literal["applied", "rejected"], metadata["state"]),
+        score=float(item["score"]),
+    )
+
+
+def _to_related(item: dict[str, Any]) -> RelatedOffer:
+    lines = str(item.get("memory", "")).split("\n")
+    metadata = item.get("metadata") or {}
+    return RelatedOffer(
+        job_id=str(metadata["job_id"]),
+        title=lines[0],
+        company=lines[1] if len(lines) > 1 else "",
+        state=cast(OfferState, metadata["state"]),
         score=float(item["score"]),
     )
 
