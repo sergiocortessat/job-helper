@@ -1,12 +1,15 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from job_helper.application import DailyResult
+from job_helper.application import DailyResult, OfferRecord
 from job_helper.application.results import Discard, RunWarning, ScoreFailure, ShortlistEntry
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
     error_markdown,
+    mark_markdown,
+    offers_markdown,
+    reopen_markdown,
     shortlist_markdown,
 )
 from job_helper.shared.errors import ErrorDetail, InvalidScoreError, ScorerUnavailableError
@@ -86,9 +89,11 @@ def test_shortlist_with_fewer_than_five_shows_only_those() -> None:
 
 def test_view_has_five_score_columns() -> None:
     text = shortlist_markdown(_result(top=(_entry(1),)))
-    header = next(line for line in text.splitlines() if line.startswith("| Puesto"))
+    header = next(line for line in text.splitlines() if line.startswith("| ID"))
     cells = [cell.strip() for cell in header.strip("|").split("|")]
-    assert len(cells) == 3 + 5 + 1
+    assert len(cells) == 1 + 3 + 5 + 1
+    assert cells[0] == "ID"
+    assert cells[1] == "Puesto"
     assert "confianza" not in text.lower()
 
 
@@ -98,7 +103,7 @@ def test_shortlist_escapes_pipes_in_table_cells() -> None:
     row = next(line for line in text.splitlines() if "Dev" in line and line.startswith("|"))
     assert "Dev \\| Senior" in row
     assert "A\\|B" in row
-    header = next(line for line in text.splitlines() if line.startswith("| Puesto"))
+    header = next(line for line in text.splitlines() if line.startswith("| ID"))
     assert row.replace("\\|", "").count("|") == header.count("|")
 
 
@@ -205,3 +210,87 @@ def test_positions_come_before_warnings() -> None:
     warnings = (RunWarning("empty_search", "rust", ()),)
     text = shortlist_markdown(_result(top=(_entry(1),), warnings=warnings))
     assert text.index("### Posición en LinkedIn") < text.index("### Avisos")
+
+
+def test_top_shows_job_id() -> None:
+    text = shortlist_markdown(_result(top=(_entry(1), _entry(2))))
+    rows = [line for line in text.splitlines() if line.startswith("| j")]
+    assert len(rows) == 2
+    assert rows[0].startswith("| j1 | 1. Python Dev |")
+    assert rows[1].startswith("| j2 | 2. Python Dev |")
+
+
+def _record(job_id: str = "123", **changes: object) -> OfferRecord:
+    values: dict[str, object] = {
+        "job_id": job_id,
+        "state": "scored",
+        "first_seen": RUN_AT,
+        "score": 82.5,
+        "title": "Python Dev",
+        "company": "Acme",
+    }
+    values.update(changes)
+    return OfferRecord(**values)  # type: ignore[arg-type]
+
+
+def test_offers_markdown_empty() -> None:
+    assert "No hay ofertas." in offers_markdown([])
+
+
+def test_offers_markdown_table_columns_and_rows() -> None:
+    discarded = _record("456", state="discarded", score=None, excluded_rule="title_term")
+    text = offers_markdown([_record(), discarded])
+    lines = text.splitlines()
+    header = next(line for line in lines if line.startswith("| ID"))
+    assert [c.strip() for c in header.strip("|").split("|")] == [
+        "ID",
+        "Título",
+        "Empresa",
+        "Estado",
+        "Nota o regla",
+        "Fecha",
+        "URL",
+    ]
+    assert "| 123 | Python Dev | Acme | scored | 82.5 | 2026-12-02 09:30 |" in text
+    assert "| 456 | Python Dev | Acme | discarded | title_term | 2026-12-02 09:30 |" in text
+
+
+def test_offers_markdown_url_column_without_title_or_url() -> None:
+    text = offers_markdown([_record("789", title=None, company=None, url=None)])
+    assert text.rstrip().endswith("| https://www.linkedin.com/jobs/view/789/ |")
+    assert "| 789 | — | — |" in text
+
+
+def test_offers_markdown_url_column_keeps_title_and_stored_url() -> None:
+    record = _record("321", url="https://www.linkedin.com/jobs/view/321/")
+    text = offers_markdown([record])
+    assert "| 321 | Python Dev | Acme |" in text
+    assert text.rstrip().endswith("| https://www.linkedin.com/jobs/view/321/ |")
+
+
+def test_offers_markdown_prefers_marked_at_and_escapes_pipes() -> None:
+    marked = datetime(2026, 12, 5, 18, 0, tzinfo=UTC)
+    record = _record(state="applied", marked_at=marked, title="Dev | Senior", score=None)
+    text = offers_markdown([record])
+    assert "Dev \\| Senior" in text
+    assert "2026-12-05 18:00" in text
+    assert "| applied | — |" in text
+
+
+def test_mark_markdown_reports_state_and_date() -> None:
+    marked = datetime(2026, 12, 5, 18, 0, tzinfo=UTC)
+    text = mark_markdown(_record(state="applied", marked_at=marked))
+    assert text == "Oferta 123 (Python Dev) marcada como applied el 2026-12-05 18:00."
+
+
+def test_mark_markdown_uses_url_without_title() -> None:
+    text = mark_markdown(_record("55", state="rejected", title=None))
+    assert "https://www.linkedin.com/jobs/view/55/" in text
+    assert "marcada como rejected" in text
+
+
+def test_reopen_markdown_removed_and_missing() -> None:
+    assert "reabierta" in reopen_markdown("123", True)
+    missing = reopen_markdown("123", False)
+    assert "123" in missing
+    assert "no estaba" in missing

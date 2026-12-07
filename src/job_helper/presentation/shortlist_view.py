@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from job_helper.application import DailyResult, warning_lines
+from job_helper.application import DailyResult, OfferRecord, offer_url, warning_lines
 from job_helper.shared.errors import JobHelperError
 
 _SCORE_COLUMNS = (
@@ -45,9 +45,17 @@ def shortlist_markdown(result: DailyResult) -> str:
     if not result.top:
         lines.append("No hay ofertas en el top.")
     else:
-        header = ["Puesto", "Empresa", "Total", *(label for _, label in _SCORE_COLUMNS), "Enlace"]
+        header = [
+            "ID",
+            "Puesto",
+            "Empresa",
+            "Total",
+            *(label for _, label in _SCORE_COLUMNS),
+            "Enlace",
+        ]
         rows = [
             [
+                _cell(entry.job_id),
                 f"{position}. {_cell(entry.title)}",
                 _cell(entry.company),
                 f"{entry.total:.2f}",
@@ -112,6 +120,56 @@ def discards_markdown(result: DailyResult) -> str:
     ]
     lines.extend(_table(["Oferta", "Fase", "Regla", "Término"], rows))
     return "\n".join(lines)
+
+
+def offers_markdown(records: Sequence[OfferRecord]) -> str:
+    """Muestra una tabla con id, título, empresa, estado, nota o regla, fecha y URL de cada oferta.
+
+    La URL es la guardada o, si no la hay, la de LinkedIn construida con el `job_id`.
+    """
+    lines = ["## Ofertas", ""]
+    if not records:
+        lines.append("No hay ofertas.")
+        return "\n".join(lines)
+    rows = []
+    for record in records:
+        detail = _score(record.score) if record.score is not None else record.excluded_rule
+        when = record.marked_at or record.first_seen
+        rows.append(
+            [
+                _cell(record.job_id),
+                _cell(record.title or "—"),
+                _cell(record.company or "—"),
+                _cell(record.state),
+                _cell(detail or "—"),
+                f"{when:%Y-%m-%d %H:%M}",
+                _cell(record.url or offer_url(record.job_id)),
+            ]
+        )
+    lines.extend(
+        _table(["ID", "Título", "Empresa", "Estado", "Nota o regla", "Fecha", "URL"], rows)
+    )
+    return "\n".join(lines)
+
+
+def mark_markdown(record: OfferRecord) -> str:
+    """Resumen de una oferta marcada como aplicada o rechazada."""
+    title = record.title or offer_url(record.job_id)
+    when = record.marked_at or record.first_seen
+    return (
+        f"Oferta {_cell(record.job_id)} ({_cell(title)}) marcada como {record.state} "
+        f"el {when:%Y-%m-%d %H:%M}."
+    )
+
+
+def reopen_markdown(job_id: str, removed: bool) -> str:
+    """Resumen de `mark reopen`: la oferta se borró o no estaba en el almacén."""
+    if removed:
+        return (
+            f"Oferta {_cell(job_id)} reabierta: se abrirá y puntuará de nuevo "
+            "si LinkedIn la muestra."
+        )
+    return f"La oferta {_cell(job_id)} no estaba en el almacén."
 
 
 def error_markdown(error: JobHelperError) -> str:

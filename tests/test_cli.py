@@ -11,13 +11,21 @@ import pytest
 from job_helper import cli
 from job_helper.application import DailyResult
 from job_helper.application.results import Discard, ShortlistEntry
+from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
     error_markdown,
+    mark_markdown,
+    offers_markdown,
+    reopen_markdown,
     shortlist_markdown,
 )
-from job_helper.shared.errors import ErrorDetail, InvalidScoreError
+from job_helper.shared.errors import (
+    ErrorDetail,
+    InvalidJobRefError,
+    InvalidScoreError,
+)
 
 ROOT = Path("/proyecto")
 RUN_AT = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)
@@ -343,4 +351,282 @@ def test_unknown_argument_exit_2(entry: list[str], tmp_path: Path) -> None:
     assert completed.returncode == 2
     assert completed.stdout == ""
     assert "usage: job-helper" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+# --- Subcomandos `mark` y `list` -------------------------------------------------------------
+
+
+def _record(**changes: object) -> OfferRecord:
+    values: dict[str, object] = {
+        "job_id": "123",
+        "state": "applied",
+        "first_seen": RUN_AT,
+        "marked_at": RUN_AT,
+        "title": "Python Dev",
+        "company": "Acme",
+    }
+    values.update(changes)
+    return OfferRecord(**values)  # type: ignore[arg-type]
+
+
+def _install_offers(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    root: Path = ROOT,
+    mark: object = None,
+    listing: object = None,
+) -> dict[str, list[tuple[object, ...]]]:
+    """Sustituye la raíz y el almacén; `check_environment` y `run_daily` fallan si se llaman."""
+    calls: dict[str, list[tuple[object, ...]]] = {"mark": [], "list": []}
+
+    def must_not_call(*args: object) -> None:
+        raise AssertionError("no debe llamarse")
+
+    def fake_mark(root_arg: Path, action: str, ref: str) -> object:
+        calls["mark"].append((root_arg, action, ref))
+        if mark is None:
+            return _record()
+        return mark(root_arg, action, ref)  # type: ignore[operator]
+
+    def fake_list(root_arg: Path, state: str | None) -> list[OfferRecord]:
+        calls["list"].append((root_arg, state))
+        if listing is None:
+            return [_record()]
+        return listing(root_arg, state)  # type: ignore[operator]
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: root)
+    monkeypatch.setattr(cli, "check_environment", must_not_call)
+    monkeypatch.setattr(cli, "run_daily", must_not_call)
+    monkeypatch.setattr(cli, "mark_offer", fake_mark)
+    monkeypatch.setattr(cli, "list_offers", fake_list)
+    return calls
+
+
+def test_no_arguments_runs_day(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install(monkeypatch)
+
+    assert cli.main([]) == 0
+
+    assert calls == {"root": 1, "check": 1, "run": 1}
+    assert cli.START_NOTICE in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("action", ["applied", "rejected"])
+def test_mark_prints_summary_and_skips_environment(
+    action: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    record = _record(state=action)
+    calls = _install_offers(monkeypatch, mark=lambda root, act, ref: record)
+
+    assert cli.main(["mark", action, "123"]) == 0
+
+    assert calls["mark"] == [(ROOT, action, "123")]
+    assert capsys.readouterr().out == _plain(mark_markdown(record))
+
+
+def test_mark_and_list_skip_environment_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_offers(monkeypatch)
+
+    assert cli.main(["mark", "applied", "123"]) == 0
+    assert cli.main(["mark", "reopen", "123"]) == 0
+    assert cli.main(["list"]) == 0
+
+    assert len(calls["mark"]) == 2
+    assert len(calls["list"]) == 1
+
+
+def test_mark_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "https://www.linkedin.com/jobs/view/python-dev-4000000001/"
+    calls = _install_offers(monkeypatch)
+
+    assert cli.main(["mark", "applied", url]) == 0
+
+    assert calls["mark"] == [(ROOT, "applied", url)]
+
+
+def test_reopen_removed_offer(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: True)
+
+    assert cli.main(["mark", "reopen", "123"]) == 0
+
+    assert capsys.readouterr().out == _plain(reopen_markdown("123", True))
+
+
+def test_reopen_missing_offer_exits_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: False)
+
+    assert cli.main(["mark", "reopen", "123"]) == 0
+
+    out = capsys.readouterr().out
+    assert out == _plain(reopen_markdown("123", False))
+    assert "no estaba" in out
+
+
+def test_reopen_missing_offer_with_url_uses_job_id(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: False)
+
+    assert cli.main(["mark", "reopen", "https://www.linkedin.com/jobs/view/987/"]) == 0
+
+    assert capsys.readouterr().out == _plain(reopen_markdown("987", False))
+
+
+def test_mark_invalid_ref_exits_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_offers(monkeypatch)
+    error = InvalidJobRefError("hola")
+
+    def failing(root: Path, action: str, ref: str) -> object:
+        raise error
+
+    monkeypatch.setattr(cli, "mark_offer", failing)
+
+    assert cli.main(["mark", "applied", "hola"]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == _plain(error_markdown(error))
+    assert "INVALID_JOB_REF" in captured.out
+    assert "Traceback" not in captured.err
+    assert calls["mark"] == []
+
+
+def test_mark_real_invalid_ref_exits_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    from job_helper import bootstrap
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "check_environment", lambda root: pytest.fail("entorno"))
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: pytest.fail("ollama"))
+
+    assert cli.main(["mark", "applied", "https://example.test/nada"]) == 1
+
+    out = capsys.readouterr().out
+    assert "INVALID_JOB_REF" in out
+    assert "Traceback" not in out
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["mark", "foo", "123"],
+        ["mark", "applied"],
+        ["mark"],
+        ["list", "foo"],
+    ],
+)
+def test_invalid_state_exits_two(argv: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_offers(monkeypatch)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(argv)
+
+    assert raised.value.code == 2
+    assert calls == {"mark": [], "list": []}
+
+
+@pytest.mark.parametrize("state", [None, "discarded", "scored", "applied", "rejected", "seen"])
+def test_list_passes_state_filter(state: str | None, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_offers(monkeypatch)
+
+    assert cli.main(["list"] if state is None else ["list", state]) == 0
+
+    assert calls["list"] == [(ROOT, state)]
+
+
+def test_list_prints_table(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    records = [_record(), _record(job_id="456", title="Go Dev", state="rejected")]
+    _install_offers(monkeypatch, listing=lambda root, state: records)
+
+    assert cli.main(["list"]) == 0
+
+    assert capsys.readouterr().out == _plain(offers_markdown(records))
+
+
+def test_list_empty_exits_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_offers(monkeypatch, listing=lambda root, state: [])
+
+    assert cli.main(["list", "applied"]) == 0
+
+    assert capsys.readouterr().out == _plain(offers_markdown([]))
+
+
+@pytest.mark.parametrize("argv", [["mark", "applied", "123"], ["mark", "reopen", "123"], ["list"]])
+def test_plain_flag_in_subcommands_on_terminal(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_offers(monkeypatch, mark=lambda root, act, ref: _record() if act != "reopen" else True)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    assert cli.main([*argv, "--plain"]) == 0
+
+    text = output.getvalue()
+    assert text.endswith("\n\n")
+    assert "123" in text
+    assert "─" not in text and "┃" not in text
+
+
+def test_plain_flag_before_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install_offers(monkeypatch)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    assert cli.main(["--plain", "list"]) == 0
+
+    assert output.getvalue() == _plain(offers_markdown([_record()]))
+
+
+def test_subcommands_render_on_terminal_without_plain(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install_offers(monkeypatch)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    assert cli.main(["mark", "applied", "123"]) == 0
+
+    assert "**" not in output.getvalue()
+    assert "123" in output.getvalue()
+
+
+def test_mark_and_list_with_real_store(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    from job_helper import bootstrap
+
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(cli, "find_project_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "check_environment", lambda root: pytest.fail("entorno"))
+    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: pytest.fail("ollama"))
+
+    assert cli.main(["mark", "applied", "https://www.linkedin.com/jobs/view/java-77/"]) == 0
+    capsys.readouterr()
+    assert cli.main(["list", "applied"]) == 0
+    assert "77" in capsys.readouterr().out
+    assert cli.main(["mark", "reopen", "77"]) == 0
+    capsys.readouterr()
+    assert cli.main(["mark", "reopen", "77"]) == 0
+    assert "no estaba" in capsys.readouterr().out
+    assert (tmp_path / "data" / "offer-state.sqlite").is_file()
+
+
+@ENTRIES
+def test_subcommand_invalid_choice_exit_2(entry: list[str], tmp_path: Path) -> None:
+    completed = _run(entry, "mark", "foo", "123", cwd=tmp_path)
+
+    assert completed.returncode == 2
+    assert completed.stdout == ""
+    assert "invalid choice" in completed.stderr
     assert "Traceback" not in completed.stderr

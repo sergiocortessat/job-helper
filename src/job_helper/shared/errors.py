@@ -198,3 +198,23 @@ class InvalidScoreError(JobHelperError):
             for item in error.errors(include_url=False)
         ]
         return cls(job_id, details)
+
+
+class InvalidJobRefError(JobHelperError):
+    """La referencia a una oferta no es un id ni una URL de oferta de LinkedIn."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "INVALID_JOB_REF"
+
+    def __init__(self, ref: str) -> None:
+        self.ref = ref
+        super().__init__(
+            f"Referencia de oferta no válida: {ref!r}",
+            [
+                ErrorDetail(
+                    field="ref",
+                    message="se esperaba un id numérico o una URL de oferta de LinkedIn",
+                    value=ref,
+                )
+            ],
+        )

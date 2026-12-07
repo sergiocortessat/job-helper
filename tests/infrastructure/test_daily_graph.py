@@ -128,12 +128,14 @@ class MemoryStore:
     def __init__(self, seen=()):
         self.seen = set(seen)
         self.records = {}
+        self.meta = {}
 
     def is_seen(self, job_id):
         return job_id in self.seen or job_id in self.records
 
-    def record(self, job_id, *, score, excluded_rule, seen_at):
+    def record(self, job_id, *, score, excluded_rule, seen_at, title=None, company=None, url=None):
         self.records[job_id] = (score, excluded_rule, seen_at)
+        self.meta[job_id] = (title, company, url)
 
 
 def run(source, scorer=None, writer=None, store=None, criteria=CRITERIA):
@@ -262,7 +264,7 @@ def test_job_limit_keeps_opened():
     assert set(store.records) == {"1"}
 
 
-def test_unopened_cards_are_not_recorded():
+def test_unopened_by_limit_not_stored():
     source = FakeSource([card("1"), card("2"), card("3")], open_limit_at="2")
     _, store, _, _ = run(source)
 

@@ -5,7 +5,7 @@ from typing import Protocol
 
 from job_helper.application.results import DailyResult, RunRecord, SearchResult
 from job_helper.domain.criteria import Criteria, ResolvedSearch
-from job_helper.domain.models import JobPosting, SubScores
+from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 
 
 class SeenStore(Protocol):
@@ -22,8 +22,34 @@ class SeenStore(Protocol):
         score: float | None,
         excluded_rule: str | None,
         seen_at: datetime,
+        title: str | None = None,
+        company: str | None = None,
+        url: str | None = None,
     ) -> None:
-        """Registra la oferta con su puntuación o la regla que la excluyó."""
+        """Registra la oferta con su puntuación o la regla que la excluyó, y sus datos si se dan."""
+        ...
+
+
+class OfferStateStore(SeenStore, Protocol):
+    """Almacén del estado de cada oferta: lo que ya se vio y lo que la persona marcó."""
+
+    def get(self, job_id: str) -> OfferRecord | None:
+        """Devuelve la oferta guardada, o `None` si no hay estado."""
+        ...
+
+    def mark(self, job_id: str, state: OfferState, marked_at: datetime) -> OfferRecord:
+        """Guarda el estado y `marked_at` y conserva el resto de campos.
+
+        Si la oferta no existe la crea con `first_seen` igual a `marked_at`.
+        """
+        ...
+
+    def reopen(self, job_id: str) -> bool:
+        """Borra la oferta. Devuelve `True` si había algo que borrar."""
+        ...
+
+    def list_offers(self, state: OfferState | None = None) -> list[OfferRecord]:
+        """Todas las ofertas, o las de un estado, la más reciente primero."""
         ...
 
 

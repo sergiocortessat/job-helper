@@ -6,6 +6,7 @@ from job_helper.shared.errors import (
     ConfigNotFoundError,
     ErrorDetail,
     InvalidCriteriaError,
+    InvalidJobRefError,
     InvalidScoreError,
     JobHelperError,
     LimitReachedError,
@@ -221,3 +222,15 @@ def test_run_blocked_error_already_blocked_does_not_say_file_is_written():
     assert (existing.kind, existing.code) == (new.kind, new.code)
     assert existing.signal == new.signal == "captcha"
     assert existing.details == new.details
+
+
+def test_invalid_job_ref_error():
+    result = InvalidJobRefError("hola")
+
+    assert isinstance(result, JobHelperError)
+    assert result.kind == "VALIDATION"
+    assert result.code == "INVALID_JOB_REF"
+    assert result.ref == "hola"
+    assert result.details[0].field == "ref"
+    assert result.details[0].value == "hola"
+    assert "hola" in str(result)
