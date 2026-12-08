@@ -299,8 +299,8 @@ def test_mark_markdown_uses_url_without_title() -> None:
 
 
 def test_reopen_markdown_removed_and_missing() -> None:
-    assert "reabierta" in reopen_markdown("123", ReopenResult(True, True))
-    missing = reopen_markdown("123", ReopenResult(False, True))
+    assert "reabierta" in reopen_markdown(ReopenResult("123", True, True))
+    missing = reopen_markdown(ReopenResult("123", False, True))
     assert "123" in missing
     assert "no estaba" in missing
 

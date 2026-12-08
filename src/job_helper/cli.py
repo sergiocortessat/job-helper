@@ -4,21 +4,20 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import Literal
 
 from rich.console import Console
 from rich.markdown import Markdown
 
 from job_helper.bootstrap import (
     MarkAction,
-    MarkResult,
-    ReopenResult,
+    OfferState,
     SimilarOffersResult,
     check_environment,
     find_project_root,
     list_offers,
     mark_offer,
-    parse_job_ref,
+    reopen_offer,
     run_daily,
     similar_offers,
 )
@@ -56,43 +55,39 @@ def _limit(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     """Crea el parser: sin subcomando ejecuta el día; `mark` y `list` usan el almacén de ofertas."""
-    parser = argparse.ArgumentParser(
-        prog="job-helper",
-        description="Ejecuta la búsqueda diaria y muestra el top, el resumen y los descartes.",
-    )
-    parser.add_argument(
+    plain = argparse.ArgumentParser(add_help=False)
+    plain.add_argument(
         "--plain",
         action="store_true",
-        help="imprime el markdown tal cual, sin formato",
-    )
-    subparsers = parser.add_subparsers(dest="command")
-
-    mark = subparsers.add_parser("mark", help="marca una oferta o la reabre")
-    mark.add_argument("action", choices=["applied", "rejected", "reopen"])
-    mark.add_argument("ref", help="id de la oferta o URL de LinkedIn")
-    mark.add_argument(
-        "--plain",
-        action="store_true",
+        # SUPPRESS: sin él, el valor por defecto del subcomando (False) pisaría el
+        # `--plain` dado antes del subcomando (`job-helper --plain list`).
+        # Por eso `main` parte de `Namespace(plain=False)`.
         default=argparse.SUPPRESS,
         help="imprime el markdown tal cual, sin formato",
     )
+    parser = argparse.ArgumentParser(
+        prog="job-helper",
+        description="Ejecuta la búsqueda diaria y muestra el top, el resumen y los descartes.",
+        parents=[plain],
+    )
+    subparsers = parser.add_subparsers(dest="command")
 
-    listing = subparsers.add_parser("list", help="lista las ofertas del almacén")
+    mark = subparsers.add_parser("mark", help="marca una oferta o la reabre", parents=[plain])
+    mark.add_argument("action", choices=["applied", "rejected", "reopen"])
+    mark.add_argument("ref", help="id de la oferta o URL de LinkedIn")
+
+    listing = subparsers.add_parser("list", help="lista las ofertas del almacén", parents=[plain])
     listing.add_argument(
         "state",
         nargs="?",
         choices=["discarded", "scored", "applied", "rejected", "seen"],
         help="filtra por estado",
     )
-    listing.add_argument(
-        "--plain",
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help="imprime el markdown tal cual, sin formato",
-    )
 
     similar = subparsers.add_parser(
-        "similar", help="lista las ofertas de la memoria más parecidas a una guardada"
+        "similar",
+        help="lista las ofertas de la memoria más parecidas a una guardada",
+        parents=[plain],
     )
     similar.add_argument("ref", help="id de la oferta o URL de LinkedIn")
     similar.add_argument(
@@ -101,12 +96,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=SIMILAR_LIMIT_DEFAULT,
         help=f"cuántas ofertas lista, de {SIMILAR_LIMIT_MIN} a {SIMILAR_LIMIT_MAX} "
         f"(por defecto {SIMILAR_LIMIT_DEFAULT})",
-    )
-    similar.add_argument(
-        "--plain",
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help="imprime el markdown tal cual, sin formato",
     )
     return parser
 
@@ -120,24 +109,26 @@ def _show(console: Console | None, text: str) -> None:
         console.print(Markdown(text))
 
 
-def _mark(console: Console | None, root: Path, action: str, ref: str) -> int:
+def _mark(
+    console: Console | None, root: Path, action: MarkAction | Literal["reopen"], ref: str
+) -> int:
     """Marca o reabre una oferta, sin comprobar el entorno."""
     try:
-        outcome = mark_offer(root, cast(MarkAction, action), ref)
+        if action == "reopen":
+            text = reopen_markdown(reopen_offer(root, ref))
+        else:
+            text = mark_markdown(mark_offer(root, action, ref))
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1
-    if action == "reopen":
-        _show(console, reopen_markdown(parse_job_ref(ref), cast(ReopenResult, outcome)))
-    else:
-        _show(console, mark_markdown(cast(MarkResult, outcome)))
+    _show(console, text)
     return 0
 
 
-def _list(console: Console | None, root: Path, state: str | None) -> int:
+def _list(console: Console | None, root: Path, state: OfferState | None) -> int:
     """Lista las ofertas del almacén, sin comprobar el entorno."""
     try:
-        records = list_offers(root, state)  # type: ignore[arg-type]
+        records = list_offers(root, state)
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1
@@ -158,7 +149,7 @@ def _similar(console: Console | None, root: Path, ref: str, limit: int) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Ejecuta el comando y devuelve el código de salida."""
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(argv, namespace=argparse.Namespace(plain=False))
     plain = args.plain or not sys.stdout.isatty()
     console = None if plain else Console()
 
