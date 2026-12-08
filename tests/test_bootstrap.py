@@ -289,7 +289,13 @@ class EmptySource:
 
 @pytest.fixture
 def fakes(monkeypatch):
-    state = {"page": FakePage(), "log": [], "connect_args": None, "chat_args": None}
+    state = {
+        "page": FakePage(),
+        "log": [],
+        "connect_args": None,
+        "chat_args": None,
+        "released": [],
+    }
 
     def fake_connect(playwright, cdp_url):
         state["connect_args"] = (playwright, cdp_url)
@@ -303,6 +309,9 @@ def fakes(monkeypatch):
     monkeypatch.setattr(bootstrap, "connect", fake_connect)
     monkeypatch.setattr(bootstrap, "build_ollama_chat", fake_chat)
     monkeypatch.setattr(bootstrap, "LinkedInJobSource", EmptySource)
+    monkeypatch.setattr(
+        bootstrap, "release_ollama", lambda url, model: state["released"].append((url, model))
+    )
     return state
 
 
@@ -696,3 +705,18 @@ def test_similar_offers_invalid_ref_closes_memory(tmp_path, monkeypatch):
     with pytest.raises(InvalidJobRefError):
         bootstrap.similar_offers(tmp_path, "no-es-oferta")
     assert events[-1] == ("close",)
+
+
+def test_run_daily_releases_ollama_model(tmp_path, fakes):
+    bootstrap.run_daily(make_project(tmp_path))
+    assert [model for _, model in fakes["released"]] == ["qwen3.5:9b"]
+
+
+def test_run_daily_releases_ollama_model_on_error(tmp_path, fakes, monkeypatch):
+    def boom(**kwargs):
+        raise LimitReachedError("max_jobs_opened", 1)
+
+    monkeypatch.setattr(bootstrap, "run_daily_graph", boom)
+    with pytest.raises(LimitReachedError):
+        bootstrap.run_daily(make_project(tmp_path))
+    assert len(fakes["released"]) == 1

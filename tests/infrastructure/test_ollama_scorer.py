@@ -16,6 +16,7 @@ from job_helper.infrastructure.ollama_scorer import (
     ScoreResponse,
     build_ollama_chat,
     check_ollama,
+    release_ollama,
 )
 from job_helper.shared.errors import InvalidScoreError, ScorerUnavailableError
 
@@ -490,3 +491,26 @@ def test_truncated_response_is_invalid_score():
 
     assert info.value.job_id == "42"
     assert info.value.__cause__ is caught.value
+
+
+def test_release_ollama_unloads_with_keep_alive_zero(monkeypatch):
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs["json"]))
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(ollama_scorer.httpx, "post", fake_post)
+
+    release_ollama(BASE_URL + "/", MODEL)
+
+    assert calls == [(f"{BASE_URL}/api/generate", {"model": MODEL, "keep_alive": 0})]
+
+
+def test_release_ollama_ignores_unreachable_server(monkeypatch):
+    def fake_post(url, **kwargs):
+        raise httpx.ConnectError("rechazada")
+
+    monkeypatch.setattr(ollama_scorer.httpx, "post", fake_post)
+
+    release_ollama(BASE_URL, MODEL)
