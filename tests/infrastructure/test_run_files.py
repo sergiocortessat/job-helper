@@ -4,7 +4,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from job_helper.application.results import RunRecord, TopPosition
+from job_helper.application.daily_result import TopPosition
+from job_helper.application.run_record import RunRecord
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 
 AT = datetime(2026, 12, 3, 9, 30, tzinfo=UTC)

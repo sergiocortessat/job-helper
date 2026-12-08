@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from job_helper.application.daily_steps import similar_marked_offers
-from job_helper.application.results import RelatedOffer
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.semantic_memory import (
     EMBEDDING_MODEL,

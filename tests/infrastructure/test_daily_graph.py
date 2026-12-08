@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from job_helper.application.results import RelatedOffer, RunWarning, SearchResult
+from job_helper.application.daily_result import RunWarning, SearchResult
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, SubScores
 from job_helper.infrastructure.daily_graph import build_daily_graph, run_daily_graph

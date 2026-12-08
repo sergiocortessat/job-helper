@@ -2,13 +2,8 @@
 
 from pathlib import Path
 
-from job_helper.application.results import (
-    UNCITED_MARK,
-    DailyResult,
-    ShortlistEntry,
-    similar_line,
-    warning_lines,
-)
+from job_helper.application.daily_result import DailyResult, ShortlistEntry
+from job_helper.application.messages import UNCITED_MARK, similar_line, warning_lines
 from job_helper.domain.models import SCORE_NAMES
 
 _SCORE_LABELS: dict[str, str] = {

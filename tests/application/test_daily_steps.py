@@ -5,6 +5,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+from job_helper.application.daily_result import (
+    CardOrigin,
+    DailyResult,
+    Discard,
+    RunWarning,
+    ScoreFailure,
+    TopPosition,
+)
 from job_helper.application.daily_steps import (
     MARKED_STATES,
     MAX_SIMILAR,
@@ -17,16 +25,8 @@ from job_helper.application.daily_steps import (
     similar_marked_offers,
     to_ranked,
 )
-from job_helper.application.results import (
-    CardOrigin,
-    DailyResult,
-    Discard,
-    RelatedOffer,
-    RunWarning,
-    ScoreFailure,
-    TopPosition,
-    warning_lines,
-)
+from job_helper.application.messages import warning_lines
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.models import JobPosting, RankedJob, SubScores
 

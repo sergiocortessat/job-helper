@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from job_helper.application.results import RunRecord
+from job_helper.application.run_record import RunRecord
 
 
 @dataclass(frozen=True)

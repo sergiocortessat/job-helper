@@ -5,18 +5,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from job_helper.application.ports import SeenStore, SemanticMemory
-from job_helper.application.results import (
+from job_helper.application.daily_result import (
     CardOrigin,
     DailyResult,
     Discard,
-    RelatedOffer,
-    RunRecord,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
     TopPosition,
 )
+from job_helper.application.offer_results import RelatedOffer
+from job_helper.application.ports import SeenStore, SemanticMemory
+from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.exclusions import find_exclusion
 from job_helper.domain.models import SCORE_NAMES, JobPosting, OfferState, RankedJob, SubScores

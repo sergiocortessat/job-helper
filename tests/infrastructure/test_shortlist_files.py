@@ -3,15 +3,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from job_helper.application.results import (
-    UNCITED_MARK,
+from job_helper.application.daily_result import (
     DailyResult,
     Discard,
-    RelatedOffer,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
 )
+from job_helper.application.messages import UNCITED_MARK
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 
 SCORES = {

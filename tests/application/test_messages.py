@@ -1,7 +1,7 @@
 import pytest
 
-from job_helper.application.results import SCORE_NAMES, RelatedOffer, similar_line
-from job_helper.domain import models
+from job_helper.application.messages import similar_line
+from job_helper.application.offer_results import RelatedOffer
 
 
 def test_similar_line_for_applied_offer():
@@ -27,7 +27,3 @@ def test_similar_line_with_other_state_fails_with_key_error():
     similar = RelatedOffer(job_id="4", title="Dev", company="Acme", state="scored", score=0.9)
     with pytest.raises(KeyError):
         similar_line(similar)
-
-
-def test_score_names_reexported_from_domain():
-    assert SCORE_NAMES is models.SCORE_NAMES

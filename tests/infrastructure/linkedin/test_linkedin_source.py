@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 from playwright.sync_api import Error as PlaywrightError
 
+from job_helper.application.daily_result import RunWarning, SearchResult
 from job_helper.application.ports import JobSource
-from job_helper.application.results import RunWarning, SearchResult
 from job_helper.domain.criteria import IntRange, Limits, LongPause, Pacing, ResolvedSearch
 from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
