@@ -26,6 +26,8 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 ## Ejecutar
 
+El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list` y `similar` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`.
+
 | Comando | Qué hace |
 | --- | --- |
 | `uv run job-helper` | Comprueba el entorno y ejecuta el día. |
