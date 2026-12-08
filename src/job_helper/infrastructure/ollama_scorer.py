@@ -101,6 +101,19 @@ def check_ollama(base_url: str, model: str) -> None:
         raise ScorerUnavailableError(base_url, model, "el modelo no está descargado")
 
 
+def release_ollama(base_url: str, model: str) -> None:
+    """Pide a Ollama que saque el modelo de memoria ya (`keep_alive: 0`).
+
+    Sin esto, Ollama lo mantiene cargado unos minutos tras la última llamada. Si Ollama
+    no responde, no hace nada: el modelo se libera solo al acabar ese plazo.
+    """
+    url = f"{base_url.rstrip('/')}/api/generate"
+    try:
+        httpx.post(url, json={"model": model, "keep_alive": 0}, timeout=_TAGS_TIMEOUT_SECONDS)
+    except httpx.HTTPError:
+        return
+
+
 def _with_tag(name: str) -> str:
     return name if ":" in name else f"{name}:latest"
 

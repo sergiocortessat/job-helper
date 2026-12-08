@@ -30,7 +30,12 @@ from job_helper.infrastructure.linkedin.source import LinkedInJobSource
 from job_helper.infrastructure.offer_state_store import (
     OfferStateStoreAdapter,
 )
-from job_helper.infrastructure.ollama_scorer import OllamaScorer, build_ollama_chat, check_ollama
+from job_helper.infrastructure.ollama_scorer import (
+    OllamaScorer,
+    build_ollama_chat,
+    check_ollama,
+    release_ollama,
+)
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
@@ -254,3 +259,4 @@ def run_daily(root: Path | None = None) -> DailyResult:
     finally:
         memory.close()
         store.close()
+        release_ollama(settings.ollama_base_url, settings.ollama_model)
