@@ -6,7 +6,7 @@ from job_helper.application.daily_result import SCORE_NAMES, DailyResult
 from job_helper.application.messages import UNCITED_MARK, similar_line, warning_lines
 from job_helper.application.offer_results import (
     MarkResult,
-    OfferRecord,
+    OfferSummary,
     ReopenResult,
     SimilarOffersResult,
 )
@@ -136,7 +136,7 @@ def discards_markdown(result: DailyResult) -> str:
     return "\n".join(lines)
 
 
-def offers_markdown(records: Sequence[OfferRecord]) -> str:
+def offers_markdown(records: Sequence[OfferSummary]) -> str:
     """Muestra una tabla con id, título, empresa, estado, nota o regla, fecha y URL de cada oferta.
 
     La URL es la guardada o, si no la hay, la de LinkedIn construida con el `job_id`.

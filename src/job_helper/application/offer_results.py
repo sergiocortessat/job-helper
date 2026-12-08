@@ -1,6 +1,7 @@
 """Resultados de las operaciones sobre las ofertas guardadas."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from job_helper.domain.models import OfferRecord, OfferState
@@ -31,10 +32,43 @@ class SimilarOffersResult:
 
 
 @dataclass(frozen=True)
+class OfferSummary:
+    """Una oferta del almacén de estados tal como la ve la presentación.
+
+    Lleva los mismos campos que `OfferRecord`.
+    """
+
+    job_id: str
+    state: OfferState
+    first_seen: datetime
+    marked_at: datetime | None = None
+    score: float | None = None
+    excluded_rule: str | None = None
+    title: str | None = None
+    company: str | None = None
+    url: str | None = None
+
+
+def to_summary(record: OfferRecord) -> OfferSummary:
+    """Copia un `OfferRecord` del almacén a un `OfferSummary`."""
+    return OfferSummary(
+        job_id=record.job_id,
+        state=record.state,
+        first_seen=record.first_seen,
+        marked_at=record.marked_at,
+        score=record.score,
+        excluded_rule=record.excluded_rule,
+        title=record.title,
+        company=record.company,
+        url=record.url,
+    )
+
+
+@dataclass(frozen=True)
 class MarkResult:
     """Resultado de `mark applied|rejected`: el registro y qué pasó con la memoria."""
 
-    record: OfferRecord
+    record: OfferSummary
     memory: Literal["updated", "missing", "unavailable"]
 
 

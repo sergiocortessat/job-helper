@@ -3,9 +3,15 @@
 from datetime import datetime
 
 from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
-from job_helper.application.offer_results import MarkResult, ReopenResult, SimilarOffersResult
+from job_helper.application.offer_results import (
+    MarkResult,
+    OfferSummary,
+    ReopenResult,
+    SimilarOffersResult,
+    to_summary,
+)
 from job_helper.application.ports import OfferStateStore, SemanticMemory
-from job_helper.domain.models import OfferRecord, OfferState
+from job_helper.domain.models import OfferState
 from job_helper.shared.errors import SemanticMemoryError
 
 
@@ -20,7 +26,7 @@ def mark_offer(
 
     Si no estaba en el almacén, la crea. Un fallo de la memoria no deshace el almacén.
     """
-    record = store.mark(job_id, state, at)
+    record = to_summary(store.mark(job_id, state, at))
     try:
         found = memory.set_state(job_id, state)
     except SemanticMemoryError:
@@ -41,9 +47,9 @@ def reopen_offer(store: OfferStateStore, memory: SemanticMemory, job_id: str) ->
     return ReopenResult(job_id, removed, memory_ok=True)
 
 
-def list_offers(store: OfferStateStore, state: OfferState | None = None) -> list[OfferRecord]:
+def list_offers(store: OfferStateStore, state: OfferState | None = None) -> list[OfferSummary]:
     """Ofertas del almacén, filtradas por estado si se da, la más reciente primero."""
-    return store.list_offers(state)
+    return [to_summary(record) for record in store.list_offers(state)]
 
 
 def find_similar_offers(memory: SemanticMemory, job_id: str, *, limit: int) -> SimilarOffersResult:

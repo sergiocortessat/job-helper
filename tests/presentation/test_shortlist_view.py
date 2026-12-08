@@ -11,11 +11,11 @@ from job_helper.application.daily_result import (
 from job_helper.application.messages import UNCITED_MARK
 from job_helper.application.offer_results import (
     MarkResult,
+    OfferSummary,
     RelatedOffer,
     ReopenResult,
     SimilarOffersResult,
 )
-from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -234,7 +234,7 @@ def test_top_shows_job_id() -> None:
     assert rows[1].startswith("| j2 | 2. Python Dev |")
 
 
-def _record(job_id: str = "123", **changes: object) -> OfferRecord:
+def _record(job_id: str = "123", **changes: object) -> OfferSummary:
     values: dict[str, object] = {
         "job_id": job_id,
         "state": "scored",
@@ -244,7 +244,7 @@ def _record(job_id: str = "123", **changes: object) -> OfferRecord:
         "company": "Acme",
     }
     values.update(changes)
-    return OfferRecord(**values)  # type: ignore[arg-type]
+    return OfferSummary(**values)  # type: ignore[arg-type]
 
 
 def test_offers_markdown_empty() -> None:
