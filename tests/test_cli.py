@@ -12,11 +12,11 @@ from job_helper import cli
 from job_helper.application.daily_result import DailyResult, Discard, ShortlistEntry
 from job_helper.application.offer_results import (
     MarkResult,
+    OfferSummary,
     RelatedOffer,
     ReopenResult,
     SimilarOffersResult,
 )
-from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -364,7 +364,7 @@ def test_unknown_argument_exit_2(entry: list[str], tmp_path: Path) -> None:
 # --- Subcomandos `mark` y `list` -------------------------------------------------------------
 
 
-def _record(**changes: object) -> OfferRecord:
+def _record(**changes: object) -> OfferSummary:
     values: dict[str, object] = {
         "job_id": "123",
         "state": "applied",
@@ -374,7 +374,7 @@ def _record(**changes: object) -> OfferRecord:
         "company": "Acme",
     }
     values.update(changes)
-    return OfferRecord(**values)  # type: ignore[arg-type]
+    return OfferSummary(**values)  # type: ignore[arg-type]
 
 
 def _install_offers(
@@ -402,7 +402,7 @@ def _install_offers(
             return ReopenResult("123", True, True)
         return mark(root_arg, "reopen", ref)  # type: ignore[operator]
 
-    def fake_list(root_arg: Path, state: str | None) -> list[OfferRecord]:
+    def fake_list(root_arg: Path, state: str | None) -> list[OfferSummary]:
         calls["list"].append((root_arg, state))
         if listing is None:
             return [_record()]

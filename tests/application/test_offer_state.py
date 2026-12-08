@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 
 from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
-from job_helper.application.offer_results import RelatedOffer
+from job_helper.application.offer_results import RelatedOffer, to_summary
 from job_helper.application.offer_state import (
     find_similar_offers,
     list_offers,
@@ -147,7 +147,7 @@ def test_mark_offer_existing():
     assert result.title == "Backend Engineer"
     assert result.company == "Acme"
     assert result.url == "https://example.com/1"
-    assert store.get("4012345678") == result
+    assert to_summary(store.get("4012345678")) == result
 
 
 def test_mark_offer_rejected_over_applied():
@@ -172,7 +172,7 @@ def test_mark_offer_creates_missing():
     assert result.marked_at == MARKED_AT
     assert result.score is None
     assert result.title is None
-    assert store.get("4012345678") == result
+    assert to_summary(store.get("4012345678")) == result
 
 
 def test_reopen_offer():
