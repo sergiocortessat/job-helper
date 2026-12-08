@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Literal
 
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState
+from job_helper.shared.text import truncated_similarity
 
 UNCITED_MARK = "sin cita de la oferta"
 
@@ -176,6 +177,15 @@ def warning_lines(warnings: Sequence[RunWarning]) -> list[str]:
             line += " (puede que no haya ofertas o que LinkedIn haya cambiado la página)"
         lines.append(line)
     return lines
+
+
+_STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
+
+
+def similar_line(similar: SimilarOffer) -> str:
+    """Línea «Parecida a» de una oferta parecida, sin el guion de lista ni escapes."""
+    state = _STATE_LABELS[similar.state]
+    return f"Parecida a: {similar.title} ({state}, {truncated_similarity(similar.score)})"
 
 
 @dataclass(frozen=True)

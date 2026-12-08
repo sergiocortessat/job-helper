@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from job_helper.application import (
+    SCORE_NAMES,
     UNCITED_MARK,
     DailyResult,
     MarkResult,
@@ -10,20 +11,19 @@ from job_helper.application import (
     ReopenResult,
     SimilarOffersResult,
     offer_url,
+    similar_line,
     warning_lines,
 )
 from job_helper.shared.errors import JobHelperError
 from job_helper.shared.text import truncated_similarity
 
-_SCORE_COLUMNS = (
-    ("stack", "Stack"),
-    ("seniority", "Seniority"),
-    ("workplace_location", "Modalidad y lugar"),
-    ("salary", "Salario"),
-    ("company_size", "Tamaño"),
-)
-
-_STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
+_SCORE_LABELS: dict[str, str] = {
+    "stack": "Stack",
+    "seniority": "Seniority",
+    "workplace_location": "Modalidad y lugar",
+    "salary": "Salario",
+    "company_size": "Tamaño",
+}
 
 
 def _cell(text: object) -> str:
@@ -62,7 +62,7 @@ def shortlist_markdown(result: DailyResult) -> str:
             "Puesto",
             "Empresa",
             "Total",
-            *(label for _, label in _SCORE_COLUMNS),
+            *(_SCORE_LABELS[name] for name in SCORE_NAMES),
             "Enlace",
         ]
         rows = [
@@ -71,7 +71,7 @@ def shortlist_markdown(result: DailyResult) -> str:
                 f"{position}. {_cell(entry.title)}",
                 _cell(entry.company),
                 f"{entry.total:.2f}",
-                *(_score(entry.scores.get(name)) for name, _ in _SCORE_COLUMNS),
+                *(_score(entry.scores.get(name)) for name in SCORE_NAMES),
                 f"[abrir]({entry.url})",
             ]
             for position, entry in enumerate(result.top, start=1)
@@ -85,11 +85,7 @@ def shortlist_markdown(result: DailyResult) -> str:
                 + (f" ({UNCITED_MARK})" if name in entry.uncited else "")
                 for name, reason in entry.reasons.items()
             )
-            lines.extend(
-                f"- Parecida a: {_cell(similar.title)} "
-                f"({_STATE_LABELS[similar.state]}, {truncated_similarity(similar.score)})"
-                for similar in entry.similar
-            )
+            lines.extend(f"- {_cell(similar_line(similar))}" for similar in entry.similar)
     limits = ", ".join(result.limits_reached) if result.limits_reached else "ninguno"
     lines.extend(
         [

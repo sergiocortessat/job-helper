@@ -6,19 +6,18 @@ from job_helper.application.results import (
     UNCITED_MARK,
     DailyResult,
     ShortlistEntry,
+    similar_line,
     warning_lines,
 )
-from job_helper.shared.text import truncated_similarity
+from job_helper.domain.models import SCORE_NAMES
 
-_SCORE_LABELS: tuple[tuple[str, str], ...] = (
-    ("stack", "Stack"),
-    ("seniority", "Seniority"),
-    ("workplace_location", "Modalidad y ubicación"),
-    ("salary", "Salario"),
-    ("company_size", "Tamaño de la empresa"),
-)
-
-_STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
+_SCORE_LABELS: dict[str, str] = {
+    "stack": "Stack",
+    "seniority": "Seniority",
+    "workplace_location": "Modalidad y ubicación",
+    "salary": "Salario",
+    "company_size": "Tamaño de la empresa",
+}
 
 
 class MarkdownShortlistWriter:
@@ -52,18 +51,19 @@ class MarkdownShortlistWriter:
 
 def _entry_lines(entry: ShortlistEntry) -> list[str]:
     lines = [f"### {entry.title} - {entry.company}", "", f"Total: {entry.total:.1f}", ""]
-    for name, label in _SCORE_LABELS:
+    for name in SCORE_NAMES:
+        label = _SCORE_LABELS[name]
         score = entry.scores.get(name)
         shown = "sin dato" if score is None else f"{score:.1f}"
         lines.append(f"- {label}: {shown}")
     lines.append("")
-    for name, label in _SCORE_LABELS:
+    for name in SCORE_NAMES:
+        label = _SCORE_LABELS[name]
         reason = entry.reasons.get(name)
         if reason:
             mark = f" ({UNCITED_MARK})" if name in entry.uncited else ""
             lines.append(f"- {label}: {reason}{mark}")
     for similar in entry.similar:
-        score = truncated_similarity(similar.score)
-        lines.append(f"- Parecida a: {similar.title} ({_STATE_LABELS[similar.state]}, {score})")
+        lines.append(f"- {similar_line(similar)}")
     lines += ["", f"Enlace: {entry.url}", ""]
     return lines

@@ -10,10 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.evidence import is_cited
-from job_helper.domain.models import JobPosting, SubScores
+from job_helper.domain.models import SCORE_NAMES, JobPosting, SubScores
 from job_helper.shared.errors import ErrorDetail, InvalidScoreError, ScorerUnavailableError
 
-_NOTES = ("stack", "seniority", "workplace_location", "salary", "company_size")
 _TAGS_TIMEOUT_SECONDS = 5.0
 
 _SYSTEM_PROMPT = (
@@ -162,7 +161,7 @@ def _to_subscores(posting: JobPosting, raw: object) -> SubScores:
     offer_text = _offer_text(posting)
     uncited = tuple(
         name
-        for name in _NOTES
+        for name in SCORE_NAMES
         if getattr(response, name).score is not None
         and not is_cited(getattr(response, name).evidence, offer_text)
     )
@@ -172,7 +171,7 @@ def _to_subscores(posting: JobPosting, raw: object) -> SubScores:
         workplace_location=response.workplace_location.score,
         salary=response.salary.score,
         company_size=response.company_size.score,
-        reasons={name: getattr(response, name).reason for name in _NOTES},
+        reasons={name: getattr(response, name).reason for name in SCORE_NAMES},
         uncited=uncited,
     )
 
