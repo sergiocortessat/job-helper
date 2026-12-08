@@ -34,6 +34,18 @@ class JobHelperError(Exception):
         return "\n".join(lines)
 
 
+def _details_from(error: ValidationError) -> list[ErrorDetail]:
+    """Un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
+    return [
+        ErrorDetail(
+            field=".".join(str(part) for part in item["loc"]) or None,
+            message=item["msg"],
+            value=item.get("input"),
+        )
+        for item in error.errors(include_url=False)
+    ]
+
+
 class InvalidCriteriaError(JobHelperError):
     """El fichero de criterios no se puede leer o no cumple el esquema."""
 
@@ -49,15 +61,7 @@ class InvalidCriteriaError(JobHelperError):
         cls, error: ValidationError, source: str | os.PathLike[str]
     ) -> "InvalidCriteriaError":
         """Crea un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
-        details = [
-            ErrorDetail(
-                field=".".join(str(part) for part in item["loc"]) or None,
-                message=item["msg"],
-                value=item.get("input"),
-            )
-            for item in error.errors(include_url=False)
-        ]
-        return cls(source, details)
+        return cls(source, _details_from(error))
 
 
 class BrowserUnavailableError(JobHelperError):
@@ -189,15 +193,7 @@ class InvalidScoreError(JobHelperError):
     @classmethod
     def from_validation_error(cls, job_id: str, error: ValidationError) -> "InvalidScoreError":
         """Crea un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
-        details = [
-            ErrorDetail(
-                field=".".join(str(part) for part in item["loc"]) or None,
-                message=item["msg"],
-                value=item.get("input"),
-            )
-            for item in error.errors(include_url=False)
-        ]
-        return cls(job_id, details)
+        return cls(job_id, _details_from(error))
 
 
 class InvalidJobRefError(JobHelperError):

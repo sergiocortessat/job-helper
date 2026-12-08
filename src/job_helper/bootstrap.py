@@ -56,6 +56,9 @@ _DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 _DEFAULT_OLLAMA_MODEL = "qwen3.5:9b"
 _DEFAULT_CHROME_CDP_URL = "http://127.0.0.1:9222"
 
+_MEM0_DIR = Path("data") / "mem0"
+_RUN_BLOCK_FILE = Path("data") / "run-block"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -111,7 +114,7 @@ def _run_block_problem(info: RunBlockInfo) -> str:
 def check_environment(root: Path) -> list[str]:
     """Devuelve los problemas de arranque; la lista vacía significa que todo está listo."""
     problems: list[str] = []
-    blocked = FileRunBlock(root / "data" / "run-block").read()
+    blocked = FileRunBlock(root / _RUN_BLOCK_FILE).read()
     if blocked is not None:
         problems.append(_run_block_problem(blocked))
     if not (root / "config" / "profile.md").is_file():
@@ -136,6 +139,10 @@ def check_environment(root: Path) -> list[str]:
     return problems
 
 
+def _open_memory(root: Path, settings: Settings) -> Mem0SemanticMemory:
+    return Mem0SemanticMemory(root / _MEM0_DIR, settings.ollama_base_url, settings.ollama_model)
+
+
 def open_offer_store(root: Path) -> OfferStateStoreAdapter:
     """Abre el almacén de estado de las ofertas, `data/offer-state.sqlite`."""
     return OfferStateStoreAdapter(root / "data" / "offer-state.sqlite")
@@ -152,9 +159,7 @@ def mark_offer(
     Con `reopen` la borra de las dos. La memoria se crea sin abrirse hasta que se usa.
     """
     settings = load_settings(root)
-    memory = Mem0SemanticMemory(
-        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
-    )
+    memory = _open_memory(root, settings)
     store = open_offer_store(root)
     try:
         if action == "reopen":
@@ -183,9 +188,7 @@ def list_offers(root: Path, state: OfferState | None = None) -> list[OfferRecord
 def similar_offers(root: Path, ref: str, limit: int = 10) -> SimilarOffersResult:
     """Ofertas guardadas en la memoria parecidas a la dada. No abre el almacén de estados."""
     settings = load_settings(root)
-    memory = Mem0SemanticMemory(
-        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
-    )
+    memory = _open_memory(root, settings)
     try:
         return offer_state.find_similar_offers(memory, ref, limit=limit)
     finally:
@@ -201,7 +204,7 @@ def run_in_worker[T](fn: Callable[[], T]) -> T:
 def run_daily(root: Path | None = None) -> DailyResult:
     """Ensambla las dependencias y ejecuta la búsqueda del día."""
     root = root if root is not None else find_project_root()
-    blocked = FileRunBlock(root / "data" / "run-block").read()
+    blocked = FileRunBlock(root / _RUN_BLOCK_FILE).read()
     if blocked is not None:
         raise RunBlockedError(blocked.signal or "unknown", already_blocked=True)
     settings = load_settings(root)
@@ -225,11 +228,9 @@ def run_daily(root: Path | None = None) -> DailyResult:
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
     )
-    memory = Mem0SemanticMemory(
-        root / "data" / "mem0", settings.ollama_base_url, settings.ollama_model
-    )
+    memory = _open_memory(root, settings)
     run_log = JsonlRunLog(root / "data" / "runs.jsonl")
-    run_block = FileRunBlock(root / "data" / "run-block")
+    run_block = FileRunBlock(root / _RUN_BLOCK_FILE)
     run_at = datetime.now().astimezone()
 
     def work() -> DailyResult:

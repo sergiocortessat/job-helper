@@ -1,10 +1,10 @@
-from job_helper.domain.evidence import is_cited, normalize
+from job_helper.domain.evidence import is_cited, squash_spaces
 
 OFFER = "Construirás APIs con FastAPI\ny PostgreSQL.  Salario 40.000 EUR"
 
 
-def test_normalize_lowercases_and_collapses_spaces():
-    assert normalize("  Hola \n\t MUNDO  ") == "hola mundo"
+def test_squash_spaces_lowercases_and_collapses_spaces():
+    assert squash_spaces("  Hola \n\t MUNDO  ") == "hola mundo"
 
 
 def test_is_cited_normalizes():
