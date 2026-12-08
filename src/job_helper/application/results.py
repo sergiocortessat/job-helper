@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
+# Reexportado a propósito: la presentación toma SCORE_NAMES de aquí sin importar `domain`.
+from job_helper.domain.models import SCORE_NAMES as SCORE_NAMES
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState
 from job_helper.shared.text import truncated_similarity
 

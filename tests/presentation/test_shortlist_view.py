@@ -1,16 +1,19 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from job_helper.application import DailyResult, MarkResult, OfferRecord, ReopenResult
 from job_helper.application.results import (
     UNCITED_MARK,
+    DailyResult,
     Discard,
+    MarkResult,
     RelatedOffer,
+    ReopenResult,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
     SimilarOffersResult,
 )
+from job_helper.domain.models import OfferRecord
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,

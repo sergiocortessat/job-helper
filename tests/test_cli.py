@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from job_helper import cli
-from job_helper.application import DailyResult
 from job_helper.application.results import (
+    DailyResult,
     Discard,
     MarkResult,
     RelatedOffer,
