@@ -37,7 +37,7 @@ El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los su
 | `uv run job-helper similar REF [--limit N]` | Lista las ofertas de la memoria parecidas a una guardada. |
 | `uv run jupyter lab notebooks/daily.ipynb` | Abre el notebook que ejecuta el día. |
 
-`--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en `docs/USAGE.md`.
+`--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en [USAGE.md](USAGE.md).
 
 ## Calidad
 

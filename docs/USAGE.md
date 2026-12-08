@@ -70,7 +70,7 @@ La salida del comando va a la salida estándar; el uso ante un argumento descono
 
 ## Marcar y listar ofertas
 
-El histórico guarda el estado de cada oferta (ver «Histórico»). Dos subcomandos lo leen y lo cambian sin lanzar el día: no comprueban el entorno ni se conectan a Chrome, a LinkedIn ni a Ollama. El id de cada oferta es la columna «ID» del top.
+El histórico guarda el estado de cada oferta (ver «Histórico»). Dos subcomandos lo leen y lo cambian sin lanzar el día: no comprueban el entorno ni se conectan a Chrome ni a LinkedIn. `mark` usa Ollama solo para actualizar la memoria semántica. El id de cada oferta es la columna «ID» del top.
 
 ```bash
 uv run job-helper mark applied 4012345678
@@ -104,7 +104,7 @@ uv run job-helper similar https://www.linkedin.com/jobs/view/backend-python-4012
 - `REF` es el id numérico o una URL de LinkedIn, igual que en `mark`. La búsqueda parte del texto guardado de la oferta y entra cualquier oferta de la memoria, sea cual sea su estado; no incluye la propia oferta.
 - La tabla tiene las columnas `Parecido` (truncado a dos decimales y con coma decimal: 0,798 se muestra «0,79»), `ID`, `Título`, `Empresa`, `Estado` y `URL`, de mayor a menor parecido. Debajo, la línea «Umbral de «Parecida a»: 0,80 (esta búsqueda no lo aplica).» recuerda el umbral que usa el día.
 - `--limit N` fija cuántas ofertas lista, de 1 a 50 (por defecto 10). `--plain` imprime el markdown tal cual.
-- Si la oferta no está en la memoria, el comando dice «La oferta <id> no está en la memoria.»; si está sola, dice «No hay otras ofertas guardadas en la memoria parecidas a <id>.».
+- Si la oferta no está en la memoria, el comando dice «La oferta  no está en la memoria.»; si está sola, dice «No hay otras ofertas guardadas en la memoria parecidas a .».
 
 | Código | Cuándo |
 | --- | --- |
@@ -114,39 +114,37 @@ uv run job-helper similar https://www.linkedin.com/jobs/view/backend-python-4012
 
 ## Qué hace el día
 
-El día lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si el modelo devuelve `salary` null porque no encuentra cifra ni rango en `salary_text` ni en la descripción, la nota de salario queda fuera del total. Los pasos y las capas están en [ARCHITECTURE.md](ARCHITECTURE.md).
+El día lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones, abre las que quedan, puntúa cada una con el modelo y ordena el top según `rubric.weights` y `thresholds`. Si el modelo no encuentra cifra de salario, esa nota queda fuera del total. Los pasos y las capas están en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Resultado
 
-Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos (con la marca « (sin cita de la oferta)» en las notas sin cita y una línea «Parecida a: <título> (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido truncado a dos decimales por oferta parecida) y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, empieza con el bloque `### Avisos`. Sigue, por cada oferta del top, con el título, la empresa, el total, las 5 notas, los motivos y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
 
-El resumen del notebook y del comando incluye la línea «Candidatas sin abrir por el límite»: las candidatas que quedaron sin abrir al llegar a `limits.max_jobs_opened`. Con el top no vacío añade la sección «Posición en LinkedIn», con una línea por oferta del top: su posición entre las tarjetas de la búsqueda de LinkedIn y el texto de la búsqueda. Si la oferta salió en varias búsquedas, cuenta la primera aparición. Las tarjetas rotas ocupan posición.
+El resumen del notebook y del comando añade las candidatas que quedaron sin abrir por `limits.max_jobs_opened` y, con el top no vacío, la sección «Posición en LinkedIn»: para cada oferta del top, su posición en la búsqueda donde salió primero.
 
 ### Marca «sin cita de la oferta»
 
-El modelo justifica cada nota con una cita que copia de la oferta. La herramienta comprueba que esa cita aparece literal en los campos de la oferta con valor (título, empresa, descripción y demás), sea la línea `nombre: valor`, el valor solo o un trozo de la descripción, sin distinguir mayúsculas ni espacios. Si falta o no aparece, el motivo de esa nota sale con « (sin cita de la oferta)», en el fichero de la shortlist y en el notebook. La marca no cambia la nota ni el total: avisa de que el motivo no se apoya en el texto de la oferta y puede ser una suposición del modelo.
+El modelo justifica cada nota con una cita que copia de la oferta, y la herramienta comprueba que aparece literal en ella, sin distinguir mayúsculas ni espacios. Si no aparece, el motivo de esa nota sale con « (sin cita de la oferta)», en el fichero de la shortlist y en el notebook. La marca no cambia la nota ni el total: avisa de que el motivo no se apoya en el texto de la oferta y puede ser una suposición del modelo.
 
-Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte de la nota. Si la marca sale en muchas notas, el modelo sigue mal la instrucción de citar; revisa `OLLAMA_MODEL`. La nota de salario sin cita porque la oferta no trae cifra no se marca.
-
-El modelo puntúa con un tope de 1500 tokens de respuesta: si lo supera, esa oferta cuenta como fallo de puntuación (`INVALID_SCORE`) y el día sigue con las demás. Al terminar el día, con éxito o con error, la herramienta pide a Ollama que saque el modelo de memoria (`keep_alive: 0`), así la RAM queda libre al momento y no a los 5 minutos.
+Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte de la nota. Si la marca sale en muchas notas, el modelo sigue mal la instrucción de citar; revisa `OLLAMA_MODEL`. La nota de salario sin cifra en la oferta no se marca.
 
 ### Registro de ejecuciones
 
-`data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas, con las claves `started_at`, `finished_at`, `pages` (URLs visitadas en orden, sin query ni fragmento), `limits` (los tres topes de `limits`), `limits_reached`, `signal` (la señal de riesgo, o `null`), `outcome`, `error_code` (el código del error, o `null`), `unopened_by_limit` (`null` si la ejecución no llegó a medirlas) y `top` (una entrada por oferta con `job_id`, `position` y `search`). `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró y `error_code` es `RUN_BLOCKED`) o `error` (otro error del proyecto, con su código, o `UNEXPECTED` si no lo era; `LOGIN_REQUIRED` queda aquí). `data/` no va a git.
+`data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas. Su campo `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró) o `error` (otro error, con su código en `error_code`; `LOGIN_REQUIRED` queda aquí). El resto de campos están en [ARCHITECTURE.md](ARCHITECTURE.md). `data/` no va a git.
 
 ### Histórico
 
-`data/offer-state.sqlite` guarda el estado de cada oferta, una por `job_id`. Los estados son `seen` (vista, sin puntuación ni regla: ningún flujo del día la escribe, pero es un estado válido), `discarded` (descartada por una regla), `scored` (puntuada), `applied` y `rejected` (marcadas por la persona con `job-helper mark`). Cada oferta guarda su estado, `first_seen`, `marked_at` (solo si la marcó la persona), la nota total o la regla de descarte, y el título, la empresa y la URL cuando se conocen. El día salta, antes de abrirla, cualquier oferta con estado, sea cual sea. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
+`data/offer-state.sqlite` guarda el estado de cada oferta: `discarded` (descartada por una regla), `scored` (puntuada), `applied` y `rejected` (marcadas por ti con `job-helper mark`) y `seen`, un estado válido que ningún flujo del día escribe. El día salta, antes de abrirla, cualquier oferta con estado. Las ofertas que no se llegaron a abrir por un límite, las saltadas por oferta rota y las que el modelo no pudo puntuar no se guardan y pueden salir otro día.
 
 ### Memoria semántica
 
-El día recuerda las ofertas que ya aplicaste o rechazaste y marca en «Motivos» las nuevas que se parecen a alguna. Usa Mem0 con Qdrant en fichero y los embeddings de `nomic-embed-text` en tu Ollama, todo local; la telemetría de Mem0 está apagada y no se llama a ningún LLM. Los datos van a `data/mem0` (fuera de git). Los detalles de la implementación están en [ARCHITECTURE.md](ARCHITECTURE.md#memoria-semántica).
+El día recuerda las ofertas que ya aplicaste o rechazaste y marca en «Motivos» las nuevas que se parecen a alguna con una línea «Parecida a: X (aplicada, 0,81)» o «(rechazada, 0,81)». Todo es local: Mem0 con Qdrant en fichero y los embeddings de `nomic-embed-text` en tu Ollama. Los datos van a `data/mem0`, fuera de git. Los detalles están en [ARCHITECTURE.md](ARCHITECTURE.md#memoria-semántica).
 
-- Guarda cada oferta que el modelo puntúa, como `scored`: título, empresa y la descripción recortada a 2.000 caracteres, con `job_id`, estado y fecha. No guarda las descartadas ni las que fallan al puntuar.
-- Al puntuar, busca antes de guardar entre las ofertas `applied` y `rejected`. Con similitud de 0,8 o más, añade a «Motivos» de esa oferta del top una línea «Parecida a: X (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido truncado a dos decimales (no redondeado: 0,798 se muestra «0,79», para que no parezca superar el umbral de 0,8) y coma decimal, hasta 3 por oferta, la más parecida primero. Solo se muestran en el top; una oferta no es parecida a sí misma. El umbral de 0,8 sale de la calibración: con 0,7 todas las ofertas de la misma búsqueda de IA salían parecidas.
-- `job-helper mark applied|rejected` cambia el estado de la oferta en la memoria, y `mark reopen` la borra. Así las aplicadas y rechazadas son las que alimentan «Parecida a».
-- Qdrant en fichero solo admite un proceso a la vez. La memoria se cierra al terminar el día, `mark` y `similar`, así que `data/mem0` queda libre para otro proceso. Con el día en marcha, `mark` avisa y no actualiza la memoria, y `similar` sale con el error `SEMANTIC_MEMORY_UNAVAILABLE` (código `1`). `mark` crea la memoria sin abrirla hasta que la usa, `similar` la abre para buscar y la cierra al terminar, y `list` no la toca.
-- Si la memoria falla durante el día, el día sigue: el resultado lleva un aviso «Memoria semántica no disponible» en el bloque «Avisos», una sola vez, y el resto de la ejecución no la usa.
+- Guarda cada oferta que el modelo puntúa, como `scored`. No guarda las descartadas ni las que fallan al puntuar.
+- Al puntuar, busca antes de guardar entre las `applied` y `rejected`. Con similitud de 0,8 o más añade la línea «Parecida a», hasta 3 por oferta y la más parecida primero. El umbral de 0,8 sale de la calibración: con 0,7 todas las ofertas de la misma búsqueda de IA salían parecidas.
+- `job-helper mark applied|rejected` cambia el estado de la oferta en la memoria, y `mark reopen` la borra. Así las aplicadas y rechazadas alimentan «Parecida a».
+- Qdrant en fichero solo admite un proceso a la vez: con el día en marcha, `mark` avisa y no actualiza la memoria, y `similar` sale con `SEMANTIC_MEMORY_UNAVAILABLE` (código `1`).
+- Si la memoria falla durante el día, el día sigue: el resultado lleva un aviso «Memoria semántica no disponible» en «Avisos», una sola vez, y el resto de la ejecución no la usa.
 
 ### Límites
 
