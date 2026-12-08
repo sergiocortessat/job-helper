@@ -12,7 +12,7 @@ from job_helper.application.daily_steps import (
     finish,
     full_exclusion,
     new_cards,
-    similar_offers,
+    similar_marked_offers,
     to_ranked,
 )
 from job_helper.application.ports import (
@@ -28,9 +28,9 @@ from job_helper.application.results import (
     CardOrigin,
     DailyResult,
     Discard,
+    RelatedOffer,
     RunWarning,
     ScoreFailure,
-    SimilarOffer,
 )
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, RankedJob
@@ -59,7 +59,7 @@ class DailyState(TypedDict):
     warnings: list[RunWarning]
     origins: dict[str, CardOrigin]
     unopened: int
-    similar: dict[str, tuple[SimilarOffer, ...]]
+    similar: dict[str, tuple[RelatedOffer, ...]]
     result: DailyResult | None
 
 
@@ -180,7 +180,7 @@ def build_daily_graph(
         ranked: list[RankedJob] = []
         failures: list[ScoreFailure] = []
         warnings = list(state["warnings"])
-        similar: dict[str, tuple[SimilarOffer, ...]] = {}
+        similar: dict[str, tuple[RelatedOffer, ...]] = {}
         active = memory
         for posting in state["opened"]:
             try:
@@ -192,7 +192,7 @@ def build_daily_graph(
             if active is None:
                 continue
             try:
-                found = similar_offers(posting, active)
+                found = similar_marked_offers(posting, active)
                 active.add(posting, "scored", run_at)
             except SemanticMemoryError as error:
                 warnings.append(RunWarning("memory_unavailable", str(error.args[0]), ()))

@@ -7,10 +7,10 @@ from job_helper.application.results import (
     UNCITED_MARK,
     DailyResult,
     Discard,
+    RelatedOffer,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
-    SimilarOffer,
 )
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 
@@ -173,8 +173,8 @@ def test_writer_warnings_block_only_with_warnings(tmp_path):
 
 def test_entry_lists_similar_offer(tmp_path):
     similar = (
-        SimilarOffer("9", "Backend Python previo", "Acme", "applied", 0.91),
-        SimilarOffer("8", "Dev Go", "Beta", "rejected", 0.75),
+        RelatedOffer("9", "Backend Python previo", "Acme", "applied", 0.91),
+        RelatedOffer("8", "Dev Go", "Beta", "rejected", 0.75),
     )
     base = entry()
     with_similar = type(base)(**{**base.__dict__, "similar": similar})
@@ -191,9 +191,9 @@ def test_entry_lists_similar_offer(tmp_path):
 
 def test_similar_line_shows_score_with_decimal_comma(tmp_path):
     similar = (
-        SimilarOffer("1", "Uno", "Acme", "applied", 0.81),
-        SimilarOffer("2", "Dos", "Acme", "rejected", 0.8),
-        SimilarOffer("3", "Tres", "Acme", "applied", 0.8149),
+        RelatedOffer("1", "Uno", "Acme", "applied", 0.81),
+        RelatedOffer("2", "Dos", "Acme", "rejected", 0.8),
+        RelatedOffer("3", "Tres", "Acme", "applied", 0.8149),
     )
     base = entry()
     with_similar = type(base)(**{**base.__dict__, "similar": similar})
@@ -211,9 +211,9 @@ def test_similar_line_shows_score_with_decimal_comma(tmp_path):
 
 def test_similar_line_truncates_score(tmp_path):
     similar = (
-        SimilarOffer("1", "Uno", "Acme", "applied", 0.798),
-        SimilarOffer("2", "Dos", "Acme", "rejected", 0.999),
-        SimilarOffer("3", "Tres", "Acme", "applied", 0.80999999),
+        RelatedOffer("1", "Uno", "Acme", "applied", 0.798),
+        RelatedOffer("2", "Dos", "Acme", "rejected", 0.999),
+        RelatedOffer("3", "Tres", "Acme", "applied", 0.80999999),
     )
     base = entry()
     with_similar = type(base)(**{**base.__dict__, "similar": similar})

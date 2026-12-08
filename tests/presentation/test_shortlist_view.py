@@ -9,7 +9,6 @@ from job_helper.application.results import (
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
-    SimilarOffer,
     SimilarOffersResult,
 )
 from job_helper.presentation.shortlist_view import (
@@ -308,8 +307,8 @@ def test_reopen_markdown_removed_and_missing() -> None:
 
 def test_motivos_show_similar_offer() -> None:
     similar = (
-        SimilarOffer("9", "Backend previo", "Acme", "applied", 0.9),
-        SimilarOffer("8", "Dev | Go", "Beta", "rejected", 0.8),
+        RelatedOffer("9", "Backend previo", "Acme", "applied", 0.9),
+        RelatedOffer("8", "Dev | Go", "Beta", "rejected", 0.8),
     )
     entry = replace(_entry(1), similar=similar)
 
@@ -322,9 +321,9 @@ def test_motivos_show_similar_offer() -> None:
 
 def test_similar_line_shows_score_with_decimal_comma() -> None:
     similar = (
-        SimilarOffer("1", "Uno", "Acme", "applied", 0.81),
-        SimilarOffer("2", "Dos", "Acme", "rejected", 0.8),
-        SimilarOffer("3", "Tres", "Acme", "applied", 0.8149),
+        RelatedOffer("1", "Uno", "Acme", "applied", 0.81),
+        RelatedOffer("2", "Dos", "Acme", "rejected", 0.8),
+        RelatedOffer("3", "Tres", "Acme", "applied", 0.8149),
     )
     entry = replace(_entry(1), similar=similar)
 
@@ -338,8 +337,8 @@ def test_similar_line_shows_score_with_decimal_comma() -> None:
 
 def test_similarity_is_truncated_not_rounded() -> None:
     similar = (
-        SimilarOffer("1", "Uno", "Acme", "applied", 0.798),
-        SimilarOffer("2", "Dos", "Acme", "applied", 0.999),
+        RelatedOffer("1", "Uno", "Acme", "applied", 0.798),
+        RelatedOffer("2", "Dos", "Acme", "applied", 0.999),
     )
     entry = replace(_entry(1), similar=similar)
     result = SimilarOffersResult(

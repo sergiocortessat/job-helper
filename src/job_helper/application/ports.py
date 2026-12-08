@@ -1,5 +1,6 @@
 """Puertos de la aplicación: interfaces que implementa la infraestructura."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -8,7 +9,6 @@ from job_helper.application.results import (
     RelatedOffer,
     RunRecord,
     SearchResult,
-    SimilarOffer,
 )
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
@@ -67,10 +67,17 @@ class SemanticMemory(Protocol):
         """Guarda la oferta con su estado y la fecha."""
         ...
 
-    def similar(self, posting: JobPosting, *, limit: int, threshold: float) -> list[SimilarOffer]:
-        """Ofertas `applied` o `rejected` parecidas, de mayor a menor similitud.
+    def similar(
+        self,
+        posting: JobPosting,
+        *,
+        states: Sequence[OfferState],
+        limit: int,
+        threshold: float,
+    ) -> list[RelatedOffer]:
+        """Hasta `limit` ofertas de esos `states`, tal como las da la búsqueda.
 
-        No incluye la propia oferta.
+        La propia oferta puede estar y el orden no está garantizado.
         """
         ...
 

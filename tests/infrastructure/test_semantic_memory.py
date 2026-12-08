@@ -4,6 +4,8 @@ from typing import Any
 
 import pytest
 
+from job_helper.application.daily_steps import similar_marked_offers
+from job_helper.application.results import RelatedOffer
 from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.semantic_memory import (
     EMBEDDING_MODEL,
@@ -96,32 +98,56 @@ def test_add_uses_infer_false_and_metadata(tmp_path):
     }
 
 
-def test_similar_filters_by_state(tmp_path):
+def test_similar_passes_states_limit_and_threshold_to_mem0(tmp_path):
     client = FakeClient([hit("2", "applied", 0.9)])
-    make_memory(tmp_path, client).similar(make_posting(), limit=3, threshold=0.7)
+    make_memory(tmp_path, client).similar(
+        make_posting(), states=("applied", "rejected"), limit=3, threshold=0.7
+    )
 
     ((args, kwargs),) = client.named("search")
+    assert args[0].split("\n")[:2] == ["Ingeniero de datos", "Acme"]
+    assert kwargs["top_k"] == 3
     assert kwargs["filters"] == {"user_id": USER_ID, "state": {"in": ["applied", "rejected"]}}
     assert kwargs["threshold"] == 0.7
 
 
-def test_similar_excludes_own_job_id_and_respects_limit(tmp_path):
+def test_similar_returns_mem0_results_unchanged(tmp_path):
     client = FakeClient(
         [
-            hit("1", "applied", 0.99),
             hit("2", "applied", 0.8, title="Dos"),
+            hit("1", "applied", 0.99),
             hit("3", "rejected", 0.95, title="Tres"),
             hit("4", "applied", 0.75),
             hit("5", "applied", 0.71),
         ]
     )
-    result = make_memory(tmp_path, client).similar(make_posting("1"), limit=2, threshold=0.7)
+    result = make_memory(tmp_path, client).similar(
+        make_posting("1"), states=("applied", "rejected"), limit=2, threshold=0.7
+    )
 
-    assert [offer.job_id for offer in result] == ["3", "2"]
-    assert result[0].title == "Tres"
-    assert result[0].company == "Beta"
-    assert result[0].state == "rejected"
-    assert result[0].score == 0.95
+    assert [offer.job_id for offer in result] == ["2", "1", "3", "4", "5"]
+    assert result[0] == RelatedOffer("2", "Dos", "Beta", "applied", 0.8)
+    assert result[2] == RelatedOffer("3", "Tres", "Beta", "rejected", 0.95)
+
+
+def test_similar_maps_any_state(tmp_path):
+    client = FakeClient([hit("2", "scored", 0.9)])
+    result = make_memory(tmp_path, client).similar(
+        make_posting(), states=("scored",), limit=3, threshold=0.7
+    )
+
+    assert [offer.state for offer in result] == ["scored"]
+
+
+def test_similar_marked_offers_searches_mem0_as_before(tmp_path):
+    client = FakeClient([hit("2", "applied", 0.9)])
+    found = similar_marked_offers(make_posting(), make_memory(tmp_path, client))
+
+    ((_, kwargs),) = client.named("search")
+    assert kwargs["top_k"] == 4
+    assert kwargs["filters"] == {"user_id": USER_ID, "state": {"in": ["applied", "rejected"]}}
+    assert kwargs["threshold"] == 0.8
+    assert [offer.job_id for offer in found] == ["2"]
 
 
 def test_set_state_updates_metadata(tmp_path):
@@ -160,7 +186,9 @@ def test_client_error_becomes_semantic_memory_error(tmp_path, operation):
     memory = make_memory(tmp_path, client)
     calls = {
         "add": lambda: memory.add(make_posting(), "scored", SAVED_AT),
-        "similar": lambda: memory.similar(make_posting(), limit=3, threshold=0.7),
+        "similar": lambda: memory.similar(
+            make_posting(), states=("applied",), limit=3, threshold=0.7
+        ),
         "set_state": lambda: memory.set_state("1", "applied"),
         "remove": lambda: memory.remove("1"),
     }

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from job_helper.application.results import RunWarning, SearchResult, SimilarOffer
+from job_helper.application.results import RelatedOffer, RunWarning, SearchResult
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, SubScores
 from job_helper.infrastructure.daily_graph import build_daily_graph, run_daily_graph
@@ -658,7 +658,7 @@ class FakeSemanticMemory:
         self._check(f"add:{posting.job_id}")
         self.added.append((posting.job_id, state, saved_at))
 
-    def similar(self, posting, *, limit, threshold):
+    def similar(self, posting, *, states, limit, threshold):
         self._check(f"similar:{posting.job_id}")
         return list(self.seeded)
 
@@ -692,7 +692,7 @@ def run_with_memory(source, memory, scorer=None):
     return result, writer
 
 
-APPLIED = SimilarOffer("old", "Backend Python previo", "Acme", "applied", 0.9)
+APPLIED = RelatedOffer("old", "Backend Python previo", "Acme", "applied", 0.9)
 
 
 def test_score_stores_scored_offer_in_memory():
