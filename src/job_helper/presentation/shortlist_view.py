@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 
-from job_helper.application import (
+from job_helper.application.offer_state import offer_url
+from job_helper.application.results import (
     SCORE_NAMES,
     UNCITED_MARK,
     DailyResult,
@@ -10,7 +11,6 @@ from job_helper.application import (
     OfferRecord,
     ReopenResult,
     SimilarOffersResult,
-    offer_url,
     similar_line,
     warning_lines,
 )

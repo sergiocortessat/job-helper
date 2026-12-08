@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LINT_IMPORTS = Path(sys.executable).parent / "lint-imports"
+APPLICATION_DIR = ROOT / "src" / "job_helper" / "application"
 
 LAYERS = ["(presentation) | (infrastructure)", "(application)", "(domain)", "(shared)"]
 FORBIDDEN_SOURCES = {"domain", "application", "presentation", "shared"}
@@ -26,8 +28,27 @@ def importlinter_config() -> dict:
         return tomllib.load(file)["tool"]["importlinter"]
 
 
-def contracts_by_type() -> dict[str, dict]:
-    return {contract["type"]: contract for contract in importlinter_config()["contracts"]}
+def layers_contract() -> dict:
+    (contract,) = [c for c in importlinter_config()["contracts"] if c["type"] == "layers"]
+    return contract
+
+
+def libraries_contract() -> dict:
+    (contract,) = [
+        c
+        for c in importlinter_config()["contracts"]
+        if c["type"] == "forbidden" and "playwright" in c["forbidden_modules"]
+    ]
+    return contract
+
+
+def presentation_contract() -> dict:
+    (contract,) = [
+        c
+        for c in importlinter_config()["contracts"]
+        if c["type"] == "forbidden" and c["forbidden_modules"] == ["job_helper.domain"]
+    ]
+    return contract
 
 
 def toml_value(value: object) -> str:
@@ -56,29 +77,36 @@ def run_lint_imports(cwd: Path, env: dict[str, str] | None = None) -> subprocess
     )
 
 
-def test_two_contracts_configured():
+def python_files() -> list[Path]:
+    return sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")])
+
+
+def test_three_contracts_configured():
     config = importlinter_config()
     assert config["root_package"] == "job_helper"
     assert config["include_external_packages"] is True
-    assert len(config["contracts"]) == 2
+    assert len(config["contracts"]) == 3
+    assert sorted(c["type"] for c in config["contracts"]) == ["forbidden", "forbidden", "layers"]
 
-    contracts = contracts_by_type()
-    assert set(contracts) == {"layers", "forbidden"}
-
-    layers = contracts["layers"]
+    layers = layers_contract()
     assert layers["containers"] == ["job_helper"]
     assert layers["layers"] == LAYERS
     assert layers["layers"][-1] == "(shared)"
     assert not any("bootstrap" in layer for layer in layers["layers"])
 
-    forbidden = contracts["forbidden"]
-    sources = {source.rsplit(".", 1)[-1] for source in forbidden["source_modules"]}
+    libraries = libraries_contract()
+    sources = {source.rsplit(".", 1)[-1] for source in libraries["source_modules"]}
     assert sources == FORBIDDEN_SOURCES
-    assert set(forbidden["forbidden_modules"]) == FORBIDDEN_LIBRARIES
+    assert set(libraries["forbidden_modules"]) == FORBIDDEN_LIBRARIES
+
+    presentation = presentation_contract()
+    assert presentation["source_modules"] == ["*.presentation"]
+    assert presentation["forbidden_modules"] == ["job_helper.domain"]
+    assert presentation["allow_indirect_imports"] is True
 
     result = run_lint_imports(ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "2 kept, 0 broken" in result.stdout
+    assert "3 kept, 0 broken" in result.stdout
 
 
 def test_violations_break_contracts(tmp_path):
@@ -93,6 +121,9 @@ def test_violations_break_contracts(tmp_path):
     )
     (package / "shared" / "helpers.py").write_text("import job_helper.domain\n", encoding="utf-8")
     (package / "application" / "service.py").write_text("import playwright\n", encoding="utf-8")
+    (package / "presentation" / "view.py").write_text(
+        "import job_helper.domain\n", encoding="utf-8"
+    )
     write_importlinter_toml(tmp_path / "pyproject.toml", importlinter_config())
 
     env = {**os.environ, "PYTHONPATH": str(tmp_path)}
@@ -100,14 +131,38 @@ def test_violations_break_contracts(tmp_path):
 
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
-    assert "0 kept, 2 broken" in output
+    assert "0 kept, 3 broken" in output
     for contract in importlinter_config()["contracts"]:
         assert f"{contract['name']} BROKEN" in output
     assert "job_helper.shared.helpers -> job_helper.domain" in output
     assert "job_helper.domain.model -> job_helper.infrastructure" in output
+    assert "job_helper.presentation.view -> job_helper.domain" in output
 
 
 def test_forbidden_contract_lists_libraries():
-    forbidden = contracts_by_type()["forbidden"]
+    forbidden = libraries_contract()
     assert {"mem0", "qdrant_client"} <= set(forbidden["forbidden_modules"])
     assert set(forbidden["forbidden_modules"]) == FORBIDDEN_LIBRARIES
+
+
+def test_application_package_has_no_reexports():
+    tree = ast.parse((APPLICATION_DIR / "__init__.py").read_text(encoding="utf-8"))
+    assert len(tree.body) == 1
+    assert isinstance(tree.body[0], ast.Expr)
+    assert isinstance(tree.body[0].value, ast.Constant)
+    assert isinstance(tree.body[0].value.value, str)
+
+
+def test_nobody_imports_names_from_application_package():
+    submodules = {path.stem for path in APPLICATION_DIR.glob("*.py") if path.stem != "__init__"}
+    submodules |= {path.name for path in APPLICATION_DIR.iterdir() if path.is_dir()}
+    offenders = []
+    for path in python_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom) or node.module != "job_helper.application":
+                continue
+            for alias in node.names:
+                if alias.name not in submodules:
+                    offenders.append(f"{path.relative_to(ROOT)}:{node.lineno} {alias.name}")
+    assert offenders == []

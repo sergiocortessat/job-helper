@@ -5,7 +5,7 @@ from typing import Any
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from job_helper.application import RunWarning, SearchResult
+from job_helper.application.results import RunWarning, SearchResult
 from job_helper.domain.criteria import Limits, ResolvedSearch
 from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.linkedin.pacing import HumanPacer

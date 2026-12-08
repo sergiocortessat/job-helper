@@ -74,6 +74,15 @@ forbidden_modules = [
     "qdrant_client",
 ]
 
+[[tool.importlinter.contracts]]
+name = "La presentación no importa el dominio"
+type = "forbidden"
+# Origen con comodín por la misma razón que en el contrato anterior. allow_indirect_imports
+# deja que presentation use application, que sí importa domain: solo se prohíbe el import directo.
+source_modules = ["*.presentation"]
+forbidden_modules = ["job_helper.domain"]
+allow_indirect_imports = true
+
 [dependency-groups]
 dev = [
     "import-linter>=2.17",
