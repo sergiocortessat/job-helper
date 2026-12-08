@@ -22,28 +22,46 @@ def find_exclusion(posting: JobPosting, criteria: Criteria) -> Exclusion | None:
     entonces solo en el título.
     """
     exclusions = criteria.exclusions
-    field_rules: tuple[tuple[str, tuple[str | None, ...], list[TermGroup]], ...] = (
-        ("companies", (posting.company,), exclusions.companies),
-        ("title_keywords", (posting.title,), exclusions.title_keywords),
-        ("contract_types", (posting.contract_type,), exclusions.contract_types),
-        ("seniority", (posting.seniority,), exclusions.seniority),
-        ("sectors", (posting.sector,), exclusions.sectors),
-        ("technologies", (posting.title, posting.description), exclusions.technologies),
-        ("description_keywords", (posting.description,), exclusions.description_keywords),
+    excluded = _first_term_exclusion(
+        (
+            ("companies", (posting.company,), exclusions.companies),
+            ("title_keywords", (posting.title,), exclusions.title_keywords),
+            ("contract_types", (posting.contract_type,), exclusions.contract_types),
+            ("seniority", (posting.seniority,), exclusions.seniority),
+            ("sectors", (posting.sector,), exclusions.sectors),
+        )
     )
-    for rule, texts, terms in field_rules:
-        if rule == "technologies":
-            small = _too_small(posting.employee_range, exclusions.min_employees)
-            if small is not None:
-                return Exclusion(rule="min_employees", matched=small)
-        matched = _first_match(texts, terms)
-        if matched is not None:
-            return Exclusion(rule=rule, matched=matched)
+    if excluded is not None:
+        return excluded
+
+    small = _too_small(posting.employee_range, exclusions.min_employees)
+    if small is not None:
+        return Exclusion(rule="min_employees", matched=small)
+
+    excluded = _first_term_exclusion(
+        (
+            ("technologies", (posting.title, posting.description), exclusions.technologies),
+            ("description_keywords", (posting.description,), exclusions.description_keywords),
+        )
+    )
+    if excluded is not None:
+        return excluded
 
     if posting.description is not None:
         language = _required_language(posting.description, criteria.languages.accepted)
         if language is not None:
             return Exclusion(rule="languages", matched=language)
+    return None
+
+
+def _first_term_exclusion(
+    rules: tuple[tuple[str, tuple[str | None, ...], list[TermGroup]], ...],
+) -> Exclusion | None:
+    """Devuelve la `Exclusion` de la primera regla con coincidencia, o `None`."""
+    for rule, texts, terms in rules:
+        matched = _first_match(texts, terms)
+        if matched is not None:
+            return Exclusion(rule=rule, matched=matched)
     return None
 
 

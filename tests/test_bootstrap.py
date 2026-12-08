@@ -138,12 +138,53 @@ def test_check_environment(tmp_path, monkeypatch):
 def test_check_environment_reports_missing_embedding_model(tmp_path, monkeypatch):
     def only_chat_model(url, model):
         if model == "nomic-embed-text":
-            raise ScorerUnavailableError(url, model, "modelo ausente")
+            return "el modelo no está descargado"
+        return None
 
     monkeypatch.setattr(bootstrap, "check_ollama", only_chat_model)
     problems = bootstrap.check_environment(make_project(tmp_path))
+    assert problems == [
+        "No se pudo comprobar el modelo de embeddings nomic-embed-text "
+        "en http://127.0.0.1:11434: el modelo no está descargado"
+    ]
+
+
+def test_check_environment_reports_missing_scoring_model_text(tmp_path, monkeypatch):
+    def only_scoring_model(url, model):
+        if model == "qwen3.5:9b":
+            return "el modelo no está descargado"
+        return None
+
+    monkeypatch.setattr(bootstrap, "check_ollama", only_scoring_model)
+    problems = bootstrap.check_environment(make_project(tmp_path))
     assert len(problems) == 1
-    assert "nomic-embed-text" in problems[0]
+    url = "http://127.0.0.1:11434"
+    expected = f"No se pudo puntuar con qwen3.5:9b en {url}: el modelo no está descargado"
+    assert problems[0].splitlines()[0] == expected
+    assert problems == [
+        str(
+            ScorerUnavailableError(
+                "http://127.0.0.1:11434", "qwen3.5:9b", "el modelo no está descargado"
+            )
+        )
+    ]
+
+
+def test_check_environment_both_models_down_reports_scoring_first(tmp_path, monkeypatch):
+    def down(url, model):
+        return "Ollama no responde: sin conexión"
+
+    monkeypatch.setattr(bootstrap, "check_ollama", down)
+    problems = bootstrap.check_environment(make_project(tmp_path))
+    assert len(problems) == 2
+    assert problems[0].splitlines()[0] == (
+        "No se pudo puntuar con qwen3.5:9b en http://127.0.0.1:11434: "
+        "Ollama no responde: sin conexión"
+    )
+    assert problems[1] == (
+        "No se pudo comprobar el modelo de embeddings nomic-embed-text "
+        "en http://127.0.0.1:11434: Ollama no responde: sin conexión"
+    )
 
 
 def test_check_environment_reports_problems(tmp_path, monkeypatch):
@@ -158,14 +199,22 @@ def test_check_environment_reports_problems(tmp_path, monkeypatch):
 
 def test_check_environment_missing_files_and_ollama_down(tmp_path, monkeypatch):
     def down(url, model):
-        raise ScorerUnavailableError(url, model, "Ollama no responde")
+        return "Ollama no responde: sin conexión"
 
     monkeypatch.setattr(bootstrap, "check_ollama", down)
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     problems = bootstrap.check_environment(tmp_path)
     assert len(problems) == 4
-    assert any("criteria.yaml" in item for item in problems)
-    assert any("Ollama" in item for item in problems)
+    assert problems[0] == "Falta config/profile.md."
+    assert problems[1] == "Falta config/criteria.yaml."
+    assert problems[2].splitlines()[0] == (
+        "No se pudo puntuar con qwen3.5:9b en http://127.0.0.1:11434: "
+        "Ollama no responde: sin conexión"
+    )
+    assert problems[3] == (
+        "No se pudo comprobar el modelo de embeddings nomic-embed-text "
+        "en http://127.0.0.1:11434: Ollama no responde: sin conexión"
+    )
 
 
 def _write_run_block(root: Path, content: str) -> Path:
