@@ -145,6 +145,8 @@ def test_none_fields_skip_rules():
         ("Alemán imprescindible.", "alemán"),
         ("Fluent German required.", "german"),
         ("Backend con FastAPI. Francés nativo obligatorio para el cliente.", "francés"),
+        ("Professional German for client work.", "german"),
+        ("Remote, Germany (GERMAN SPEAKING).", "german"),
     ],
 )
 def test_required_language_excludes(sentence, matched):
@@ -159,11 +161,93 @@ def test_extra_language_does_not_exclude(sentence):
 
 
 @pytest.mark.parametrize(
+    ("sentence", "matched"),
+    [
+        ("Business German needed.", "german"),
+        ("German working proficiency.", "german"),
+        ("French B1 level.", "french"),
+        ("Italian B2.", "italian"),
+        ("Alemán profesional.", "alemán"),
+        ("Francés nivel alto.", "francés"),
+    ],
+)
+def test_new_requirement_marks_exclude(sentence, matched):
+    exclusion = find_exclusion(posting(description=sentence), CRITERIA)
+
+    assert exclusion == Exclusion(rule="languages", matched=matched)
+
+
+@pytest.mark.parametrize(
     "sentence",
-    ["Inglés C1 imprescindible.", "Fluent English required.", "Español nativo obligatorio."],
+    [
+        "German speaking is a plus.",
+        "Professional French is nice to have.",
+        "Alemán profesional deseable.",
+    ],
+)
+def test_new_marks_do_not_beat_extra_marks(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+def test_mixed_accepted_and_rejected_language_excludes_by_the_rejected():
+    description = "English and German business level."
+
+    assert find_exclusion(posting(description=description), CRITERIA) == Exclusion(
+        rule="languages", matched="german"
+    )
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Inglés C1 imprescindible.",
+        "Fluent English required.",
+        "Español nativo obligatorio.",
+        "Professional English.",
+        "English speaking team.",
+    ],
 )
 def test_accepted_language_never_excludes(sentence):
     assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+@pytest.mark.parametrize(
+    "sentence", ["Professional Portuguese.", "Equipo de habla portuguesa profesional."]
+)
+def test_accepted_portuguese_never_excludes(sentence):
+    languages = CRITERIA.languages.model_copy(
+        update={"accepted": ["español", "inglés", "portugués"]}
+    )
+    criteria = CRITERIA.model_copy(update={"languages": languages})
+
+    assert find_exclusion(posting(description=sentence), criteria) is None
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Speaking at conferences.",
+        "Business analytics.",
+        "Business English.",
+        "Speaking skills.",
+        "Business trips to Germany.",
+        "Experience with B1 and B2 tooling.",
+    ],
+)
+def test_marks_without_rejected_language_do_not_exclude(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+@pytest.mark.parametrize(
+    "sentence", ["German code B12.", "German ticket AB1.", "French AB2 and B12."]
+)
+def test_level_codes_need_whole_word(sentence):
+    assert find_exclusion(posting(description=sentence), CRITERIA) is None
+
+
+@pytest.mark.parametrize("description", [None, ""])
+def test_empty_description_does_not_exclude_by_language(description):
+    assert find_exclusion(posting(description=description), CRITERIA) is None
 
 
 def test_accepting_one_name_accepts_both():

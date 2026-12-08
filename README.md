@@ -113,7 +113,7 @@ La `location` de cada búsqueda tiene que ser, sin distinguir mayúsculas ni til
 
 Cada par búsqueda × `geo_id` cuenta como una búsqueda contra `limits.max_searches`; los alias no suman. Una búsqueda cuyo grupo tiene `geo_id: [101282230, 103883259]` cuenta dos. Si el total pasa del límite, la carga falla con un error que dice cuántas búsquedas suman y cuál es el límite.
 
-`languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con marcas como `imprescindible`, `fluent` o `C1`, se descarta. Si solo lo valora como extra (`valorable`, `se valorará`, `plus`), no. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
+`languages.accepted` lista los idiomas que aceptas, por su nombre en español o en inglés (`inglés` vale también por `english`). Una oferta que exige otro idioma, con una de estas marcas de requisito, se descarta: `imprescindible`, `obligatorio`, `nativo`, `fluido`, `fluent`, `required`, `must`, `C1`, `C2`, `professional`, `business`, `working proficiency`, `speaking`, `B1`, `B2`, `profesional` y `nivel alto`. Si solo lo valora como extra, con una de estas marcas, no se descarta: `valorable`, `se valorará`, `plus`, `deseable` y `nice to have`; el extra gana a cualquier marca de requisito. Los idiomas que admite la lista son los del vocabulario de `src/job_helper/domain/languages.py`.
 
 Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con `INVALID_CRITERIA` y un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
 

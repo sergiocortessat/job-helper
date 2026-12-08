@@ -41,6 +41,7 @@ exclusions:
     - [prácticas, internship, intern]
     - [becario, trainee]
     - junior
+  # Busca palabras completas y no entiende negaciones: "no es 100% presencial" descarta.
   description_keywords:
     - [guardias 24/7, on-call 24/7]
     - [turnos rotativos, rotating shifts]
