@@ -3,15 +3,7 @@
 from collections.abc import Iterable
 
 from job_helper.domain.criteria import RubricWeights, Thresholds
-from job_helper.domain.models import RankedJob, SubScores
-
-_SUBSCORE_FIELDS: tuple[str, ...] = (
-    "stack",
-    "seniority",
-    "workplace_location",
-    "salary",
-    "company_size",
-)
+from job_helper.domain.models import SCORE_NAMES, RankedJob, SubScores
 
 
 def weighted_total(subscores: SubScores, weights: RubricWeights) -> float:
@@ -22,7 +14,7 @@ def weighted_total(subscores: SubScores, weights: RubricWeights) -> float:
     """
     weighted_sum = 0.0
     weight_sum = 0
-    for field in _SUBSCORE_FIELDS:
+    for field in SCORE_NAMES:
         score: float | None = getattr(subscores, field)
         if score is None:
             continue

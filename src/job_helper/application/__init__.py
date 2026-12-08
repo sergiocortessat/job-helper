@@ -27,11 +27,13 @@ from job_helper.application.results import (
     SimilarOffer,
     SimilarOffersResult,
     TopPosition,
+    similar_line,
     warning_lines,
 )
-from job_helper.domain.models import OfferRecord
+from job_helper.domain.models import SCORE_NAMES, OfferRecord
 
 __all__ = [
+    "SCORE_NAMES",
     "UNCITED_MARK",
     "OfferRecord",
     "CardOrigin",
@@ -57,5 +59,6 @@ __all__ = [
     "SimilarOffersResult",
     "TopPosition",
     "offer_url",
+    "similar_line",
     "warning_lines",
 ]

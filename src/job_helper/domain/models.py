@@ -5,6 +5,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+SCORE_NAMES: tuple[str, ...] = (
+    "stack",
+    "seniority",
+    "workplace_location",
+    "salary",
+    "company_size",
+)
+
 
 class JobPosting(BaseModel):
     """Una oferta de empleo.

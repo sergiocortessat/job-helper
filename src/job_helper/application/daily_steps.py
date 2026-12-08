@@ -19,17 +19,8 @@ from job_helper.application.results import (
 )
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.exclusions import find_exclusion
-from job_helper.domain.models import JobPosting, RankedJob, SubScores
+from job_helper.domain.models import SCORE_NAMES, JobPosting, RankedJob, SubScores
 from job_helper.domain.rubric import rank, weighted_total
-
-_SCORE_NAMES: tuple[str, ...] = (
-    "stack",
-    "seniority",
-    "workplace_location",
-    "salary",
-    "company_size",
-)
-
 
 SIMILARITY_THRESHOLD = 0.8
 MAX_SIMILAR = 3
@@ -227,7 +218,7 @@ def _entry(
         company=job.posting.company,
         url=job.posting.url,
         total=job.total,
-        scores={name: getattr(job.subscores, name) for name in _SCORE_NAMES},
+        scores={name: getattr(job.subscores, name) for name in SCORE_NAMES},
         reasons=dict(job.subscores.reasons),
         uncited=tuple(job.subscores.uncited),
         position=origin.position,
