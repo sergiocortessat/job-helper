@@ -391,3 +391,61 @@ def test_min_employees_runs_after_sectors_and_before_technologies():
     )
     assert find_exclusion(job, with_minimum(50)) == Exclusion(rule="min_employees", matched="2-10")
     assert find_exclusion(job, with_minimum(None)).rule == "technologies"
+
+
+@pytest.mark.parametrize(
+    ("description", "rule"),
+    [
+        ("Equipo de soporte con turnos rotativos en fin de semana.", "description_keywords"),
+        ("Alemán imprescindible.", "languages"),
+    ],
+    ids=["description_keywords", "languages"],
+)
+def test_min_employees_runs_before_description_and_language_rules(description, rule):
+    job = posting(employee_range="2-10", description=description)
+
+    assert find_exclusion(job, with_minimum(50)) == Exclusion(rule="min_employees", matched="2-10")
+    assert find_exclusion(job, with_minimum(None)).rule == rule
+
+
+def test_nine_rules_fire_in_order_as_each_is_cleared():
+    tech = "Mantenimiento de un monolito FastAPI."
+    shifts = "Turnos rotativos."
+    german = "Alemán imprescindible."
+    job = posting(
+        company="Apuestas Ficticias del Turia S.L.",
+        title="Desarrollador PHP",
+        contract_type="prácticas",
+        seniority="internship",
+        sector="apuestas",
+        employee_range="2-10",
+        description=f"Mantenimiento de un monolito Laravel. {shifts} {german}",
+    )
+    expected = [
+        ("companies", "Apuestas Ficticias del Turia S.L."),
+        ("title_keywords", "PHP"),
+        ("contract_types", "prácticas"),
+        ("seniority", "internship"),
+        ("sectors", "apuestas"),
+        ("min_employees", "2-10"),
+        ("technologies", "Laravel"),
+        ("description_keywords", "turnos rotativos"),
+        ("languages", "alemán"),
+    ]
+    clears = [
+        {"company": BASE["company"]},
+        {"title": "Backend Python"},
+        {"contract_type": BASE["contract_type"]},
+        {"seniority": BASE["seniority"]},
+        {"sector": BASE["sector"]},
+        {"employee_range": None},
+        {"description": f"{tech} {shifts} {german}"},
+        {"description": f"{tech} {german}"},
+        {"description": tech},
+    ]
+
+    for (rule, matched), clear in zip(expected, clears, strict=True):
+        assert find_exclusion(job, with_minimum(50)) == Exclusion(rule=rule, matched=matched)
+        job = job.model_copy(update=clear)
+
+    assert find_exclusion(job, with_minimum(50)) is None

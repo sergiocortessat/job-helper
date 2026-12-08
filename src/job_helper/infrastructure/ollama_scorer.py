@@ -87,17 +87,18 @@ def build_ollama_chat(model: str, base_url: str) -> Any:
     return chat.with_structured_output(ScoreResponse)
 
 
-def check_ollama(base_url: str, model: str) -> None:
-    """Falla con `ScorerUnavailableError` si Ollama no responde o no tiene el modelo."""
+def check_ollama(base_url: str, model: str) -> str | None:
+    """Devuelve el motivo si Ollama no responde o no tiene el modelo, o `None` si todo va bien."""
     url = f"{base_url.rstrip('/')}/api/tags"
     try:
         response = httpx.get(url, timeout=_TAGS_TIMEOUT_SECONDS)
         response.raise_for_status()
         names = {_with_tag(str(item["name"])) for item in response.json().get("models", [])}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise ScorerUnavailableError(base_url, model, f"Ollama no responde: {error}") from error
+        return f"Ollama no responde: {error}"
     if _with_tag(model) not in names:
-        raise ScorerUnavailableError(base_url, model, "el modelo no está descargado")
+        return "el modelo no está descargado"
+    return None
 
 
 def release_ollama(base_url: str, model: str) -> None:

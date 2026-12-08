@@ -360,7 +360,7 @@ def use(monkeypatch, fake):
 def test_check_ollama_passes_when_model_listed(monkeypatch):
     fake = use(monkeypatch, FakeTags({"models": [{"name": MODEL}]}))
 
-    check_ollama(BASE_URL, MODEL)
+    assert check_ollama(BASE_URL, MODEL) is None
 
     assert fake.urls == [f"{BASE_URL}/api/tags"]
 
@@ -368,7 +368,7 @@ def test_check_ollama_passes_when_model_listed(monkeypatch):
 def test_check_ollama_ignores_trailing_slash(monkeypatch):
     fake = use(monkeypatch, FakeTags({"models": [{"name": MODEL}]}))
 
-    check_ollama(BASE_URL + "/", MODEL)
+    assert check_ollama(BASE_URL + "/", MODEL) is None
 
     assert fake.urls == [f"{BASE_URL}/api/tags"]
 
@@ -376,64 +376,56 @@ def test_check_ollama_ignores_trailing_slash(monkeypatch):
 def test_check_ollama_untagged_model_means_latest(monkeypatch):
     use(monkeypatch, FakeTags({"models": [{"name": "llama3:latest"}]}))
 
-    check_ollama(BASE_URL, "llama3")
+    assert check_ollama(BASE_URL, "llama3") is None
 
 
 def test_check_ollama_untagged_listing_means_latest(monkeypatch):
     use(monkeypatch, FakeTags({"models": [{"name": "llama3"}]}))
 
-    check_ollama(BASE_URL, "llama3:latest")
+    assert check_ollama(BASE_URL, "llama3:latest") is None
 
 
 def test_check_ollama_other_tag_is_missing(monkeypatch):
     use(monkeypatch, FakeTags({"models": [{"name": "llama3:8b"}]}))
 
-    with pytest.raises(ScorerUnavailableError) as info:
-        check_ollama(BASE_URL, "llama3")
-
-    assert info.value.model == "llama3"
+    assert check_ollama(BASE_URL, "llama3") == "el modelo no está descargado"
 
 
 def test_check_ollama_missing_model(monkeypatch):
     use(monkeypatch, FakeTags({"models": [{"name": "otro:1b"}]}))
 
-    with pytest.raises(ScorerUnavailableError) as info:
-        check_ollama(BASE_URL, MODEL)
-
-    assert info.value.code == "SCORER_UNAVAILABLE"
-    assert info.value.base_url == BASE_URL
+    assert check_ollama(BASE_URL, MODEL) == "el modelo no está descargado"
 
 
 def test_check_ollama_empty_listing(monkeypatch):
     use(monkeypatch, FakeTags({"models": []}))
 
-    with pytest.raises(ScorerUnavailableError):
-        check_ollama(BASE_URL, MODEL)
+    assert check_ollama(BASE_URL, MODEL) == "el modelo no está descargado"
 
 
 def test_check_ollama_connection_failure(monkeypatch):
-    error = httpx.ConnectError("sin conexión")
-    use(monkeypatch, FakeTags(error=error))
+    use(monkeypatch, FakeTags(error=httpx.ConnectError("sin conexión")))
 
-    with pytest.raises(ScorerUnavailableError) as info:
-        check_ollama(BASE_URL, MODEL)
-
-    assert info.value.__cause__ is error
+    assert check_ollama(BASE_URL, MODEL) == "Ollama no responde: sin conexión"
 
 
 def test_check_ollama_http_error_status(monkeypatch):
     use(monkeypatch, FakeTags({"error": "boom"}, status=500))
 
-    with pytest.raises(ScorerUnavailableError):
-        check_ollama(BASE_URL, MODEL)
+    reason = check_ollama(BASE_URL, MODEL)
+
+    assert reason is not None
+    assert reason.startswith("Ollama no responde: ")
 
 
 @pytest.mark.parametrize("body", [["no", "es", "objeto"], {"models": [{"sin": "nombre"}]}])
 def test_check_ollama_malformed_body(monkeypatch, body):
     use(monkeypatch, FakeTags(body))
 
-    with pytest.raises(ScorerUnavailableError):
-        check_ollama(BASE_URL, MODEL)
+    reason = check_ollama(BASE_URL, MODEL)
+
+    assert reason is not None
+    assert reason.startswith("Ollama no responde: ")
 
 
 def test_build_ollama_chat_configures_chat_without_contacting(monkeypatch):

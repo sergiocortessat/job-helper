@@ -128,14 +128,21 @@ def check_environment(root: Path) -> list[str]:
         except InvalidCriteriaError as error:
             problems.append(f"config/criteria.yaml no es válido: {error}")
     settings = load_settings(root)
-    try:
-        check_ollama(settings.ollama_base_url, settings.ollama_model)
-    except ScorerUnavailableError as error:
-        problems.append(str(error))
-    try:
-        check_ollama(settings.ollama_base_url, EMBEDDING_MODEL)
-    except ScorerUnavailableError as error:
-        problems.append(str(error))
+    scoring_reason = check_ollama(settings.ollama_base_url, settings.ollama_model)
+    if scoring_reason is not None:
+        problems.append(
+            str(
+                ScorerUnavailableError(
+                    settings.ollama_base_url, settings.ollama_model, scoring_reason
+                )
+            )
+        )
+    embedding_reason = check_ollama(settings.ollama_base_url, EMBEDDING_MODEL)
+    if embedding_reason is not None:
+        problems.append(
+            f"No se pudo comprobar el modelo de embeddings {EMBEDDING_MODEL} "
+            f"en {settings.ollama_base_url}: {embedding_reason}"
+        )
     return problems
 
 
