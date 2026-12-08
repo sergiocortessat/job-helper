@@ -26,10 +26,6 @@ _SCORE_COLUMNS = (
 _STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
 
 
-def _decimal_comma(score: float) -> str:
-    return truncated_similarity(score)
-
-
 def _cell(text: object) -> str:
     """Escapa lo que rompe una fila de tabla: `|` y los saltos de línea."""
     return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
@@ -91,7 +87,7 @@ def shortlist_markdown(result: DailyResult) -> str:
             )
             lines.extend(
                 f"- Parecida a: {_cell(similar.title)} "
-                f"({_STATE_LABELS[similar.state]}, {_decimal_comma(similar.score)})"
+                f"({_STATE_LABELS[similar.state]}, {truncated_similarity(similar.score)})"
                 for similar in entry.similar
             )
     limits = ", ".join(result.limits_reached) if result.limits_reached else "ninguno"
@@ -219,7 +215,7 @@ def similar_markdown(result: SimilarOffersResult) -> str:
         return f"No hay otras ofertas guardadas en la memoria parecidas a {job_id}."
     rows = [
         [
-            _decimal_comma(offer.score),
+            truncated_similarity(offer.score),
             _cell(offer.job_id),
             _cell(offer.title or "—"),
             _cell(offer.company or "—"),
@@ -233,7 +229,7 @@ def similar_markdown(result: SimilarOffersResult) -> str:
     lines.extend(
         [
             "",
-            f"Umbral de «Parecida a»: {_decimal_comma(result.threshold)} "
+            f"Umbral de «Parecida a»: {truncated_similarity(result.threshold)} "
             "(esta búsqueda no lo aplica).",
         ]
     )

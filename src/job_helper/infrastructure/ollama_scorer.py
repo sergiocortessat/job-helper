@@ -61,7 +61,7 @@ class _OptionalNote(BaseModel):
 
 
 class ScoreResponse(BaseModel):
-    """Esquema de la salida estructurada: las 6 notas de 0 a 10, cada una con su motivo."""
+    """Esquema de la salida estructurada: las 5 notas de 0 a 10, cada una con su motivo."""
 
     model_config = ConfigDict(extra="ignore")
 
