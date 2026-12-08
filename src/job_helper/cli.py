@@ -21,6 +21,7 @@ from job_helper.bootstrap import (
     run_daily,
     similar_offers,
 )
+from job_helper.presentation.job_ref import parse_job_ref
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -114,10 +115,11 @@ def _mark(
 ) -> int:
     """Marca o reabre una oferta, sin comprobar el entorno."""
     try:
+        job_id = parse_job_ref(ref)
         if action == "reopen":
-            text = reopen_markdown(reopen_offer(root, ref))
+            text = reopen_markdown(reopen_offer(root, job_id))
         else:
-            text = mark_markdown(mark_offer(root, action, ref))
+            text = mark_markdown(mark_offer(root, action, job_id))
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1
@@ -139,7 +141,8 @@ def _list(console: Console | None, root: Path, state: OfferState | None) -> int:
 def _similar(console: Console | None, root: Path, ref: str, limit: int) -> int:
     """Lista las ofertas de la memoria parecidas a la dada, sin comprobar el entorno."""
     try:
-        result: SimilarOffersResult = similar_offers(root, ref, limit)
+        job_id = parse_job_ref(ref)
+        result: SimilarOffersResult = similar_offers(root, job_id, limit)
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1

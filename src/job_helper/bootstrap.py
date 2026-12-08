@@ -154,7 +154,7 @@ def open_offer_store(root: Path) -> OfferStateStoreAdapter:
 def mark_offer(
     root: Path,
     action: MarkAction,
-    ref: str,
+    job_id: str,
     at: datetime | None = None,
 ) -> MarkResult:
     """Marca una oferta como `applied` o `rejected` en el almacén y en la memoria.
@@ -166,13 +166,13 @@ def mark_offer(
     store = open_offer_store(root)
     try:
         when = at if at is not None else datetime.now().astimezone()
-        return offer_state.mark_offer(store, memory, ref, action, when)
+        return offer_state.mark_offer(store, memory, job_id, action, when)
     finally:
         memory.close()
         store.close()
 
 
-def reopen_offer(root: Path, ref: str) -> ReopenResult:
+def reopen_offer(root: Path, job_id: str) -> ReopenResult:
     """Borra una oferta del almacén y de la memoria para que se abra y puntúe de nuevo.
 
     La memoria se crea sin abrirse hasta que se usa.
@@ -181,7 +181,7 @@ def reopen_offer(root: Path, ref: str) -> ReopenResult:
     memory = _open_memory(root, settings)
     store = open_offer_store(root)
     try:
-        return offer_state.reopen_offer(store, memory, ref)
+        return offer_state.reopen_offer(store, memory, job_id)
     finally:
         memory.close()
         store.close()
@@ -196,12 +196,12 @@ def list_offers(root: Path, state: OfferState | None = None) -> list[OfferRecord
         store.close()
 
 
-def similar_offers(root: Path, ref: str, limit: int = 10) -> SimilarOffersResult:
+def similar_offers(root: Path, job_id: str, limit: int = 10) -> SimilarOffersResult:
     """Ofertas guardadas en la memoria parecidas a la dada. No abre el almacén de estados."""
     settings = load_settings(root)
     memory = _open_memory(root, settings)
     try:
-        return offer_state.find_similar_offers(memory, ref, limit=limit)
+        return offer_state.find_similar_offers(memory, job_id, limit=limit)
     finally:
         memory.close()
 

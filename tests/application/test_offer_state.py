@@ -8,13 +8,11 @@ from job_helper.application.offer_state import (
     find_similar_offers,
     list_offers,
     mark_offer,
-    offer_url,
-    parse_job_ref,
     reopen_offer,
 )
 from job_helper.application.ports import OfferStateStore
 from job_helper.domain.models import OfferRecord, OfferState
-from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
+from job_helper.shared.errors import SemanticMemoryError
 
 SEEN_AT = datetime(2026, 12, 1, 9, 0)
 MARKED_AT = datetime(2026, 12, 5, 18, 30)
@@ -137,55 +135,6 @@ def test_in_memory_store_satisfies_the_port():
     assert store.get("1") is None
 
 
-def test_offer_url():
-    assert offer_url("4012345678") == "https://www.linkedin.com/jobs/view/4012345678/"
-
-
-@pytest.mark.parametrize(
-    "ref",
-    [
-        "4012345678",
-        "https://www.linkedin.com/jobs/view/4012345678/",
-        "https://www.linkedin.com/jobs/view/4012345678",
-        "https://www.linkedin.com/jobs/view/4012345678/?trackingId=abc",
-        "https://www.linkedin.com/jobs/view/backend-engineer-at-acme-4012345678/",
-        "https://es.linkedin.com/jobs/view/4012345678/",
-        "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678",
-        "https://www.linkedin.com/jobs/search/?keywords=python&currentJobId=4012345678&x=1",
-        "www.linkedin.com/jobs/view/4012345678/",
-    ],
-)
-def test_parse_job_ref_valid(ref):
-    assert parse_job_ref(ref) == "4012345678"
-
-
-@pytest.mark.parametrize(
-    "ref",
-    [
-        "",
-        " ",
-        "abc",
-        "12a45",
-        " 4012345678",
-        "4012345678 ",
-        "-5",
-        "https://www.linkedin.com/jobs/",
-        "https://www.linkedin.com/jobs/view/",
-        "https://www.linkedin.com/jobs/search/?currentJobId=abc",
-        "https://www.linkedin.com/in/someone/",
-        "https://example.com/jobs/view/4012345678/",
-        "https://notlinkedin.com/jobs/view/4012345678/",
-        "https://www.linkedin.com.evil.com/jobs/view/4012345678/",
-    ],
-)
-def test_parse_job_ref_invalid(ref):
-    with pytest.raises(InvalidJobRefError) as info:
-        parse_job_ref(ref)
-
-    assert info.value.code == "INVALID_JOB_REF"
-    assert info.value.ref == ref
-
-
 def test_mark_offer_existing():
     store = InMemoryOfferStore([_scored("4012345678")])
 
@@ -226,32 +175,6 @@ def test_mark_offer_creates_missing():
     assert store.get("4012345678") == result
 
 
-def test_mark_offer_accepts_url():
-    store = InMemoryOfferStore()
-
-    result = mark_offer(
-        store,
-        MEMORY,
-        "https://www.linkedin.com/jobs/view/acme-role-4012345678/",
-        "applied",
-        MARKED_AT,
-    ).record
-
-    assert result.job_id == "4012345678"
-    assert store.get("4012345678") is not None
-
-
-def test_mark_offer_invalid_ref_leaves_store_untouched():
-    store = InMemoryOfferStore([_scored("1")])
-
-    with pytest.raises(InvalidJobRefError) as info:
-        mark_offer(store, MEMORY, "no-es-una-oferta", "applied", MARKED_AT)
-
-    assert info.value.ref == "no-es-una-oferta"
-    assert store.calls == []
-    assert list(store.records) == ["1"]
-
-
 def test_reopen_offer():
     store = InMemoryOfferStore([_scored("4012345678")])
 
@@ -261,44 +184,10 @@ def test_reopen_offer():
     assert store.is_seen("4012345678") is False
 
 
-def test_reopen_offer_from_url():
-    store = InMemoryOfferStore([_scored("4012345678")])
-
-    assert (
-        reopen_offer(store, MEMORY, "https://www.linkedin.com/jobs/view/4012345678/").removed
-        is True
-    )
-    assert store.get("4012345678") is None
-
-
-@pytest.mark.parametrize(
-    "ref",
-    ["4012345678", "https://www.linkedin.com/jobs/view/4012345678/"],
-    ids=["id", "url"],
-)
-def test_reopen_result_carries_parsed_job_id(ref):
-    store = InMemoryOfferStore([_scored("4012345678")])
-
-    result = reopen_offer(store, MEMORY, ref)
-
-    assert result.job_id == "4012345678"
-    assert result.removed is True
-
-
 def test_reopen_offer_missing_returns_false():
     store = InMemoryOfferStore([_scored("1")])
 
     assert reopen_offer(store, MEMORY, "999").removed is False
-    assert list(store.records) == ["1"]
-
-
-def test_reopen_offer_invalid_ref_leaves_store_untouched():
-    store = InMemoryOfferStore([_scored("1")])
-
-    with pytest.raises(InvalidJobRefError):
-        reopen_offer(store, MEMORY, "abc")
-
-    assert store.calls == []
     assert list(store.records) == ["1"]
 
 
@@ -368,15 +257,6 @@ def test_mark_memory_failure_keeps_store_change():
     assert store.calls == ["mark"]
 
 
-def test_mark_invalid_ref_does_not_touch_memory():
-    memory = _RecordingMemory()
-
-    with pytest.raises(InvalidJobRefError):
-        mark_offer(InMemoryOfferStore(), memory, "abc", "applied", MARKED_AT)
-
-    assert memory.calls == []
-
-
 def test_reopen_removes_from_memory():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory({"4012345678": "applied"})
@@ -440,16 +320,6 @@ def test_find_similar_offers_returns_offers_and_threshold():
     assert memory.calls == [("1", 5)]
 
 
-def test_find_similar_offers_accepts_url():
-    memory = _SimilarToMemory([])
-    result = find_similar_offers(
-        memory, "https://www.linkedin.com/jobs/view/4300000001/?trk=x", limit=10
-    )
-
-    assert result.job_id == "4300000001"
-    assert memory.calls == [("4300000001", 10)]
-
-
 def test_find_similar_offers_missing_offer():
     result = find_similar_offers(_SimilarToMemory(None), "7", limit=3)
 
@@ -462,13 +332,13 @@ def test_find_similar_offers_alone_gives_empty_tuple():
     assert result.offers == ()
 
 
-def test_find_similar_offers_invalid_ref():
-    memory = _SimilarToMemory([])
-    with pytest.raises(InvalidJobRefError):
-        find_similar_offers(memory, "no-es-una-oferta", limit=3)
-    assert memory.calls == []
-
-
 def test_find_similar_offers_does_not_catch_memory_errors():
     with pytest.raises(SemanticMemoryError):
         find_similar_offers(_SimilarToMemory(fail=True), "1", limit=3)
+
+
+def test_offer_state_does_not_define_job_ref_helpers():
+    from job_helper.application import offer_state
+
+    assert not hasattr(offer_state, "parse_job_ref")
+    assert not hasattr(offer_state, "offer_url")
