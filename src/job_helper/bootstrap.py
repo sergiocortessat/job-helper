@@ -15,12 +15,8 @@ from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
 from job_helper.application import offer_state
-from job_helper.application.results import (
-    DailyResult,
-    MarkResult,
-    ReopenResult,
-    SimilarOffersResult,
-)
+from job_helper.application.daily_result import DailyResult
+from job_helper.application.offer_results import MarkResult, ReopenResult, SimilarOffersResult
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.infrastructure.config_files import load_criteria, load_profile
 from job_helper.infrastructure.daily_graph import run_daily_graph

@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from job_helper.application.results import RelatedOffer
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import SemanticMemoryError
 

@@ -8,7 +8,8 @@ from typing import get_args
 import pytest
 
 from job_helper import bootstrap
-from job_helper.application.results import DailyResult, MarkResult, ReopenResult, SearchResult
+from job_helper.application.daily_result import DailyResult, SearchResult
+from job_helper.application.offer_results import MarkResult, ReopenResult
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import (
     BrowserUnavailableError,
@@ -715,7 +716,7 @@ def _similar_memory(monkeypatch, *, result=None, fail=None):
 
 
 def test_similar_offers_closes_memory(tmp_path, monkeypatch):
-    from job_helper.application.results import RelatedOffer
+    from job_helper.application.offer_results import RelatedOffer
 
     related = [RelatedOffer("2", "Dos", "Beta", "applied", 0.5)]
     events = _similar_memory(monkeypatch, result=related)

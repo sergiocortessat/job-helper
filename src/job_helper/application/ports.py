@@ -4,12 +4,9 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
-from job_helper.application.results import (
-    DailyResult,
-    RelatedOffer,
-    RunRecord,
-    SearchResult,
-)
+from job_helper.application.daily_result import DailyResult, SearchResult
+from job_helper.application.offer_results import RelatedOffer
+from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 

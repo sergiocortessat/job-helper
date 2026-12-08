@@ -6,6 +6,13 @@ from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from job_helper.application.daily_result import (
+    CardOrigin,
+    DailyResult,
+    Discard,
+    RunWarning,
+    ScoreFailure,
+)
 from job_helper.application.daily_steps import (
     build_run_record,
     card_exclusion,
@@ -15,6 +22,7 @@ from job_helper.application.daily_steps import (
     similar_marked_offers,
     to_ranked,
 )
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.application.ports import (
     JobSource,
     RunBlock,
@@ -23,14 +31,6 @@ from job_helper.application.ports import (
     SeenStore,
     SemanticMemory,
     ShortlistWriter,
-)
-from job_helper.application.results import (
-    CardOrigin,
-    DailyResult,
-    Discard,
-    RelatedOffer,
-    RunWarning,
-    ScoreFailure,
 )
 from job_helper.domain.criteria import Criteria, resolve_searches
 from job_helper.domain.models import JobPosting, RankedJob

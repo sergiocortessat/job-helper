@@ -2,18 +2,15 @@
 
 from collections.abc import Sequence
 
-from job_helper.application.offer_state import offer_url
-from job_helper.application.results import (
-    SCORE_NAMES,
-    UNCITED_MARK,
-    DailyResult,
+from job_helper.application.daily_result import SCORE_NAMES, DailyResult
+from job_helper.application.messages import UNCITED_MARK, similar_line, warning_lines
+from job_helper.application.offer_results import (
     MarkResult,
     OfferRecord,
     ReopenResult,
     SimilarOffersResult,
-    similar_line,
-    warning_lines,
 )
+from job_helper.application.offer_state import offer_url
 from job_helper.shared.errors import JobHelperError
 from job_helper.shared.text import truncated_similarity
 

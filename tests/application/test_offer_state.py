@@ -3,6 +3,7 @@ from datetime import datetime
 import pytest
 
 from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
+from job_helper.application.offer_results import RelatedOffer
 from job_helper.application.offer_state import (
     find_similar_offers,
     list_offers,
@@ -12,7 +13,6 @@ from job_helper.application.offer_state import (
     reopen_offer,
 )
 from job_helper.application.ports import OfferStateStore
-from job_helper.application.results import RelatedOffer
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 

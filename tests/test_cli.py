@@ -9,13 +9,11 @@ from pathlib import Path
 import pytest
 
 from job_helper import cli
-from job_helper.application.results import (
-    DailyResult,
-    Discard,
+from job_helper.application.daily_result import DailyResult, Discard, ShortlistEntry
+from job_helper.application.offer_results import (
     MarkResult,
     RelatedOffer,
     ReopenResult,
-    ShortlistEntry,
     SimilarOffersResult,
 )
 from job_helper.domain.models import OfferRecord

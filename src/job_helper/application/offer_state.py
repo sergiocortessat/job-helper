@@ -5,8 +5,8 @@ from datetime import datetime
 from urllib.parse import parse_qsl, urlsplit
 
 from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
+from job_helper.application.offer_results import MarkResult, ReopenResult, SimilarOffersResult
 from job_helper.application.ports import OfferStateStore, SemanticMemory
-from job_helper.application.results import MarkResult, ReopenResult, SimilarOffersResult
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
