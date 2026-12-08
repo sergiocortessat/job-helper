@@ -46,7 +46,7 @@ from job_helper.shared.errors import (
     ScorerUnavailableError,
 )
 
-MarkAction = Literal["applied", "rejected", "reopen"]
+MarkAction = Literal["applied", "rejected"]
 
 TRACING_PLACEHOLDER = "<your-api-key>"
 _TRACING_VAR = "LANGSMITH_TRACING"
@@ -153,17 +153,15 @@ def mark_offer(
     action: MarkAction,
     ref: str,
     at: datetime | None = None,
-) -> MarkResult | ReopenResult:
+) -> MarkResult:
     """Marca una oferta como `applied` o `rejected` en el almacén y en la memoria.
 
-    Con `reopen` la borra de las dos. La memoria se crea sin abrirse hasta que se usa.
+    La memoria se crea sin abrirse hasta que se usa.
     """
     settings = load_settings(root)
     memory = _open_memory(root, settings)
     store = open_offer_store(root)
     try:
-        if action == "reopen":
-            return offer_state.reopen_offer(store, memory, ref)
         when = at if at is not None else datetime.now().astimezone()
         return offer_state.mark_offer(store, memory, ref, action, when)
     finally:
@@ -171,9 +169,19 @@ def mark_offer(
         store.close()
 
 
-def parse_job_ref(ref: str) -> str:
-    """Devuelve el id de la oferta que nombra una referencia (id o URL)."""
-    return offer_state.parse_job_ref(ref)
+def reopen_offer(root: Path, ref: str) -> ReopenResult:
+    """Borra una oferta del almacén y de la memoria para que se abra y puntúe de nuevo.
+
+    La memoria se crea sin abrirse hasta que se usa.
+    """
+    settings = load_settings(root)
+    memory = _open_memory(root, settings)
+    store = open_offer_store(root)
+    try:
+        return offer_state.reopen_offer(store, memory, ref)
+    finally:
+        memory.close()
+        store.close()
 
 
 def list_offers(root: Path, state: OfferState | None = None) -> list[OfferRecord]:

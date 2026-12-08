@@ -271,6 +271,20 @@ def test_reopen_offer_from_url():
     assert store.get("4012345678") is None
 
 
+@pytest.mark.parametrize(
+    "ref",
+    ["4012345678", "https://www.linkedin.com/jobs/view/4012345678/"],
+    ids=["id", "url"],
+)
+def test_reopen_result_carries_parsed_job_id(ref):
+    store = InMemoryOfferStore([_scored("4012345678")])
+
+    result = reopen_offer(store, MEMORY, ref)
+
+    assert result.job_id == "4012345678"
+    assert result.removed is True
+
+
 def test_reopen_offer_missing_returns_false():
     store = InMemoryOfferStore([_scored("1")])
 

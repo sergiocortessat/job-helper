@@ -387,7 +387,7 @@ def _install_offers(
     listing: object = None,
 ) -> dict[str, list[tuple[object, ...]]]:
     """Sustituye la raíz y el almacén; `check_environment` y `run_daily` fallan si se llaman."""
-    calls: dict[str, list[tuple[object, ...]]] = {"mark": [], "list": []}
+    calls: dict[str, list[tuple[object, ...]]] = {"mark": [], "reopen": [], "list": []}
 
     def must_not_call(*args: object) -> None:
         raise AssertionError("no debe llamarse")
@@ -395,10 +395,14 @@ def _install_offers(
     def fake_mark(root_arg: Path, action: str, ref: str) -> object:
         calls["mark"].append((root_arg, action, ref))
         if mark is None:
-            if action == "reopen":
-                return ReopenResult(True, True)
             return MarkResult(_record(), "updated")
         return mark(root_arg, action, ref)  # type: ignore[operator]
+
+    def fake_reopen(root_arg: Path, ref: str) -> object:
+        calls["reopen"].append((root_arg, ref))
+        if mark is None:
+            return ReopenResult("123", True, True)
+        return mark(root_arg, "reopen", ref)  # type: ignore[operator]
 
     def fake_list(root_arg: Path, state: str | None) -> list[OfferRecord]:
         calls["list"].append((root_arg, state))
@@ -410,6 +414,7 @@ def _install_offers(
     monkeypatch.setattr(cli, "check_environment", must_not_call)
     monkeypatch.setattr(cli, "run_daily", must_not_call)
     monkeypatch.setattr(cli, "mark_offer", fake_mark)
+    monkeypatch.setattr(cli, "reopen_offer", fake_reopen)
     monkeypatch.setattr(cli, "list_offers", fake_list)
     return calls
 
@@ -445,7 +450,8 @@ def test_mark_and_list_skip_environment_check(monkeypatch: pytest.MonkeyPatch) -
     assert cli.main(["mark", "reopen", "123"]) == 0
     assert cli.main(["list"]) == 0
 
-    assert len(calls["mark"]) == 2
+    assert len(calls["mark"]) == 1
+    assert len(calls["reopen"]) == 1
     assert len(calls["list"]) == 1
 
 
@@ -461,33 +467,33 @@ def test_mark_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_reopen_removed_offer(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(True, True))
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult("123", True, True))
 
     assert cli.main(["mark", "reopen", "123"]) == 0
 
-    assert capsys.readouterr().out == _plain(reopen_markdown("123", ReopenResult(True, True)))
+    assert capsys.readouterr().out == _plain(reopen_markdown(ReopenResult("123", True, True)))
 
 
 def test_reopen_missing_offer_exits_zero(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(False, True))
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult("123", False, True))
 
     assert cli.main(["mark", "reopen", "123"]) == 0
 
     out = capsys.readouterr().out
-    assert out == _plain(reopen_markdown("123", ReopenResult(False, True)))
+    assert out == _plain(reopen_markdown(ReopenResult("123", False, True)))
     assert "no estaba" in out
 
 
 def test_reopen_missing_offer_with_url_uses_job_id(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(False, True))
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult("987", False, True))
 
     assert cli.main(["mark", "reopen", "https://www.linkedin.com/jobs/view/987/"]) == 0
 
-    assert capsys.readouterr().out == _plain(reopen_markdown("987", ReopenResult(False, True)))
+    assert capsys.readouterr().out == _plain(reopen_markdown(ReopenResult("987", False, True)))
 
 
 def test_mark_invalid_ref_exits_one(
@@ -542,7 +548,7 @@ def test_invalid_state_exits_two(argv: list[str], monkeypatch: pytest.MonkeyPatc
         cli.main(argv)
 
     assert raised.value.code == 2
-    assert calls == {"mark": [], "list": []}
+    assert calls == {"mark": [], "reopen": [], "list": []}
 
 
 @pytest.mark.parametrize("state", [None, "discarded", "scored", "applied", "rejected", "seen"])
@@ -582,7 +588,7 @@ def test_plain_flag_in_subcommands_on_terminal(
     _install_offers(
         monkeypatch,
         mark=lambda root, act, ref: (
-            MarkResult(_record(), "updated") if act != "reopen" else ReopenResult(True, True)
+            MarkResult(_record(), "updated") if act != "reopen" else ReopenResult("123", True, True)
         ),
     )
     output = TerminalOutput()
@@ -710,7 +716,7 @@ def test_mark_memory_failure_exit_zero(
 def test_reopen_memory_failure_exit_zero(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult(True, False))
+    _install_offers(monkeypatch, mark=lambda root, act, ref: ReopenResult("123", True, False))
 
     assert cli.main(["mark", "reopen", "123"]) == 0
 
@@ -857,3 +863,110 @@ def test_similar_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main(["similar", url]) == 0
 
     assert calls == [(ROOT, url, 10)]
+
+
+# --- `--plain` y despacho de `mark` ----------------------------------------------------------
+
+REOPEN_URL = "https://www.linkedin.com/jobs/view/987/"
+MARK_EXPECTED = _plain(mark_markdown(MarkResult(_record(), "updated")))
+REOPEN_EXPECTED = _plain(reopen_markdown(ReopenResult("123", True, True)))
+LIST_EXPECTED = _plain(offers_markdown([_record()]))
+SIMILAR_EXPECTED = _plain(similar_markdown(_related()))
+SUBCOMMANDS = [
+    (["mark", "applied", "123"], MARK_EXPECTED),
+    (["mark", "reopen", "123"], REOPEN_EXPECTED),
+    (["list"], LIST_EXPECTED),
+    (["similar", "1"], SIMILAR_EXPECTED),
+]
+
+
+def _install_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sustituye el almacén y la memoria de `mark`, `list` y `similar` con dobles."""
+    _install_offers(
+        monkeypatch,
+        mark=lambda root, act, ref: (
+            MarkResult(_record(), "updated") if act != "reopen" else ReopenResult("123", True, True)
+        ),
+    )
+    _install_similar(monkeypatch)
+
+
+def _terminal_run(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> tuple[int, str]:
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+    code = cli.main(argv)
+    return code, output.getvalue()
+
+
+def test_mark_dispatches_reopen_to_reopen_offer_and_others_to_mark_offer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _install_offers(monkeypatch)
+
+    assert cli.main(["mark", "reopen", REOPEN_URL]) == 0
+    assert calls["reopen"] == [(ROOT, REOPEN_URL)]
+    assert calls["mark"] == []
+
+    assert cli.main(["mark", "rejected", "123"]) == 0
+    assert calls["mark"] == [(ROOT, "rejected", "123")]
+    assert len(calls["reopen"]) == 1
+
+
+@pytest.mark.parametrize(("argv", "expected"), SUBCOMMANDS)
+def test_plain_before_and_after_subcommand_print_same_plain_text(
+    argv: list[str], expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_all(monkeypatch)
+
+    before_code, before = _terminal_run(monkeypatch, ["--plain", *argv])
+    after_code, after = _terminal_run(monkeypatch, [*argv, "--plain"])
+
+    assert before_code == after_code == 0
+    assert before == after == expected
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["--plain", "--plain", "list"], LIST_EXPECTED),
+        (["--plain", "list", "--plain"], LIST_EXPECTED),
+        (["list", "--plain", "--plain"], LIST_EXPECTED),
+        (["--plain", "mark", "reopen", "123", "--plain"], REOPEN_EXPECTED),
+    ],
+)
+def test_repeated_plain_counts_once(
+    argv: list[str], expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_all(monkeypatch)
+
+    code, text = _terminal_run(monkeypatch, argv)
+
+    assert code == 0
+    assert text == expected
+
+
+@pytest.mark.parametrize(("argv", "expected"), SUBCOMMANDS)
+def test_subcommand_without_plain_on_pipe_is_plain(
+    argv: list[str],
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _install_all(monkeypatch)
+
+    assert cli.main(argv) == 0
+
+    assert capsys.readouterr().out == expected
+
+
+@pytest.mark.parametrize(
+    "argv", [["--help"], ["mark", "--help"], ["list", "--help"], ["similar", "--help"]]
+)
+def test_help_of_each_command_mentions_plain(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as raised:
+        cli.build_parser().parse_args(argv)
+
+    assert raised.value.code == 0
+    assert "--plain" in capsys.readouterr().out

@@ -3,16 +3,18 @@ import shutil
 import threading
 import warnings
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
 from job_helper import bootstrap
-from job_helper.application.results import DailyResult, SearchResult
-from job_helper.domain.models import JobPosting
+from job_helper.application.results import DailyResult, MarkResult, ReopenResult, SearchResult
+from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import (
     BrowserUnavailableError,
     ConfigNotFoundError,
     InvalidCriteriaError,
+    InvalidJobRefError,
     LimitReachedError,
     LoginRequiredError,
     RunBlockedError,
@@ -408,7 +410,7 @@ def test_run_daily_closes_memory_on_error(tmp_path, fakes, monkeypatch):
 def test_mark_offer_closes_memory(tmp_path, monkeypatch):
     closed = _closing_memory(monkeypatch)
     bootstrap.mark_offer(tmp_path, "applied", "123")
-    bootstrap.mark_offer(tmp_path, "reopen", "123")
+    bootstrap.reopen_offer(tmp_path, "123")
     assert closed == [1, 1]
 
 
@@ -439,8 +441,8 @@ def test_mark_and_list_offers(tmp_path, monkeypatch):
     assert record.record.state == "applied"
     assert [r.job_id for r in bootstrap.list_offers(tmp_path)] == ["123"]
     assert bootstrap.list_offers(tmp_path, "rejected") == []
-    assert bootstrap.mark_offer(tmp_path, "reopen", "123").removed is True
-    assert bootstrap.mark_offer(tmp_path, "reopen", "123").removed is False
+    assert bootstrap.reopen_offer(tmp_path, "123").removed is True
+    assert bootstrap.reopen_offer(tmp_path, "123").removed is False
     assert bootstrap.list_offers(tmp_path) == []
 
 
@@ -720,3 +722,97 @@ def test_run_daily_releases_ollama_model_on_error(tmp_path, fakes, monkeypatch):
     with pytest.raises(LimitReachedError):
         bootstrap.run_daily(make_project(tmp_path))
     assert len(fakes["released"]) == 1
+
+
+def _spy_store(monkeypatch):
+    """Cuenta los cierres del almacén que abre `bootstrap`."""
+    closed = []
+    real_open = bootstrap.open_offer_store
+
+    def spying_open(root):
+        store = real_open(root)
+        real_close = store.close
+
+        def close():
+            closed.append("store")
+            real_close()
+
+        store.close = close
+        return store
+
+    monkeypatch.setattr(bootstrap, "open_offer_store", spying_open)
+    return closed
+
+
+def test_reopen_offer_returns_result_with_job_id(tmp_path, monkeypatch):
+    _closing_memory(monkeypatch)
+    bootstrap.mark_offer(tmp_path, "applied", "123")
+
+    result = bootstrap.reopen_offer(tmp_path, "https://www.linkedin.com/jobs/view/123/")
+
+    assert result == ReopenResult("123", True, True)
+    again = bootstrap.reopen_offer(tmp_path, "123")
+    assert again.job_id == "123"
+    assert again.removed is False
+    assert bootstrap.list_offers(tmp_path) == []
+
+
+def test_reopen_offer_closes_memory_and_store_on_error(tmp_path, monkeypatch):
+    closed = _closing_memory(monkeypatch)
+    stores = _spy_store(monkeypatch)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("fallo del caso de uso")
+
+    monkeypatch.setattr(bootstrap.offer_state, "reopen_offer", boom)
+    with pytest.raises(RuntimeError):
+        bootstrap.reopen_offer(tmp_path, "123")
+    assert closed == [1]
+    assert stores == ["store"]
+
+
+def test_mark_offer_closes_memory_and_store_on_error(tmp_path, monkeypatch):
+    closed = _closing_memory(monkeypatch)
+    stores = _spy_store(monkeypatch)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("fallo del caso de uso")
+
+    monkeypatch.setattr(bootstrap.offer_state, "mark_offer", boom)
+    with pytest.raises(RuntimeError):
+        bootstrap.mark_offer(tmp_path, "applied", "123")
+    assert closed == [1]
+    assert stores == ["store"]
+
+
+def test_mark_and_reopen_store_closed_on_success(tmp_path, monkeypatch):
+    _closing_memory(monkeypatch)
+    stores = _spy_store(monkeypatch)
+
+    bootstrap.mark_offer(tmp_path, "applied", "123")
+    bootstrap.reopen_offer(tmp_path, "123")
+
+    assert stores == ["store", "store"]
+
+
+@pytest.mark.parametrize("call", ["mark", "reopen"])
+def test_invalid_ref_raises_before_touching_store(tmp_path, monkeypatch, call):
+    closed = _closing_memory(monkeypatch)
+    stores = _spy_store(monkeypatch)
+
+    with pytest.raises(InvalidJobRefError):
+        if call == "mark":
+            bootstrap.mark_offer(tmp_path, "applied", "no-es-oferta")
+        else:
+            bootstrap.reopen_offer(tmp_path, "no-es-oferta")
+    assert closed == [1]
+    assert stores == ["store"]
+    assert bootstrap.list_offers(tmp_path) == []
+
+
+def test_bootstrap_has_no_parse_job_ref_and_reexports_types():
+    assert not hasattr(bootstrap, "parse_job_ref")
+    assert get_args(bootstrap.MarkAction) == ("applied", "rejected")
+    assert bootstrap.OfferState is OfferState
+    assert bootstrap.MarkResult is MarkResult
+    assert bootstrap.ReopenResult is ReopenResult

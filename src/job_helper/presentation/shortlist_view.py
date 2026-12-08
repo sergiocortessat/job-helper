@@ -185,15 +185,13 @@ def mark_markdown(result: MarkResult) -> str:
     return text
 
 
-def reopen_markdown(job_id: str, result: ReopenResult) -> str:
+def reopen_markdown(result: ReopenResult) -> str:
     """Resumen de `mark reopen`: la oferta se borró o no estaba, con el aviso de la memoria."""
+    job_id = _cell(result.job_id)
     if result.removed:
-        text = (
-            f"Oferta {_cell(job_id)} reabierta: se abrirá y puntuará de nuevo "
-            "si LinkedIn la muestra."
-        )
+        text = f"Oferta {job_id} reabierta: se abrirá y puntuará de nuevo si LinkedIn la muestra."
     else:
-        text = f"La oferta {_cell(job_id)} no estaba en el almacén."
+        text = f"La oferta {job_id} no estaba en el almacén."
     if not result.memory_ok:
         text += " Memoria no actualizada: falló la memoria semántica."
     return text

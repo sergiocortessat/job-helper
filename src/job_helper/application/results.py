@@ -187,7 +187,11 @@ class MarkResult:
 
 @dataclass(frozen=True)
 class ReopenResult:
-    """Resultado de `mark reopen`: si estaba en el almacén y si la memoria quedó al día."""
+    """Resultado de `mark reopen`: la oferta, si estaba en el almacén y si la memoria quedó al día.
 
+    `job_id` es el id de la oferta que salió de la referencia.
+    """
+
+    job_id: str
     removed: bool
     memory_ok: bool

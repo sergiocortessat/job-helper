@@ -72,8 +72,8 @@ def reopen_offer(store: OfferStateStore, memory: SemanticMemory, ref: str) -> Re
     try:
         memory.remove(job_id)
     except SemanticMemoryError:
-        return ReopenResult(removed, memory_ok=False)
-    return ReopenResult(removed, memory_ok=True)
+        return ReopenResult(job_id, removed, memory_ok=False)
+    return ReopenResult(job_id, removed, memory_ok=True)
 
 
 def list_offers(store: OfferStateStore, state: OfferState | None = None) -> list[OfferRecord]:
