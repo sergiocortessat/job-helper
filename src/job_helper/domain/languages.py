@@ -47,6 +47,14 @@ REQUIREMENT_MARKS: tuple[str, ...] = (
     "must",
     "C1",
     "C2",
+    "professional",
+    "business",
+    "working proficiency",
+    "speaking",
+    "B1",
+    "B2",
+    "profesional",
+    "nivel alto",
 )
 
 # Marcas que convierten un idioma en un extra: la frase no descarta.
