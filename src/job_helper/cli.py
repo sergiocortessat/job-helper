@@ -59,6 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
     plain.add_argument(
         "--plain",
         action="store_true",
+        # SUPPRESS: sin él, el valor por defecto del subcomando (False) pisaría el
+        # `--plain` dado antes del subcomando (`job-helper --plain list`).
+        # Por eso `main` parte de `Namespace(plain=False)`.
         default=argparse.SUPPRESS,
         help="imprime el markdown tal cual, sin formato",
     )
