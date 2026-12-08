@@ -1,0 +1,59 @@
+# Comandos
+
+Los comandos del proyecto se lanzan desde la raíz del repositorio. La puesta en marcha paso a paso está en el [README](../README.md).
+
+## Entorno
+
+```bash
+uv sync
+```
+
+Crea `.venv` con las dependencias del proyecto y las de desarrollo, e instala el paquete `job_helper`. `uv.lock` fija las versiones.
+
+## Servicios locales
+
+```bash
+docker compose up -d
+```
+
+Levanta Ollama en `127.0.0.1:11434`. Con Ollama nativo no se levanta el contenedor: los dos usan el mismo puerto.
+
+```bash
+scripts/start-chrome.sh
+```
+
+Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedicado. La sesión de LinkedIn se inicia a mano en esa ventana.
+
+## Ejecutar
+
+| Comando | Qué hace |
+| --- | --- |
+| `uv run job-helper` | Comprueba el entorno y ejecuta el día. |
+| `uv run python -m job_helper` | Lo mismo que `job-helper`. |
+| `uv run job-helper mark applied\|rejected\|reopen REF` | Marca una oferta o la reabre. |
+| `uv run job-helper list [estado]` | Lista las ofertas del histórico. |
+| `uv run job-helper similar REF [--limit N]` | Lista las ofertas de la memoria parecidas a una guardada. |
+| `uv run jupyter lab notebooks/daily.ipynb` | Abre el notebook que ejecuta el día. |
+
+`--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en `docs/USAGE.md`.
+
+## Calidad
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+uv run lint-imports
+```
+
+Los cuatro tienen que terminar en verde antes de dar un cambio por bueno. `lint-imports` comprueba las fronteras entre capas que describe [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras). Los tests usan páginas falsas y no abren navegador ni red.
+
+Para corregir el formato en lugar de solo comprobarlo:
+
+```bash
+uv run ruff format .
+```
+
+## Integración continua
+
+`.github/workflows/ci.yml` ejecuta los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio.
