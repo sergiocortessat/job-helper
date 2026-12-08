@@ -32,7 +32,8 @@ class JobPosting(BaseModel):
 
 
 class SubScores(BaseModel):
-    """Notas parciales de una oferta, de 0 a 10. `salary` es `None` si no hay salario."""
+    """Notas parciales de una oferta, de 0 a 10. `salary` es `None` si no hay salario.
+    `uncited` nombra las notas sin cita literal de la oferta."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -42,6 +43,7 @@ class SubScores(BaseModel):
     salary: float | None = Field(ge=0, le=10)
     company_size: float = Field(ge=0, le=10)
     reasons: dict[str, str] = Field(default_factory=dict)
+    uncited: tuple[str, ...] = ()
 
 
 class Exclusion(BaseModel):

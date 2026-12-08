@@ -4,6 +4,7 @@ import httpx
 import pytest
 import yaml
 from langchain_core.exceptions import OutputParserException
+from langchain_core.output_parsers import PydanticOutputParser
 from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
@@ -77,6 +78,55 @@ def test_five_notes_response():
     assert result.reasons["stack"] == "motivo stack"
 
 
+def cited_payload(**changes):
+    data = {
+        name: {"score": 7, "reason": f"motivo {name}", "evidence": "FastAPI y PostgreSQL"}
+        for name in NOTES
+    }
+    data.update(changes)
+    return data
+
+
+def test_evidence_found_ignoring_case_and_spaces():
+    result = run(FakeChat(cited_payload()))
+
+    assert result.uncited == ()
+
+
+def test_missing_or_foreign_evidence_marks_note():
+    data = cited_payload(
+        stack={"score": 7, "reason": "r"},
+        seniority={"score": 7, "reason": "r", "evidence": "Django"},
+        workplace_location={"score": 7, "reason": "r", "evidence": "  "},
+    )
+
+    result = run(FakeChat(data))
+
+    assert result.uncited == ("stack", "seniority", "workplace_location")
+    assert result.stack == 7
+
+
+def test_evidence_can_come_from_any_offer_field():
+    data = cited_payload(company_size={"score": 5, "reason": "r", "evidence": "51-200"})
+
+    assert run(FakeChat(data)).uncited == ()
+
+
+def test_null_salary_not_marked():
+    data = cited_payload(salary={"score": None, "reason": "sin cifra"})
+
+    result = run(FakeChat(data))
+
+    assert result.salary is None
+    assert "salary" not in result.uncited
+
+
+def test_scored_salary_without_evidence_is_marked():
+    data = cited_payload(salary={"score": 6, "reason": "r"})
+
+    assert run(FakeChat(data)).uncited == ("salary",)
+
+
 def test_score_accepts_dict_response():
     result = run(FakeChat(payload()))
 
@@ -135,6 +185,71 @@ def test_prompt_marks_missing_employee_range():
 
     assert "## Empresa" not in text
     assert "employee_range: no consta" in text
+
+
+def test_prompt_puts_offer_before_profile_with_guide():
+    text = prompt_text(POSTING)
+
+    offer = text.index("## Oferta")
+    criteria = text.index("## Criterios")
+    profile = text.index("## Perfil (lo que busca la persona)")
+    guide = text.index("## Guía de notas")
+    assert offer < criteria < profile < guide
+    assert text.index(PROFILE) > profile
+    for name in NOTES:
+        assert f"- {name}:" in text[guide:]
+    assert text[guide:].count("10 si") == 5
+    assert text[guide:].count("5 si") == 5
+    assert text[guide:].count("0 si") >= 5
+
+
+def test_system_prompt_demands_literal_evidence_and_offer_only_reasons():
+    chat = FakeChat(payload())
+    run(chat)
+
+    system = chat.calls[0][0][1]
+    assert "evidence" in system
+    assert "literal" in system
+    assert "no consta" in system
+    assert "salary_text" in system
+    assert "null" in system
+
+
+def test_prompt_asks_short_contrasting_reasons():
+    chat = FakeChat(payload())
+    run(chat)
+
+    system = chat.calls[0][0][1]
+    assert "como mucho 2 frases" in system
+    assert "la oferta pide" in system
+    assert "la persona" in system
+    assert "No deduzcas lo que la oferta no dice" in system
+    assert "frases del perfil" in system
+    assert "Cada motivo dice solo lo que pone la oferta" not in system
+
+
+def test_missing_offer_field_is_not_a_citation():
+    posting = POSTING.model_copy(update={"employee_range": None})
+    data = cited_payload(company_size={"score": 5, "reason": "r", "evidence": "no consta"})
+
+    assert run(FakeChat(data), posting).uncited == ("company_size",)
+
+
+def test_missing_field_with_its_name_is_not_a_citation():
+    posting = POSTING.model_copy(update={"employee_range": None})
+    evidence = "employee_range: no consta"
+    data = cited_payload(company_size={"score": 5, "reason": "r", "evidence": evidence})
+
+    assert run(FakeChat(data), posting).uncited == ("company_size",)
+
+
+def test_evidence_with_field_name_is_cited():
+    posting = POSTING.model_copy(update={"employee_range": "11-50"})
+    data = cited_payload(
+        company_size={"score": 5, "reason": "r", "evidence": "employee_range: 11-50"}
+    )
+
+    assert run(FakeChat(data), posting).uncited == ()
 
 
 def test_system_prompt_scores_company_size_with_employee_range():
@@ -349,3 +464,29 @@ def test_build_ollama_chat_configures_chat_without_contacting(monkeypatch):
 
 def test_build_ollama_chat_returns_runnable():
     assert hasattr(build_ollama_chat(MODEL, BASE_URL), "invoke")
+
+
+def test_build_ollama_chat_sets_num_predict(monkeypatch):
+    captured = {}
+
+    def spy(self, schema, **kwargs):
+        captured["chat"] = self
+        return "structured"
+
+    monkeypatch.setattr(ChatOllama, "with_structured_output", spy)
+
+    build_ollama_chat(MODEL, BASE_URL)
+
+    assert captured["chat"].num_predict == 1500
+
+
+def test_truncated_response_is_invalid_score():
+    truncated = '{"stack": {"score": 7, "reason": "la oferta pide Python; la per'
+    with pytest.raises(OutputParserException) as caught:
+        PydanticOutputParser(pydantic_object=ScoreResponse).parse(truncated)
+
+    with pytest.raises(InvalidScoreError) as info:
+        run(FakeChat(error=caught.value))
+
+    assert info.value.job_id == "42"
+    assert info.value.__cause__ is caught.value

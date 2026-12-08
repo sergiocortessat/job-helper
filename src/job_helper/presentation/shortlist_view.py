@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from job_helper.application import (
+    UNCITED_MARK,
     DailyResult,
     MarkResult,
     OfferRecord,
@@ -83,7 +84,11 @@ def shortlist_markdown(result: DailyResult) -> str:
         lines.extend(["", "### Motivos"])
         for position, entry in enumerate(result.top, start=1):
             lines.extend(["", f"**{position}. {_cell(entry.title)} ({_cell(entry.company)})**", ""])
-            lines.extend(f"- {name}: {_cell(reason)}" for name, reason in entry.reasons.items())
+            lines.extend(
+                f"- {name}: {_cell(reason)}"
+                + (f" ({UNCITED_MARK})" if name in entry.uncited else "")
+                for name, reason in entry.reasons.items()
+            )
             lines.extend(
                 f"- Parecida a: {_cell(similar.title)} "
                 f"({_STATE_LABELS[similar.state]}, {_decimal_comma(similar.score)})"

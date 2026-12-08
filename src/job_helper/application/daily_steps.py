@@ -94,8 +94,6 @@ def to_ranked(
     run_at: datetime,
 ) -> RankedJob:
     """Calcula el total ponderado y registra la oferta con su puntuación."""
-    if posting.salary_text is None:
-        subscores = subscores.model_copy(update={"salary": None})
     total = weighted_total(subscores, criteria.rubric.weights)
     store.record(
         posting.job_id,
@@ -231,6 +229,7 @@ def _entry(
         total=job.total,
         scores={name: getattr(job.subscores, name) for name in _SCORE_NAMES},
         reasons=dict(job.subscores.reasons),
+        uncited=tuple(job.subscores.uncited),
         position=origin.position,
         search=origin.search,
         similar=tuple(similar),

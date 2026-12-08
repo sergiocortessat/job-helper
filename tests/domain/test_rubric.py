@@ -64,7 +64,7 @@ def test_weighted_total_with_salary():
 
 
 def test_weighted_total_five_notes():
-    assert set(WEIGHTS.model_dump()) == set(SubScores.model_fields) - {"reasons"}
+    assert set(WEIGHTS.model_dump()) == set(SubScores.model_fields) - {"reasons", "uncited"}
     assert sum(WEIGHTS.model_dump().values()) == 100
     assert weighted_total(subscores(), WEIGHTS) == pytest.approx(80)
 
