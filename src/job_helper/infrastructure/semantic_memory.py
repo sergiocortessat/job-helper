@@ -2,12 +2,12 @@
 
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
-from job_helper.application.results import RelatedOffer, SimilarOffer
+from job_helper.application.results import RelatedOffer
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import SemanticMemoryError
 
@@ -16,7 +16,6 @@ EMBEDDING_DIMS = 768
 USER_ID = "job-helper"
 MAX_DESCRIPTION_CHARS = 2000
 _COLLECTION = "job_offers"
-_SIMILAR_STATES = ["applied", "rejected"]
 _FETCH_LIMIT = 100
 logger = logging.getLogger(__name__)
 
@@ -47,22 +46,23 @@ class Mem0SemanticMemory:
         except Exception as error:
             raise _memory_error(error) from error
 
-    def similar(self, posting: JobPosting, *, limit: int, threshold: float) -> list[SimilarOffer]:
-        """Ofertas `applied` o `rejected` parecidas, de mayor a menor similitud, sin la propia."""
-        filters = {"user_id": USER_ID, "state": {"in": _SIMILAR_STATES}}
+    def similar(
+        self,
+        posting: JobPosting,
+        *,
+        states: Sequence[OfferState],
+        limit: int,
+        threshold: float,
+    ) -> list[RelatedOffer]:
+        """Hasta `limit` ofertas de esos `states`, tal como las da Mem0, sin quitar ni ordenar."""
+        filters = {"user_id": USER_ID, "state": {"in": list(states)}}
         try:
             response = self._get_client().search(
-                _offer_text(posting),
-                top_k=limit + 1,
-                filters=filters,
-                threshold=threshold,
+                _offer_text(posting), top_k=limit, filters=filters, threshold=threshold
             )
-            found = [_to_similar(item) for item in response.get("results", [])]
+            return [_to_related(item) for item in response.get("results", [])]
         except Exception as error:
             raise _memory_error(error) from error
-        others = [offer for offer in found if offer.job_id != posting.job_id]
-        others.sort(key=lambda offer: offer.score, reverse=True)
-        return others[:limit]
 
     def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
         """Busca con el texto guardado de la oferta, sin umbral ni filtro de estado."""
@@ -173,18 +173,6 @@ class Mem0SemanticMemory:
 def _offer_text(posting: JobPosting) -> str:
     description = (posting.description or "")[:MAX_DESCRIPTION_CHARS]
     return "\n".join([posting.title, posting.company, description]).rstrip("\n")
-
-
-def _to_similar(item: dict[str, Any]) -> SimilarOffer:
-    lines = str(item.get("memory", "")).split("\n")
-    metadata = item.get("metadata") or {}
-    return SimilarOffer(
-        job_id=str(metadata["job_id"]),
-        title=lines[0],
-        company=lines[1] if len(lines) > 1 else "",
-        state=cast(Literal["applied", "rejected"], metadata["state"]),
-        score=float(item["score"]),
-    )
 
 
 def _to_related(item: dict[str, Any]) -> RelatedOffer:

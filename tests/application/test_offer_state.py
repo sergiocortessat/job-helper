@@ -12,7 +12,7 @@ from job_helper.application.offer_state import (
     reopen_offer,
 )
 from job_helper.application.ports import OfferStateStore
-from job_helper.application.results import RelatedOffer, SimilarOffer
+from job_helper.application.results import RelatedOffer
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import InvalidJobRefError, SemanticMemoryError
 
@@ -64,7 +64,7 @@ class _NullMemory:
     def add(self, posting, state, saved_at) -> None:
         pass
 
-    def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
+    def similar(self, posting, *, states, limit: int, threshold: float) -> list[RelatedOffer]:
         return []
 
     def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:
@@ -94,7 +94,7 @@ class _RecordingMemory:
     def add(self, posting, state, saved_at) -> None:
         pass
 
-    def similar(self, posting, *, limit: int, threshold: float) -> list[SimilarOffer]:
+    def similar(self, posting, *, states, limit: int, threshold: float) -> list[RelatedOffer]:
         return []
 
     def similar_to(self, job_id: str, *, limit: int) -> list[RelatedOffer] | None:

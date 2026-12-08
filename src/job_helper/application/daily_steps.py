@@ -10,20 +10,21 @@ from job_helper.application.results import (
     CardOrigin,
     DailyResult,
     Discard,
+    RelatedOffer,
     RunRecord,
     RunWarning,
     ScoreFailure,
     ShortlistEntry,
-    SimilarOffer,
     TopPosition,
 )
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.exclusions import find_exclusion
-from job_helper.domain.models import SCORE_NAMES, JobPosting, RankedJob, SubScores
+from job_helper.domain.models import SCORE_NAMES, JobPosting, OfferState, RankedJob, SubScores
 from job_helper.domain.rubric import rank, weighted_total
 
 SIMILARITY_THRESHOLD = 0.8
 MAX_SIMILAR = 3
+MARKED_STATES: tuple[OfferState, ...] = ("applied", "rejected")
 
 
 @dataclass(frozen=True)
@@ -98,15 +99,21 @@ def to_ranked(
     return RankedJob(posting=posting, total=total, subscores=subscores)
 
 
-def similar_offers(posting: JobPosting, memory: SemanticMemory) -> tuple[SimilarOffer, ...]:
+def similar_marked_offers(posting: JobPosting, memory: SemanticMemory) -> tuple[RelatedOffer, ...]:
     """Hasta `MAX_SIMILAR` ofertas aplicadas o rechazadas con similitud de `SIMILARITY_THRESHOLD`
     o más, la más parecida primero. Una oferta no es parecida a sí misma."""
-    found = memory.similar(posting, limit=MAX_SIMILAR, threshold=SIMILARITY_THRESHOLD)
+    # El `+ 1` deja sitio a la propia oferta, que la búsqueda puede devolver.
+    found = memory.similar(
+        posting,
+        states=MARKED_STATES,
+        limit=MAX_SIMILAR + 1,
+        threshold=SIMILARITY_THRESHOLD,
+    )
     kept = [
         offer
         for offer in found
         if offer.job_id != posting.job_id
-        and offer.state in ("applied", "rejected")
+        and offer.state in MARKED_STATES
         and offer.score >= SIMILARITY_THRESHOLD
     ]
     kept.sort(key=lambda offer: offer.score, reverse=True)
@@ -127,7 +134,7 @@ def finish(
     warnings: Sequence[RunWarning],
     origins: Mapping[str, CardOrigin],
     unopened_by_limit: int,
-    similar: Mapping[str, Sequence[SimilarOffer]] | None = None,
+    similar: Mapping[str, Sequence[RelatedOffer]] | None = None,
 ) -> DailyResult:
     """Aplica el ranking y construye el resultado del día."""
     top = tuple(
@@ -210,7 +217,7 @@ def _exclude(
 
 
 def _entry(
-    job: RankedJob, origin: CardOrigin, similar: Sequence[SimilarOffer] = ()
+    job: RankedJob, origin: CardOrigin, similar: Sequence[RelatedOffer] = ()
 ) -> ShortlistEntry:
     return ShortlistEntry(
         job_id=job.posting.job_id,

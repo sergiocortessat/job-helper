@@ -36,19 +36,8 @@ class ShortlistEntry:
     reasons: Mapping[str, str]
     position: int
     search: str
-    similar: tuple["SimilarOffer", ...] = ()
+    similar: tuple["RelatedOffer", ...] = ()
     uncited: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class SimilarOffer:
-    """Una oferta que la persona ya aplicó o rechazó y que se parece a otra."""
-
-    job_id: str
-    title: str
-    company: str
-    state: Literal["applied", "rejected"]
-    score: float
 
 
 @dataclass(frozen=True)
@@ -182,7 +171,7 @@ def warning_lines(warnings: Sequence[RunWarning]) -> list[str]:
 _STATE_LABELS = {"applied": "aplicada", "rejected": "rechazada"}
 
 
-def similar_line(similar: SimilarOffer) -> str:
+def similar_line(similar: RelatedOffer) -> str:
     """Línea «Parecida a» de una oferta parecida, sin el guion de lista ni escapes."""
     state = _STATE_LABELS[similar.state]
     return f"Parecida a: {similar.title} ({state}, {truncated_similarity(similar.score)})"
