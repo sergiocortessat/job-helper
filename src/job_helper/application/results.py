@@ -7,6 +7,8 @@ from typing import Literal
 
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState
 
+UNCITED_MARK = "sin cita de la oferta"
+
 
 @dataclass(frozen=True)
 class Discard:
@@ -34,6 +36,7 @@ class ShortlistEntry:
     position: int
     search: str
     similar: tuple["SimilarOffer", ...] = ()
+    uncited: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

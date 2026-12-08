@@ -154,18 +154,27 @@ def test_to_ranked_records_total():
     assert store.records == {"1": (pytest.approx(80.0), None, RUN_AT)}
 
 
-def test_to_ranked_drops_salary_without_salary_text():
+def test_to_ranked_keeps_salary_without_salary_text():
     store = MemoryStore()
     scores = subscores(salary=0, stack=10)
     job = posting(salary_text=None)
 
     ranked = to_ranked(job, scores, CRITERIA, store, RUN_AT)
 
-    assert ranked.subscores.salary is None
-    expected = 10 * (40 * 10 + 20 * 8 + 20 * 8 + 8 * 8) / 88
+    assert ranked.subscores.salary == 0
+    expected = 10 * (40 * 10 + 20 * 8 + 20 * 8 + 12 * 0 + 8 * 8) / 100
     assert ranked.total == pytest.approx(expected)
     assert store.records["1"][0] == pytest.approx(expected)
-    assert scores.salary == 0
+
+
+def test_to_ranked_keeps_null_salary_out_of_total():
+    store = MemoryStore()
+    job = posting(salary_text=None)
+
+    ranked = to_ranked(job, subscores(salary=None), CRITERIA, store, RUN_AT)
+
+    assert ranked.subscores.salary is None
+    assert ranked.total == pytest.approx(80.0)
 
 
 def _ranked(job_id: str, total: float) -> RankedJob:
@@ -375,3 +384,15 @@ def test_record_state_and_metadata():
     assert store.records["1"][1] is None
     assert store.records["1"][0] == pytest.approx(80.0)
     assert store.meta["1"] == (ok.title, ok.company, ok.url)
+
+
+def test_entry_carries_uncited():
+    marked = _ranked("1", 90).model_copy(
+        update={"subscores": subscores(salary=None).model_copy(update={"uncited": ("stack",)})}
+    )
+
+    result = _finish([marked, _ranked("2", 80)])
+
+    by_id = {e.job_id: e for e in result.top}
+    assert by_id["1"].uncited == ("stack",)
+    assert by_id["2"].uncited == ()

@@ -12,6 +12,7 @@ from job_helper.application.ports import (
     ShortlistWriter,
 )
 from job_helper.application.results import (
+    UNCITED_MARK,
     CardOrigin,
     DailyResult,
     Discard,
@@ -31,6 +32,7 @@ from job_helper.application.results import (
 from job_helper.domain.models import OfferRecord
 
 __all__ = [
+    "UNCITED_MARK",
     "OfferRecord",
     "CardOrigin",
     "DailyResult",

@@ -30,16 +30,16 @@ docker compose up -d
 
 Levanta `ollama/ollama:0.40.19`, publicado solo en `127.0.0.1:11434`. Los modelos se guardan en `~/.ollama`, que se monta en el contenedor; si el directorio no existe, Docker lo crea y Ollama empieza sin modelos.
 
-Descarga el modelo `llama3.2:latest`, el valor de `OLLAMA_MODEL` en `.env.example`. Si `~/.ollama` ya lo tiene, salta este paso. Con el contenedor:
+Descarga el modelo `qwen3.5:9b`, el valor de `OLLAMA_MODEL` en `.env.example`. Si `~/.ollama` ya lo tiene, salta este paso. Con el contenedor:
 
 ```bash
-docker compose exec ollama ollama pull llama3.2:latest
+docker compose exec ollama ollama pull qwen3.5:9b
 ```
 
 Con Ollama nativo:
 
 ```bash
-ollama pull llama3.2:latest
+ollama pull qwen3.5:9b
 ```
 
 Descarga también `nomic-embed-text`, el modelo de embeddings de la memoria semántica (ver «Memoria semántica»). Con el contenedor:
@@ -67,7 +67,7 @@ cp .env.example .env
 | Variable | Valor de ejemplo | Para qué |
 | --- | --- | --- |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Dirección de Ollama. |
-| `OLLAMA_MODEL` | `llama3.2:latest` | Modelo que puntúa las ofertas. |
+| `OLLAMA_MODEL` | `qwen3.5:9b` | Modelo que puntúa las ofertas. |
 | `CHROME_CDP_URL` | `http://127.0.0.1:9222` | Dirección de depuración remota de Chrome. |
 | `LANGSMITH_TRACING` | `true` | Activa las trazas de LangSmith. Con `false` no se envía nada. |
 | `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | Dirección de LangSmith, en su región EU. |
@@ -270,9 +270,11 @@ Códigos de salida: `0` (hecho, también con esos dos mensajes), `1` (`INVALID_J
 
 #### Qué hace el día
 
-El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si la oferta no indica salario, la nota de salario no cuenta en el total.
+El día sigue estos pasos: lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones con los datos de la tarjeta, abre las que quedan y vuelve a aplicar las exclusiones con la descripción, puntúa cada oferta con el modelo y ordena el top según `rubric.weights` y `thresholds` de `criteria.yaml`. Si el modelo devuelve `salary` null porque no encuentra cifra ni rango en `salary_text` ni en la descripción, la nota de salario queda fuera del total.
 
-**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos (con una línea «Parecida a: <título> (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido truncado a dos decimales por oferta parecida; ver «Memoria semántica») y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+**Resultado.** Cada ejecución añade una sección `## HH:MM` al fichero del día, `data/shortlists/AAAA-MM-DD.md`. Si hubo avisos, la sección empieza con el bloque `### Avisos` (ver «Avisos y paradas»). Sigue, por cada oferta del top, con el título y la empresa, el total, las 5 notas, los motivos (con la marca « (sin cita de la oferta)» en las notas sin cita y una línea «Parecida a: <título> (aplicada, 0,81)» o «(rechazada, 0,81)», con el parecido truncado a dos decimales por oferta parecida; ver «Memoria semántica») y el enlace. Otra ejecución el mismo día añade su sección al final sin borrar las anteriores. Si el top queda vacío, porque ninguna oferta llegó a `thresholds.min_score` o porque no quedó ninguna candidata, la sección dice «Ninguna oferta nueva llegó al umbral de {min_score} puntos.», con el valor de `thresholds.min_score`.
+
+**Marca «sin cita de la oferta».** El modelo justifica cada nota con una cita que copia de la oferta. La herramienta comprueba que esa cita aparece literal en los campos de la oferta con valor (título, empresa, descripción y demás), sea la línea `nombre: valor`, el valor solo o un trozo de la descripción, sin distinguir mayúsculas ni espacios. Si falta o no aparece, el motivo de esa nota sale con « (sin cita de la oferta)», en el fichero de la shortlist y en el notebook. La marca no cambia la nota ni el total: avisa de que el motivo no se apoya en el texto de la oferta y puede ser una suposición del modelo. Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte de la nota. Si la marca sale en muchas notas, el modelo sigue mal la instrucción de citar; revisa `OLLAMA_MODEL`. La nota de salario sin cifra en la oferta no se marca. El modelo puntúa con un tope de 1500 tokens de respuesta: si lo supera, esa oferta cuenta como fallo de puntuación (`INVALID_SCORE`) y el día sigue con las demás.
 
 **Resumen medido.** El resumen del notebook y del comando incluye la línea «Candidatas sin abrir por el límite»: las candidatas que quedaron sin abrir al llegar a `limits.max_jobs_opened`. Con el top no vacío añade la sección «Posición en LinkedIn», con una línea por oferta del top: su posición entre las tarjetas de la búsqueda de LinkedIn y el texto de la búsqueda. Si la oferta salió en varias búsquedas, cuenta la primera aparición. Las tarjetas rotas ocupan posición.
 

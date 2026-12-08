@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from job_helper.application import DailyResult, MarkResult, OfferRecord, ReopenResult
 from job_helper.application.results import (
+    UNCITED_MARK,
     Discard,
     RelatedOffer,
     RunWarning,
@@ -416,3 +417,17 @@ def test_similar_markdown_escapes_cells_and_dashes_empty_fields() -> None:
     assert "Dev \\| Sr" in lines[4]
     assert "Acme SL" in lines[4]
     assert "| 0,40 | 3 | — | — | rejected |" in lines[5]
+
+
+def test_uncited_note_marked() -> None:
+    entry = replace(
+        _entry(1),
+        reasons={"stack": "motivo 1", "seniority": "motivo 2"},
+        uncited=("stack",),
+    )
+
+    text = shortlist_markdown(_result(top=(entry,)))
+
+    assert f"- stack: motivo 1 ({UNCITED_MARK})" in text
+    assert f"- seniority: motivo 2 ({UNCITED_MARK})" not in text
+    assert "- seniority: motivo 2" in text

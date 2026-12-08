@@ -85,7 +85,7 @@ def test_load_settings_defaults(tmp_path):
     settings = bootstrap.load_settings(tmp_path)
     assert settings == bootstrap.Settings(
         ollama_base_url="http://127.0.0.1:11434",
-        ollama_model="llama3.2:latest",
+        ollama_model="qwen3.5:9b",
         chrome_cdp_url="http://127.0.0.1:9222",
     )
 
@@ -128,7 +128,7 @@ def test_check_environment(tmp_path, monkeypatch):
     root = make_project(tmp_path)
     assert bootstrap.check_environment(root) == []
     assert calls == [
-        ("http://127.0.0.1:11434", "llama3.2:latest"),
+        ("http://127.0.0.1:11434", "qwen3.5:9b"),
         ("http://127.0.0.1:11434", "nomic-embed-text"),
     ]
 
@@ -325,7 +325,7 @@ def test_run_daily_assembles(tmp_path, fakes, monkeypatch):
     assert fakes["page"].closed
     assert fakes["log"] == ["enter", "exit"]
     assert fakes["connect_args"][1] == "http://127.0.0.1:9222"
-    assert fakes["chat_args"] == ("llama3.2:latest", "http://127.0.0.1:11434")
+    assert fakes["chat_args"] == ("qwen3.5:9b", "http://127.0.0.1:11434")
     assert threads and threads[0] != caller
 
 
@@ -353,9 +353,7 @@ def test_run_daily_passes_memory_to_graph(tmp_path, fakes, monkeypatch):
     root = make_project(tmp_path)
     bootstrap.run_daily(root)
 
-    assert created == [
-        (root.resolve() / "data" / "mem0", "http://127.0.0.1:11434", "llama3.2:latest")
-    ]
+    assert created == [(root.resolve() / "data" / "mem0", "http://127.0.0.1:11434", "qwen3.5:9b")]
     assert isinstance(captured["memory"], SpyMemory)
     assert not (root / "data" / "mem0").exists()
 

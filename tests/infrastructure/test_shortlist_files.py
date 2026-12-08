@@ -1,8 +1,10 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
 
 from job_helper.application.results import (
+    UNCITED_MARK,
     DailyResult,
     Discard,
     RunWarning,
@@ -232,3 +234,19 @@ def test_entry_without_similar_has_no_parecida_line(tmp_path):
     )
 
     assert "Parecida a" not in (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+
+
+def test_uncited_note_marked(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path)
+    marked = replace(
+        entry(),
+        reasons={"stack": "encaja con FastAPI", "seniority": "nivel medio"},
+        uncited=("stack",),
+    )
+
+    writer.write(result(datetime(2026, 12, 2, 9, 5, tzinfo=UTC), [marked]))
+
+    text = (tmp_path / "2026-12-02.md").read_text(encoding="utf-8")
+    assert f"encaja con FastAPI ({UNCITED_MARK})" in text
+    assert f"nivel medio ({UNCITED_MARK})" not in text
+    assert text.count(UNCITED_MARK) == 1
