@@ -14,8 +14,10 @@ from typing import Literal
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
+from job_helper.application import forget_old_data as forget_use_case
 from job_helper.application import offer_state
 from job_helper.application.daily_result import DailyResult
+from job_helper.application.forget_result import ForgetResult
 from job_helper.application.offer_results import (
     MarkResult,
     OfferSummary,
@@ -209,6 +211,30 @@ def similar_offers(root: Path, job_id: str, limit: int = 10) -> SimilarOffersRes
         return offer_state.find_similar_offers(memory, job_id, limit=limit)
     finally:
         memory.close()
+
+
+def forget_old_data(
+    root: Path, *, dry_run: bool = False, now: datetime | None = None
+) -> ForgetResult:
+    """Olvida lo anterior al plazo de conservación en los cuatro almacenes de `data/`.
+
+    Con `dry_run` solo cuenta. La memoria se crea sin abrirse hasta que se usa.
+    """
+    settings = load_settings(root)
+    memory = _open_memory(root, settings)
+    store = open_offer_store(root)
+    try:
+        return forget_use_case.forget_old_data(
+            now if now is not None else datetime.now().astimezone(),
+            offers=store,
+            memory=memory,
+            shortlists=MarkdownShortlistWriter(root / "data" / "shortlists"),
+            runs=JsonlRunLog(root / "data" / "runs.jsonl"),
+            dry_run=dry_run,
+        )
+    finally:
+        memory.close()
+        store.close()
 
 
 def run_in_worker[T](fn: Callable[[], T]) -> T:

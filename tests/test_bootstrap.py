@@ -1,14 +1,18 @@
+import json
 import os
 import shutil
 import threading
 import warnings
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import get_args
 
 import pytest
 
 from job_helper import bootstrap
+from job_helper.application import forget_old_data as forget_use_case
 from job_helper.application.daily_result import DailyResult, SearchResult
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import MarkResult, ReopenResult
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.shared.errors import (
@@ -838,3 +842,162 @@ def test_bootstrap_has_no_parse_job_ref_and_reexports_types():
     assert bootstrap.OfferState is OfferState
     assert bootstrap.MarkResult is MarkResult
     assert bootstrap.ReopenResult is ReopenResult
+
+
+# --- forget_old_data: raíz temporal y memoria falsa, sin Mem0 ni Ollama ---
+
+FORGET_NOW = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+FORGET_OLD = FORGET_NOW - timedelta(days=400)
+FORGET_RECENT = FORGET_NOW - timedelta(days=30)
+
+
+def _seed_forget_data(root: Path) -> None:
+    """Datos viejos y recientes en los cuatro almacenes de una raíz temporal."""
+    store = bootstrap.open_offer_store(root)
+    try:
+        store.record("old", score=None, excluded_rule=None, seen_at=FORGET_OLD)
+        store.record("recent", score=None, excluded_rule=None, seen_at=FORGET_RECENT)
+    finally:
+        store.close()
+    shortlists = root / "data" / "shortlists"
+    shortlists.mkdir(parents=True)
+    (shortlists / "2024-06-01.md").write_text("# viejo\n", encoding="utf-8")
+    (shortlists / "2026-11-01.md").write_text("# reciente\n", encoding="utf-8")
+    runs = root / "data" / "runs.jsonl"
+    old_run = json.dumps({"started_at": FORGET_OLD.isoformat()})
+    new_run = json.dumps({"started_at": FORGET_RECENT.isoformat()})
+    runs.write_text(f"{old_run}\n{{no es json\n{new_run}\n", encoding="utf-8")
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    data = root / "data"
+    return {
+        str(path.relative_to(root)): path.read_bytes()
+        for path in sorted(data.rglob("*"))
+        if path.is_file()
+    }
+
+
+def _forget_memory(monkeypatch, saved: dict[str, datetime | None]) -> list[int]:
+    """Sustituye la memoria de `bootstrap` por una falsa con el contrato de `forget_before`.
+
+    `saved` guarda `saved_at` por id y es compartido entre aperturas, como los datos de Mem0.
+    """
+    closed: list[int] = []
+
+    class FakeMemory:
+        def __init__(self, *args, **kwargs):
+            self.saved = saved
+
+        def forget_before(self, cutoff, *, dry_run):
+            old = [key for key, value in self.saved.items() if value and value < cutoff]
+            unreadable = [key for key, value in self.saved.items() if value is None]
+            if not dry_run:
+                for key in old:
+                    del self.saved[key]
+            return ForgetCount(affected=len(old), unreadable=len(unreadable))
+
+        def close(self):
+            closed.append(1)
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", FakeMemory)
+    return closed
+
+
+def test_forget_old_data_dry_run_counts_what_the_real_run_deletes(tmp_path, monkeypatch):
+    root = tmp_path
+    _seed_forget_data(root)
+    saved: dict[str, datetime | None] = {
+        "m-old": FORGET_OLD,
+        "m-recent": FORGET_RECENT,
+        "m-nodate": None,
+    }
+    _forget_memory(monkeypatch, saved)
+    before = _snapshot(root)
+
+    dry = bootstrap.forget_old_data(root, dry_run=True, now=FORGET_NOW)
+
+    assert dry.dry_run is True
+    assert _snapshot(root) == before
+    assert saved == {"m-old": FORGET_OLD, "m-recent": FORGET_RECENT, "m-nodate": None}
+
+    real = bootstrap.forget_old_data(root, now=FORGET_NOW)
+
+    assert real.dry_run is False
+    assert [item.count for item in dry.stores] == [item.count for item in real.stores]
+    assert [item.count for item in real.stores] == [
+        ForgetCount(affected=1),
+        ForgetCount(affected=1, unreadable=1),
+        ForgetCount(affected=1),
+        ForgetCount(affected=1, unreadable=1),
+    ]
+    assert _snapshot(root) != before
+
+
+def test_forget_old_data_second_run_finds_nothing(tmp_path, monkeypatch):
+    _seed_forget_data(tmp_path)
+    _forget_memory(monkeypatch, {"m-old": FORGET_OLD})
+    bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
+
+    again = bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
+
+    assert [item.count.affected for item in again.stores] == [0, 0, 0, 0]
+    assert again.failed == ()
+
+
+def test_forget_old_data_does_not_touch_the_run_block(tmp_path, monkeypatch):
+    _seed_forget_data(tmp_path)
+    _forget_memory(monkeypatch, {})
+    block = _write_run_block(tmp_path, '{"signal": "captcha", "date": "2024-01-01T00:00:00+00:00"}')
+    before = block.read_bytes()
+
+    bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
+
+    assert block.read_bytes() == before
+
+
+def test_forget_old_data_closes_memory_and_store(tmp_path, monkeypatch):
+    closed = _forget_memory(monkeypatch, {})
+    stores = _spy_store(monkeypatch)
+
+    bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
+
+    assert closed == [1]
+    assert stores == ["store"]
+
+
+def test_forget_old_data_closes_memory_and_store_on_error(tmp_path, monkeypatch):
+    closed = _forget_memory(monkeypatch, {})
+    stores = _spy_store(monkeypatch)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("fallo no previsto")
+
+    monkeypatch.setattr(forget_use_case, "forget_old_data", boom)
+    with pytest.raises(RuntimeError):
+        bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
+
+    assert closed == [1]
+    assert stores == ["store"]
+
+
+def test_run_daily_does_not_forget_old_data(tmp_path, fakes, monkeypatch):
+    root = make_project(tmp_path)
+    _seed_forget_data(root)
+    _closing_memory(monkeypatch)
+
+    def must_not_forget(*args, **kwargs):
+        pytest.fail("run_daily no debe olvidar datos")
+
+    monkeypatch.setattr(forget_use_case, "forget_old_data", must_not_forget)
+    before_runs = (root / "data" / "runs.jsonl").read_bytes()
+
+    bootstrap.run_daily(root)
+
+    assert (root / "data" / "runs.jsonl").read_bytes().startswith(before_runs)
+    store = bootstrap.open_offer_store(root)
+    try:
+        assert store.get("old") is not None
+    finally:
+        store.close()
+    assert len(list((root / "data" / "shortlists").glob("*.md"))) == 3

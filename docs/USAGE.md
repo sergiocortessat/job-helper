@@ -66,7 +66,7 @@ La salida del comando va a la salida estándar; el uso ante un argumento descono
 | --- | --- |
 | `0` | El día terminó, también con el top vacío. |
 | `1` | La comprobación del entorno encontró problemas, o el día falló con un error del proyecto. Un fallo inesperado de Python también sale con `1`, con su traza. |
-| `2` | Argumento desconocido. El comando muestra el uso y termina sin comprobar el entorno. Los subcomandos `mark`, `list` y `similar` tienen sus propios casos (ver más abajo). |
+| `2` | Argumento desconocido. El comando muestra el uso y termina sin comprobar el entorno. Los subcomandos `mark`, `list`, `similar` y `forget` tienen sus propios casos (ver más abajo). |
 
 ## Marcar y listar ofertas
 
@@ -112,6 +112,46 @@ uv run job-helper similar https://www.linkedin.com/jobs/view/backend-python-4012
 | `1` | `INVALID_JOB_REF` o `SEMANTIC_MEMORY_UNAVAILABLE`; el comando muestra el error con su código, el mensaje y los detalles. |
 | `2` | Falta `REF` o `--limit` no es un entero de 1 a 50; `argparse` muestra el uso. |
 
+## Olvidar datos viejos
+
+`forget` borra de `data/` lo que tiene más de un año. Es manual: el día y el notebook no lo lanzan. No comprueba el entorno ni se conecta a Chrome ni a LinkedIn; la parte de la memoria necesita Ollama con `nomic-embed-text` (ver «Memoria semántica»).
+
+```bash
+uv run job-helper forget --dry-run
+uv run job-helper forget
+uv run job-helper forget --plain
+```
+
+El corte es hoy menos 365 días y no se puede cambiar con ninguna opción. Es viejo lo estrictamente anterior al corte: lo que coincide con él se conserva. Cada almacén mira una fecha distinta:
+
+| Almacén | Qué borra |
+| --- | --- |
+| Estado de ofertas (`data/offer-state.sqlite`) | Las ofertas cuya fecha de marca (`marked_at`) o, si no la tienen, de primera vez vista (`first_seen`) es anterior al corte. Una oferta que marcaste hace poco se conserva aunque la vieras hace más de un año. |
+| Memoria semántica (`data/mem0`) | Las memorias cuya fecha de guardado (`saved_at`) es anterior al corte, y sus filas del historial de Mem0 (`data/mem0/history.db`), que guarda el texto de la oferta. |
+| Shortlists (`data/shortlists/`) | Los ficheros `AAAA-MM-DD.md` con fecha anterior a la del corte. Los ficheros y carpetas con otro nombre no se tocan ni se cuentan. |
+| Registro de ejecuciones (`data/runs.jsonl`) | Las líneas con `started_at` anterior al corte. El fichero se reescribe de forma atómica; si no hay nada que borrar, no se toca. |
+
+`data/run-block` no se lee ni se toca.
+
+- `--dry-run` cuenta lo mismo que borraría sin borrar ni modificar nada. Lánzalo antes: el borrado no se deshace.
+- La salida es una tabla con una fila por almacén (borrados, o los que se borrarían con `--dry-run`, conservados sin fecha legible y estado) y la fecha de corte. Lo que no tiene fecha legible se conserva y se cuenta aparte. La salida solo lleva recuentos y códigos, nunca títulos, empresas ni ids de oferta.
+- `--plain` imprime el markdown tal cual y vale antes y después del subcomando, como en los demás.
+- Un fallo en un almacén no impide los demás: el resultado nombra el almacén que falló con su código y el comando sale con `1`. Lo ya borrado queda borrado y una nueva ejecución sigue con lo que queda. Si `data/offer-state.sqlite` no se puede abrir, el comando sale con `1` sin procesar ningún almacén, igual que `list` y `mark`.
+- La memoria lee como máximo 10.000 entradas porque Mem0 no pagina. Si tiene 10.000 o más, la memoria falla con `SEMANTIC_MEMORY_UNAVAILABLE` en vez de borrar a medias.
+- Qdrant en fichero solo admite un proceso: no lances `forget` con el día en marcha ni a la vez que `mark` o `similar`. Si `data/mem0` está en uso, o Ollama no responde, falla solo la memoria. Con el día en marcha tampoco es seguro para `data/runs.jsonl`: el día añade líneas y una reescritura a la vez puede perderlas.
+- `forget` no libera el espacio de SQLite ni de Qdrant: conservan bytes borrados hasta reutilizarlos.
+
+Qué cambia al borrar:
+
+- Una oferta borrada del estado se trata como nueva: si LinkedIn la vuelve a mostrar pasado un año, el día la abre y la puntúa otra vez.
+- Si borras las memorias de ofertas `applied` o `rejected`, esas ofertas dejan de dar la línea «Parecida a» en las ofertas nuevas, y `similar` ya no las encuentra.
+
+| Código | Cuándo |
+| --- | --- |
+| `0` | Todos los almacenes terminaron, también con cero que borrar. |
+| `1` | Algún almacén falló (`SEMANTIC_MEMORY_UNAVAILABLE` o `DATA_STORE_UNAVAILABLE`), o hay otro error del proyecto fuera de los almacenes. |
+| `2` | Argumento desconocido; `argparse` muestra el uso. |
+
 ## Qué hace el día
 
 El día lanza cada búsqueda de `criteria.yaml`, quita las ofertas ya vistas y las repetidas, descarta por las exclusiones, abre las que quedan, puntúa cada una con el modelo y ordena el top según `rubric.weights` y `thresholds`. Si el modelo no encuentra cifra de salario, esa nota queda fuera del total. Los pasos y las capas están en [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -143,7 +183,7 @@ El día recuerda las ofertas que ya aplicaste o rechazaste y marca en «Motivos�
 - Guarda cada oferta que el modelo puntúa, como `scored`. No guarda las descartadas ni las que fallan al puntuar.
 - Al puntuar, busca antes de guardar entre las `applied` y `rejected`. Con similitud de 0,8 o más añade la línea «Parecida a», hasta 3 por oferta y la más parecida primero. El umbral de 0,8 sale de la calibración: con 0,7 todas las ofertas de la misma búsqueda de IA salían parecidas.
 - `job-helper mark applied|rejected` cambia el estado de la oferta en la memoria, y `mark reopen` la borra. Así las aplicadas y rechazadas alimentan «Parecida a».
-- Qdrant en fichero solo admite un proceso a la vez: con el día en marcha, `mark` avisa y no actualiza la memoria, y `similar` sale con `SEMANTIC_MEMORY_UNAVAILABLE` (código `1`).
+- Qdrant en fichero solo admite un proceso a la vez: con el día en marcha, `mark` avisa y no actualiza la memoria, y `similar` sale con `SEMANTIC_MEMORY_UNAVAILABLE` (código `1`). `forget` lo trata como un fallo de la memoria (ver «Olvidar datos viejos»).
 - Si la memoria falla durante el día, el día sigue: el resultado lleva un aviso «Memoria semántica no disponible» en «Avisos», una sola vez, y el resto de la ejecución no la usa.
 
 ### Límites
@@ -190,7 +230,8 @@ Para volver a ejecutar, revisa LinkedIn a mano en el Chrome de `scripts/start-ch
 | `RUN_BLOCKED` | LinkedIn mostró una señal de riesgo (también la página `/checkpoint`). Detiene la ejecución y el entorno falla hasta que borres `data/run-block`. | Revisa LinkedIn a mano y borra `data/run-block` (ver «Bloqueo por señal de riesgo»). |
 | `LIMIT_REACHED` | Se alcanzó `limits.max_jobs_opened`. El día deja de abrir ofertas y sigue con las abiertas. | Sube el límite si quieres abrir más, con cuidado. |
 | `INVALID_JOB_REF` | La referencia de `mark` o de `similar` no es un id numérico ni una URL de oferta de LinkedIn. El detalle `ref` la nombra. No cambia el histórico. | Copia el id de la columna «ID» del top o la URL de la oferta. |
-| `SEMANTIC_MEMORY_UNAVAILABLE` | La memoria semántica no se abre o falla al leer o escribir (Ollama falla al calcular un embedding, `data/mem0` en uso por otro proceso o fichero de Qdrant dañado). En el día es un aviso, en `mark` y `reopen` un mensaje «Memoria no actualizada» y en `similar` un error con código de salida `1`. | Comprueba que Ollama responde y que ningún otro proceso usa `data/mem0`. |
+| `SEMANTIC_MEMORY_UNAVAILABLE` | La memoria semántica no se abre o falla al leer o escribir (Ollama falla al calcular un embedding, `data/mem0` en uso por otro proceso o fichero de Qdrant dañado). En el día es un aviso, en `mark` y `reopen` un mensaje «Memoria no actualizada», en `similar` un error con código de salida `1` y en `forget` un almacén fallido con código de salida `1`; `forget` también lo da si la memoria tiene 10.000 entradas o más. | Comprueba que Ollama responde y que ningún otro proceso usa `data/mem0`. |
+| `DATA_STORE_UNAVAILABLE` | `forget` no puede leer o borrar el estado de ofertas, las shortlists o `data/runs.jsonl` (permisos, disco o SQLite). El detalle `store` nombra el almacén. Los demás almacenes se procesan y el comando sale con `1`. | Revisa los permisos y el espacio de `data/` y vuelve a lanzar `forget`: sigue con lo que queda. |
 | `PAGE_STRUCTURE` | La página no tiene la estructura esperada. Detiene la ejecución solo en las paradas de «Avisos y paradas»; el resto son avisos. | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-y-sesión-de-linkedin)). |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

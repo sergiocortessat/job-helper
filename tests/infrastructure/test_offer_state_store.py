@@ -1,15 +1,22 @@
+import sqlite3
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from langgraph.store.sqlite import SqliteStore
 
 from job_helper.application.daily_steps import new_cards
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.ports import OfferStateStore, SeenStore
 from job_helper.domain.models import JobPosting, OfferState
 from job_helper.infrastructure.offer_state_store import OfferStateStoreAdapter
+from job_helper.shared.errors import DataStoreError
 
 SEEN_AT = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+CUTOFF = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
+BEFORE_CUTOFF = CUTOFF - timedelta(days=3)
+AFTER_CUTOFF = CUTOFF + timedelta(days=3)
 MARKED_AT = datetime(2026, 12, 5, 18, 30, tzinfo=UTC)
 STATES: tuple[OfferState, ...] = ("seen", "discarded", "scored", "applied", "rejected")
 
@@ -217,3 +224,99 @@ def test_use_from_another_thread(store: OfferStateStoreAdapter):
     assert "error" not in outcome, outcome.get("error")
     assert outcome == {"seen": True, "listed": 2}
     assert store.get("t2").state == "scored"
+
+
+def _put_raw(path: Path, key: str, value: dict) -> None:
+    """Escribe un valor tal cual en el almacén, sin pasar por el adaptador."""
+    conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+    try:
+        raw = SqliteStore(conn)
+        raw.setup()
+        raw.put(("offer_state",), key, value)
+    finally:
+        conn.close()
+
+
+def test_forget_before_dry_run_counts_what_the_real_run_deletes(
+    store: OfferStateStoreAdapter,
+):
+    store.record("old", score=None, excluded_rule=None, seen_at=BEFORE_CUTOFF)
+    store.record("recent", score=None, excluded_rule=None, seen_at=AFTER_CUTOFF)
+
+    dry = store.forget_before(CUTOFF, dry_run=True)
+
+    assert dry == ForgetCount(affected=1)
+    assert store.get("old") is not None
+    real = store.forget_before(CUTOFF, dry_run=False)
+    assert real == dry
+    assert store.get("old") is None
+    assert store.get("recent") is not None
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0)
+
+
+def test_forget_before_keeps_a_record_exactly_at_the_cutoff(store: OfferStateStoreAdapter):
+    store.record("at-cutoff", score=None, excluded_rule=None, seen_at=CUTOFF)
+
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0)
+    assert store.get("at-cutoff") is not None
+
+
+def test_forget_before_uses_marked_at_or_first_seen(store: OfferStateStoreAdapter):
+    store.record("old-marked-recently", score=None, excluded_rule=None, seen_at=BEFORE_CUTOFF)
+    store.mark("old-marked-recently", "applied", AFTER_CUTOFF)
+    store.record("old-unmarked", score=None, excluded_rule=None, seen_at=BEFORE_CUTOFF)
+    store.record("recent-unmarked", score=None, excluded_rule=None, seen_at=AFTER_CUTOFF)
+
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=1)
+
+    assert store.get("old-unmarked") is None
+    assert store.get("old-marked-recently") is not None
+    assert store.get("recent-unmarked") is not None
+
+
+def test_forget_before_on_an_empty_store_is_zero(store: OfferStateStoreAdapter):
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0, unreadable=0)
+
+
+def test_forget_before_keeps_records_with_an_unreadable_date(
+    store: OfferStateStoreAdapter, tmp_path: Path
+):
+    path = tmp_path / "data" / "offer-state.sqlite"
+    _put_raw(path, "bad-date", {"state": "seen", "first_seen": "no es fecha"})
+    _put_raw(path, "no-date", {"state": "seen"})
+    # El esquema no se valida: una fecha legible basta para borrar aunque el resto no cumpla.
+    _put_raw(
+        path,
+        "broken-schema-old",
+        {"state": "no-existe", "first_seen": BEFORE_CUTOFF.isoformat()},
+    )
+
+    result = store.forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1, unreadable=2)
+    assert store.is_seen("bad-date")
+    assert store.is_seen("no-date")
+    assert not store.is_seen("broken-schema-old")
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0, unreadable=2)
+
+
+def test_forget_before_handles_more_than_one_page_of_records(store: OfferStateStoreAdapter):
+    # Más de dos páginas: si se borrara durante la paginación se saltarían elementos.
+    for index in range(250):
+        store.record(f"old-{index}", score=None, excluded_rule=None, seen_at=BEFORE_CUTOFF)
+    store.record("recent", score=None, excluded_rule=None, seen_at=AFTER_CUTOFF)
+
+    assert store.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=250)
+    assert [record.job_id for record in store.list_offers()] == ["recent"]
+
+
+def test_forget_before_wraps_sqlite_error_in_data_store_error(store: OfferStateStoreAdapter):
+    store.record("old", score=None, excluded_rule=None, seen_at=BEFORE_CUTOFF)
+    store.close()
+
+    with pytest.raises(DataStoreError) as error:
+        store.forget_before(CUTOFF, dry_run=False)
+
+    assert error.value.code == "DATA_STORE_UNAVAILABLE"
+    assert error.value.store == "offers"
+    assert isinstance(error.value.__cause__, sqlite3.Error)

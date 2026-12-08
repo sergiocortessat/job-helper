@@ -1,10 +1,16 @@
 """Escritor del resultado del día en un fichero markdown por fecha."""
 
+import re
+from datetime import date, datetime
 from pathlib import Path
 
 from job_helper.application.daily_result import DailyResult, ShortlistEntry
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.messages import UNCITED_MARK, similar_line, warning_lines
 from job_helper.domain.models import SCORE_NAMES
+from job_helper.shared.errors import DataStoreError
+
+_DATED_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 
 _SCORE_LABELS: dict[str, str] = {
     "stack": "Stack",
@@ -42,6 +48,34 @@ class MarkdownShortlistWriter:
             lines += _entry_lines(entry)
         with path.open("a", encoding="utf-8") as file:
             file.write("\n".join(lines))
+
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta los ficheros `AAAA-MM-DD.md` anteriores al día de `cutoff` y, si `dry_run`
+        es `False`, los borra. Los nombres que no son una fecha válida no se tocan.
+        """
+        old: list[Path] = []
+        try:
+            if self._directory.is_dir():
+                for path in self._directory.iterdir():
+                    day = _file_day(path)
+                    if day is not None and day < cutoff.date():
+                        old.append(path)
+            if not dry_run:
+                for path in old:
+                    path.unlink()
+        except OSError as exc:
+            raise DataStoreError("shortlists", f"{type(exc).__name__}: {exc}") from exc
+        return ForgetCount(affected=len(old))
+
+
+def _file_day(path: Path) -> date | None:
+    match = _DATED_NAME.match(path.name)
+    if match is None or not path.is_file():
+        return None
+    try:
+        return date.fromisoformat(match.group(1))
+    except ValueError:
+        return None
 
 
 def _entry_lines(entry: ShortlistEntry) -> list[str]:

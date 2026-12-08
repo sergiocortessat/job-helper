@@ -2,13 +2,16 @@
 
 import logging
 import os
+import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.models import JobPosting, OfferState
+from job_helper.shared.dates import is_before, parse_moment
 from job_helper.shared.errors import SemanticMemoryError
 
 EMBEDDING_MODEL = "nomic-embed-text"
@@ -17,6 +20,7 @@ USER_ID = "job-helper"
 MAX_DESCRIPTION_CHARS = 2000
 _COLLECTION = "job_offers"
 _FETCH_LIMIT = 100
+_FORGET_FETCH_LIMIT = 10_000
 logger = logging.getLogger(__name__)
 
 
@@ -104,6 +108,39 @@ class Mem0SemanticMemory:
             raise _memory_error(error) from error
         return bool(memory_ids)
 
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las memorias con `saved_at` anterior a `cutoff` y, si `dry_run` es `False`,
+        las borra por id y purga sus filas del historial de Mem0.
+        """
+        try:
+            items = self._read_all_for_forget()
+        except Exception as error:
+            raise _memory_error(error) from error
+        if len(items) >= _FORGET_FETCH_LIMIT:
+            raise SemanticMemoryError(
+                f"La memoria tiene {_FORGET_FETCH_LIMIT} entradas o más: no se puede olvidar"
+            )
+        old_ids: list[str] = []
+        unreadable = 0
+        for item in items:
+            saved_at = parse_moment((item.get("metadata") or {}).get("saved_at"))
+            if saved_at is None:
+                unreadable += 1
+            elif is_before(saved_at, cutoff):
+                old_ids.append(item["id"])
+        if dry_run:
+            return ForgetCount(affected=len(old_ids), unreadable=unreadable)
+        deleted: list[str] = []
+        try:
+            for memory_id in old_ids:
+                self._get_client().delete(memory_id)
+                deleted.append(memory_id)
+        except Exception as error:
+            raise _memory_error(error) from error
+        finally:
+            self._purge_history(deleted)
+        return ForgetCount(affected=len(deleted), unreadable=unreadable)
+
     def close(self) -> None:
         """Cierra Qdrant y el historial de Mem0. Es idempotente y no propaga fallos."""
         client, self._client = self._client, None
@@ -117,6 +154,30 @@ class Mem0SemanticMemory:
                 release()
             except Exception:
                 logger.debug("No se pudo cerrar un recurso de la memoria semántica", exc_info=True)
+
+    def _read_all_for_forget(self) -> list[dict[str, Any]]:
+        response = self._get_client().get_all(
+            filters={"user_id": USER_ID}, top_k=_FORGET_FETCH_LIMIT
+        )
+        return list(response.get("results", []))
+
+    def _purge_history(self, memory_ids: list[str]) -> None:
+        """Borra las filas de esas memorias del historial de Mem0; sin `history.db`, nada."""
+        history = self._data_dir / "history.db"
+        if not memory_ids or not history.is_file():
+            return
+        try:
+            connection = sqlite3.connect(history)
+            try:
+                with connection:
+                    connection.executemany(
+                        "DELETE FROM history WHERE memory_id = ?",
+                        [(memory_id,) for memory_id in memory_ids],
+                    )
+            finally:
+                connection.close()
+        except sqlite3.Error as error:
+            raise _memory_error(error) from error
 
     def _find_ids(self, job_id: str) -> list[str]:
         return [item["id"] for item in self._find_items(job_id)]

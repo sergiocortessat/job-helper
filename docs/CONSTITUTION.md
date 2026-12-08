@@ -45,5 +45,6 @@ Queda fuera:
 - **Base jurídica:** interés legítimo (RGPD 6.1.f), la búsqueda de empleo de la persona.
 - **Categorías especiales:** no.
 - **Encargados:** ninguno con LangSmith apagado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU; es un encargado y sus garantías de transferencia no están verificadas.
-- **Conservación:** `data/` (histórico, memoria semántica, shortlists y registro de ejecuciones) se conserva 1 año. El borrado pasado ese plazo es manual hasta que el proyecto lo automatice.
+- **Conservación:** `data/` (histórico, memoria semántica, shortlists y registro de ejecuciones) se conserva 1 año. El borrado pasado ese plazo es manual: lo hace `job-helper forget`, que la persona lanza; no hay borrado automático.
+- **Uso personal:** la persona declara que el tratamiento es de uso personal (RGPD 2.2.c). Por eso `job-helper forget` borra directamente al vencer el año, sin bloqueo previo de los datos (LOPDGDD 32, que no se aplica aquí). Es una decisión de la persona responsable.
 - **Estado de la DPIA:** pendiente.

@@ -227,3 +227,17 @@ class SemanticMemoryError(JobHelperError):
             f"La memoria semántica no está disponible: {reason}",
             [ErrorDetail(field="memory", message=reason)],
         )
+
+
+class DataStoreError(JobHelperError):
+    """Un almacén de ficheros o de SQLite de `data/` no se puede leer o escribir."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "DATA_STORE_UNAVAILABLE"
+
+    def __init__(self, store: str, reason: str) -> None:
+        self.store = store
+        super().__init__(
+            f"El almacén {store} no está disponible: {reason}",
+            [ErrorDetail(field="store", message=reason, value=store)],
+        )
