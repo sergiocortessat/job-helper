@@ -20,7 +20,6 @@ from job_helper.infrastructure.linkedin.urls import (
     JOBS_HOME,
     RESULTS_URL,
     is_login_wall,
-    job_url,
     search_text,
     strip_query,
     with_search_filters,
@@ -31,6 +30,7 @@ from job_helper.shared.errors import (
     PageStructureError,
     RunBlockedError,
 )
+from job_helper.shared.linkedin_urls import linkedin_job_url
 
 
 class LinkedInJobSource:
@@ -120,7 +120,7 @@ class LinkedInJobSource:
         if self.jobs_opened >= self._limits.max_jobs_opened:
             raise LimitReachedError("limits.max_jobs_opened", self._limits.max_jobs_opened)
         self.jobs_opened += 1
-        self._goto(job_url(posting.job_id))
+        self._goto(linkedin_job_url(posting.job_id))
         raw = self._evaluate(DETAIL_SCRIPT)
         self._pacer.after_open()
         return parse_detail(posting, raw or {})

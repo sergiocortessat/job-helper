@@ -50,11 +50,15 @@ uv run lint-imports
 
 Los cuatro tienen que terminar en verde antes de dar un cambio por bueno. `lint-imports` comprueba las fronteras entre capas que describe [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras). Los tests usan páginas falsas y no abren navegador ni red.
 
-Para corregir el formato en lugar de solo comprobarlo:
+Para corregir el formato y las importaciones en lugar de solo comprobarlo:
 
 ```bash
 uv run ruff format .
+uv run ruff check --fix .
 ```
+
+`ruff check --fix` arregla solo lo que sabe corregir sin riesgo. Al mover imports, lo más habitual es el orden de los imports (I001) o un import que ya no se usa (F401), y esos los resuelve él.
+`ruff format .` reescribe el formato (comillas, saltos de línea, líneas largas). Sin `--check` modifica los ficheros, y con `--check` solo avisa.
 
 ## Integración continua
 

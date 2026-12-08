@@ -15,7 +15,6 @@ from job_helper.shared.errors import (
     BrowserUnavailableError,
     ConfigNotFoundError,
     InvalidCriteriaError,
-    InvalidJobRefError,
     LimitReachedError,
     LoginRequiredError,
     RunBlockedError,
@@ -483,9 +482,7 @@ def test_mark_and_list_offers(tmp_path, monkeypatch):
     monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", NullMemory)
 
     at = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
-    record = bootstrap.mark_offer(
-        tmp_path, "applied", "https://www.linkedin.com/jobs/view/123/", at
-    )
+    record = bootstrap.mark_offer(tmp_path, "applied", "123", at)
     assert record.memory == "updated"
     assert record.record.job_id == "123"
     assert record.record.state == "applied"
@@ -721,7 +718,7 @@ def test_similar_offers_closes_memory(tmp_path, monkeypatch):
     related = [RelatedOffer("2", "Dos", "Beta", "applied", 0.5)]
     events = _similar_memory(monkeypatch, result=related)
 
-    result = bootstrap.similar_offers(tmp_path, "https://www.linkedin.com/jobs/view/1/", limit=5)
+    result = bootstrap.similar_offers(tmp_path, "1", limit=5)
 
     assert result.job_id == "1"
     assert result.offers == tuple(related)
@@ -746,16 +743,6 @@ def test_similar_offers_closes_memory_on_error(tmp_path, monkeypatch):
 
     with pytest.raises(SemanticMemoryError):
         bootstrap.similar_offers(tmp_path, "1")
-    assert events[-1] == ("close",)
-
-
-def test_similar_offers_invalid_ref_closes_memory(tmp_path, monkeypatch):
-    from job_helper.shared.errors import InvalidJobRefError
-
-    events = _similar_memory(monkeypatch, result=[])
-
-    with pytest.raises(InvalidJobRefError):
-        bootstrap.similar_offers(tmp_path, "no-es-oferta")
     assert events[-1] == ("close",)
 
 
@@ -798,7 +785,7 @@ def test_reopen_offer_returns_result_with_job_id(tmp_path, monkeypatch):
     _closing_memory(monkeypatch)
     bootstrap.mark_offer(tmp_path, "applied", "123")
 
-    result = bootstrap.reopen_offer(tmp_path, "https://www.linkedin.com/jobs/view/123/")
+    result = bootstrap.reopen_offer(tmp_path, "123")
 
     assert result == ReopenResult("123", True, True)
     again = bootstrap.reopen_offer(tmp_path, "123")
@@ -843,21 +830,6 @@ def test_mark_and_reopen_store_closed_on_success(tmp_path, monkeypatch):
     bootstrap.reopen_offer(tmp_path, "123")
 
     assert stores == ["store", "store"]
-
-
-@pytest.mark.parametrize("call", ["mark", "reopen"])
-def test_invalid_ref_raises_before_touching_store(tmp_path, monkeypatch, call):
-    closed = _closing_memory(monkeypatch)
-    stores = _spy_store(monkeypatch)
-
-    with pytest.raises(InvalidJobRefError):
-        if call == "mark":
-            bootstrap.mark_offer(tmp_path, "applied", "no-es-oferta")
-        else:
-            bootstrap.reopen_offer(tmp_path, "no-es-oferta")
-    assert closed == [1]
-    assert stores == ["store"]
-    assert bootstrap.list_offers(tmp_path) == []
 
 
 def test_bootstrap_has_no_parse_job_ref_and_reexports_types():

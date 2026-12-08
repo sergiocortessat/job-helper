@@ -9,12 +9,12 @@ from job_helper.infrastructure.linkedin.urls import (
     RESULTS_URL,
     is_login_wall,
     job_id_from_url,
-    job_url,
     search_text,
     strip_query,
     with_search_filters,
 )
 from job_helper.shared.errors import PageStructureError
+from job_helper.shared.linkedin_urls import linkedin_job_url
 
 
 def _query(url: str) -> dict[str, list[str]]:
@@ -117,8 +117,8 @@ def test_results_url_pattern(url: str, matches: bool) -> None:
 
 
 def test_job_id_and_url() -> None:
-    assert job_url("123456") == "https://www.linkedin.com/jobs/view/123456/"
-    assert job_id_from_url(job_url("123456")) == "123456"
+    assert linkedin_job_url("123456") == "https://www.linkedin.com/jobs/view/123456/"
+    assert job_id_from_url(linkedin_job_url("123456")) == "123456"
     assert job_id_from_url("https://www.linkedin.com/jobs/view/123456") == "123456"
     assert job_id_from_url("https://www.linkedin.com/jobs/view/data-engineer-at-acme-98765/") == (
         "98765"

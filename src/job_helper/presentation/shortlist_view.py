@@ -10,8 +10,8 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
-from job_helper.application.offer_state import offer_url
 from job_helper.shared.errors import JobHelperError
+from job_helper.shared.linkedin_urls import linkedin_job_url
 from job_helper.shared.text import truncated_similarity
 
 _SCORE_LABELS: dict[str, str] = {
@@ -157,7 +157,7 @@ def offers_markdown(records: Sequence[OfferRecord]) -> str:
                 _cell(record.state),
                 _cell(detail or "—"),
                 f"{when:%Y-%m-%d %H:%M}",
-                _cell(record.url or offer_url(record.job_id)),
+                _cell(record.url or linkedin_job_url(record.job_id)),
             ]
         )
     lines.extend(
@@ -169,7 +169,7 @@ def offers_markdown(records: Sequence[OfferRecord]) -> str:
 def mark_markdown(result: MarkResult) -> str:
     """Resumen de una oferta marcada como aplicada o rechazada, con el aviso de la memoria."""
     record = result.record
-    title = record.title or offer_url(record.job_id)
+    title = record.title or linkedin_job_url(record.job_id)
     when = record.marked_at or record.first_seen
     text = (
         f"Oferta {_cell(record.job_id)} ({_cell(title)}) marcada como {record.state} "
@@ -211,7 +211,7 @@ def similar_markdown(result: SimilarOffersResult) -> str:
             _cell(offer.title or "—"),
             _cell(offer.company or "—"),
             _cell(offer.state),
-            _cell(offer_url(offer.job_id)),
+            _cell(linkedin_job_url(offer.job_id)),
         ]
         for offer in result.offers
     ]

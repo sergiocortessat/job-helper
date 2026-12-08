@@ -50,11 +50,6 @@ def with_search_filters(
     return urlunsplit((parts.scheme, parts.netloc, parts.path, encoded, parts.fragment))
 
 
-def job_url(job_id: str) -> str:
-    """URL de la página de una oferta."""
-    return f"https://www.linkedin.com/jobs/view/{job_id}/"
-
-
 def job_id_from_url(url: str) -> str:
     """Id de una oferta, de `/jobs/view/<id>` o de `currentJobId=<id>`."""
     match = _VIEW_ID.search(urlsplit(url).path)

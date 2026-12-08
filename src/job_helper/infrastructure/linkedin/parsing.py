@@ -6,8 +6,8 @@ from typing import Any
 
 from job_helper.domain.models import JobPosting
 from job_helper.domain.workplace import to_workplace
-from job_helper.infrastructure.linkedin.urls import job_url
 from job_helper.shared.errors import PageStructureError
+from job_helper.shared.linkedin_urls import linkedin_job_url
 
 _TRAILING_LABEL = re.compile(r"\s*\(([^()]*)\)\s*$")
 _EMPLOYEES = re.compile(r"([\d,]+(?:-[\d,]+)?\+?) employees")
@@ -66,7 +66,7 @@ def parse_card(raw: Mapping[str, Any]) -> JobPosting:
         location=location,
         workplace=workplace,
         is_repost=_is_repost(raw.get("flags")),
-        url=job_url(job_id),
+        url=linkedin_job_url(job_id),
         company_url=_text(raw.get("company_url")),
     )
 

@@ -459,7 +459,7 @@ def test_mark_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert cli.main(["mark", "applied", url]) == 0
 
-    assert calls["mark"] == [(ROOT, "applied", url)]
+    assert calls["mark"] == [(ROOT, "applied", "4000000001")]
 
 
 def test_reopen_removed_offer(
@@ -494,24 +494,24 @@ def test_reopen_missing_offer_with_url_uses_job_id(
     assert capsys.readouterr().out == _plain(reopen_markdown(ReopenResult("987", False, True)))
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [["mark", "applied", "hola"], ["mark", "rejected", "hola"], ["mark", "reopen", "hola"]],
+    ids=["applied", "rejected", "reopen"],
+)
 def test_mark_invalid_ref_exits_one(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     calls = _install_offers(monkeypatch)
-    error = InvalidJobRefError("hola")
 
-    def failing(root: Path, action: str, ref: str) -> object:
-        raise error
-
-    monkeypatch.setattr(cli, "mark_offer", failing)
-
-    assert cli.main(["mark", "applied", "hola"]) == 1
+    assert cli.main(argv) == 1
 
     captured = capsys.readouterr()
-    assert captured.out == _plain(error_markdown(error))
+    assert captured.out == _plain(error_markdown(InvalidJobRefError("hola")))
     assert "INVALID_JOB_REF" in captured.out
     assert "Traceback" not in captured.err
     assert calls["mark"] == []
+    assert calls["reopen"] == []
 
 
 def test_mark_real_invalid_ref_exits_one(
@@ -819,14 +819,14 @@ def test_similar_no_other_offers_exits_0(
 def test_similar_invalid_ref_exits_1(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    error = InvalidJobRefError("no-es-oferta")
-    _install_similar(monkeypatch, error=error)
+    calls = _install_similar(monkeypatch)
 
     assert cli.main(["similar", "no-es-oferta"]) == 1
 
     out = capsys.readouterr().out
-    assert out == _plain(error_markdown(error))
+    assert out == _plain(error_markdown(InvalidJobRefError("no-es-oferta")))
     assert "INVALID_JOB_REF" in out
+    assert calls == []
 
 
 def test_similar_memory_unavailable_exits_1(
@@ -860,7 +860,7 @@ def test_similar_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert cli.main(["similar", url]) == 0
 
-    assert calls == [(ROOT, url, 10)]
+    assert calls == [(ROOT, "4300000001", 10)]
 
 
 # --- `--plain` y despacho de `mark` ----------------------------------------------------------
@@ -902,7 +902,7 @@ def test_mark_dispatches_reopen_to_reopen_offer_and_others_to_mark_offer(
     calls = _install_offers(monkeypatch)
 
     assert cli.main(["mark", "reopen", REOPEN_URL]) == 0
-    assert calls["reopen"] == [(ROOT, REOPEN_URL)]
+    assert calls["reopen"] == [(ROOT, "987")]
     assert calls["mark"] == []
 
     assert cli.main(["mark", "rejected", "123"]) == 0
