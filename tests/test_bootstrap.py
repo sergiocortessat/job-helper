@@ -805,7 +805,7 @@ def test_reopen_offer_closes_memory_and_store_on_error(tmp_path, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("fallo del caso de uso")
 
-    monkeypatch.setattr(bootstrap.offer_state, "reopen_offer", boom)
+    monkeypatch.setattr(bootstrap.reopen_offer_use_case, "reopen_offer", boom)
     with pytest.raises(RuntimeError):
         bootstrap.reopen_offer(tmp_path, "123")
     assert closed == [1]
@@ -819,7 +819,7 @@ def test_mark_offer_closes_memory_and_store_on_error(tmp_path, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("fallo del caso de uso")
 
-    monkeypatch.setattr(bootstrap.offer_state, "mark_offer", boom)
+    monkeypatch.setattr(bootstrap.mark_offer_use_case, "mark_offer", boom)
     with pytest.raises(RuntimeError):
         bootstrap.mark_offer(tmp_path, "applied", "123")
     assert closed == [1]

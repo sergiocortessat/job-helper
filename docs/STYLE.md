@@ -4,7 +4,7 @@ Las reglas de estilo del código y de la documentación. Dónde va cada archivo 
 
 ## Idioma
 
-- Los identificadores del código van en inglés: funciones, clases, variables, claves y nombres de archivo (`run_daily`, `SemanticMemory`, `job_id`, `daily_steps.py`).
+- Los identificadores del código van en inglés: funciones, clases, variables, claves y nombres de archivo (`run_daily`, `SemanticMemory`, `job_id`, `mark_offer.py`).
 - El texto que lee una persona va en español: documentación, mensajes del programa y mensajes de error.
 - Los mensajes de commit van en inglés, con el formato de conventional commits.
 
