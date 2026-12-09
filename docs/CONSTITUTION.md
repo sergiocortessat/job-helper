@@ -44,7 +44,7 @@ Queda fuera:
 - **Interesados:** la propia persona, cuyo perfil y criterios se tratan, y las personas de terceros cuyo nombre aparezca en el texto de las ofertas, como reclutadores o equipos de contratación. No se tratan datos de menores de 14 años.
 - **Base jurídica:** interés legítimo (RGPD 6.1.f), la búsqueda de empleo de la persona.
 - **Categorías especiales:** no.
-- **Encargados:** ninguno con LangSmith apagado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU; es un encargado y sus garantías de transferencia no están verificadas.
-- **Conservación:** `data/` (histórico, memoria semántica, shortlists y registro de ejecuciones) se conserva 1 año. El borrado pasado ese plazo es manual: lo hace `job-helper forget`, que la persona lanza; no hay borrado automático.
+- **Encargados:** ninguno con LangSmith apagado. `tailor` apaga las trazas durante su ejecución, así que nada del CV maestro, la carta ni la oferta sale a LangSmith. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU; es un encargado y sus garantías de transferencia no están verificadas.
+- **Conservación:** `data/` (histórico, memoria semántica, shortlists, registro de ejecuciones y documentos adaptados en `data/tailored/`) se conserva 1 año. El borrado pasado ese plazo es manual: lo hace `job-helper forget`, que la persona lanza; no hay borrado automático.
 - **Uso personal:** la persona declara que el tratamiento es de uso personal (RGPD 2.2.c). Por eso `job-helper forget` borra directamente al vencer el año, sin bloqueo previo de los datos (LOPDGDD 32, que no se aplica aquí). Es una decisión de la persona responsable.
 - **Estado de la DPIA:** pendiente.

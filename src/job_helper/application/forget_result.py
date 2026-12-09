@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-StoreName = Literal["offers", "memory", "shortlists", "runs"]
+StoreName = Literal["offers", "memory", "shortlists", "runs", "tailored"]
 
 
 @dataclass(frozen=True)

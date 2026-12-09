@@ -88,6 +88,19 @@ class Mem0SemanticMemory:
         others.sort(key=lambda offer: offer.score, reverse=True)
         return others[:limit]
 
+    def load_text(self, job_id: str) -> str | None:
+        """El recorte guardado (título, empresa y `description[:2000]`) o `None`.
+
+        Reutiliza la lectura por filtros: no calcula embeddings ni abre sesión.
+        """
+        try:
+            own = self._find_items(job_id)
+        except Exception as error:
+            raise _memory_error(error) from error
+        if not own:
+            return None
+        return str(own[0].get("memory", ""))
+
     def set_state(self, job_id: str, state: OfferState) -> bool:
         """Cambia el `state` con `update` de Mem0, que conserva el texto y el `saved_at`."""
         try:

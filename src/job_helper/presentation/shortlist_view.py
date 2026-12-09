@@ -233,6 +233,7 @@ _STORE_LABELS: dict[str, str] = {
     "memory": "Memoria semántica",
     "shortlists": "Shortlists",
     "runs": "Registro de ejecuciones",
+    "tailored": "Documentos adaptados",
 }
 
 

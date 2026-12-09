@@ -14,13 +14,17 @@ from job_helper.application import forget_old_data as forget_use_case
 from job_helper.application.daily_result import DailyResult, SearchResult
 from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import MarkResult, ReopenResult
+from job_helper.application.tailor_result import TailorResult
+from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.models import JobPosting, OfferState
+from job_helper.infrastructure.tailored_files import FileTailoredDocuments
 from job_helper.shared.errors import (
     BrowserUnavailableError,
     ConfigNotFoundError,
     InvalidCriteriaError,
     LimitReachedError,
     LoginRequiredError,
+    OfferTextNotFoundError,
     RunBlockedError,
     ScorerUnavailableError,
 )
@@ -842,6 +846,7 @@ def test_bootstrap_has_no_parse_job_ref_and_reexports_types():
     assert bootstrap.OfferState is OfferState
     assert bootstrap.MarkResult is MarkResult
     assert bootstrap.ReopenResult is ReopenResult
+    assert bootstrap.TailorResult is TailorResult
 
 
 # --- forget_old_data: raíz temporal y memoria falsa, sin Mem0 ni Ollama ---
@@ -852,7 +857,7 @@ FORGET_RECENT = FORGET_NOW - timedelta(days=30)
 
 
 def _seed_forget_data(root: Path) -> None:
-    """Datos viejos y recientes en los cuatro almacenes de una raíz temporal."""
+    """Datos viejos y recientes en los cinco almacenes de una raíz temporal."""
     store = bootstrap.open_offer_store(root)
     try:
         store.record("old", score=None, excluded_rule=None, seen_at=FORGET_OLD)
@@ -867,6 +872,14 @@ def _seed_forget_data(root: Path) -> None:
     old_run = json.dumps({"started_at": FORGET_OLD.isoformat()})
     new_run = json.dumps({"started_at": FORGET_RECENT.isoformat()})
     runs.write_text(f"{old_run}\n{{no es json\n{new_run}\n", encoding="utf-8")
+    tailored = root / "data" / "tailored"
+    tailored.mkdir(parents=True)
+    (tailored / f"{FORGET_OLD.date().isoformat()}-old.tex").write_text(
+        "cv viejo\n", encoding="utf-8"
+    )
+    (tailored / f"{FORGET_RECENT.date().isoformat()}-recent.tex").write_text(
+        "cv reciente\n", encoding="utf-8"
+    )
 
 
 def _snapshot(root: Path) -> dict[str, bytes]:
@@ -930,8 +943,11 @@ def test_forget_old_data_dry_run_counts_what_the_real_run_deletes(tmp_path, monk
         ForgetCount(affected=1, unreadable=1),
         ForgetCount(affected=1),
         ForgetCount(affected=1, unreadable=1),
+        ForgetCount(affected=1),
     ]
     assert _snapshot(root) != before
+    assert not (root / "data" / "tailored" / f"{FORGET_OLD.date().isoformat()}-old.tex").exists()
+    assert (root / "data" / "tailored" / f"{FORGET_RECENT.date().isoformat()}-recent.tex").exists()
 
 
 def test_forget_old_data_second_run_finds_nothing(tmp_path, monkeypatch):
@@ -941,7 +957,7 @@ def test_forget_old_data_second_run_finds_nothing(tmp_path, monkeypatch):
 
     again = bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
 
-    assert [item.count.affected for item in again.stores] == [0, 0, 0, 0]
+    assert [item.count.affected for item in again.stores] == [0, 0, 0, 0, 0]
     assert again.failed == ()
 
 
@@ -954,6 +970,30 @@ def test_forget_old_data_does_not_touch_the_run_block(tmp_path, monkeypatch):
     bootstrap.forget_old_data(tmp_path, now=FORGET_NOW)
 
     assert block.read_bytes() == before
+
+
+def test_forget_old_data_injects_tailored_store(tmp_path, monkeypatch):
+    captured = {}
+    sentinel = object()
+
+    def spy(now, **kwargs):
+        captured["now"] = now
+        captured.update(kwargs)
+        return sentinel
+
+    monkeypatch.setattr(forget_use_case, "forget_old_data", spy)
+    tailored = tmp_path / "data" / "tailored"
+    tailored.mkdir(parents=True)
+    (tailored / "2024-01-01-1.tex").write_text("cv viejo\n", encoding="utf-8")
+
+    assert bootstrap.forget_old_data(tmp_path, dry_run=True, now=FORGET_NOW) is sentinel
+
+    assert captured["now"] == FORGET_NOW
+    assert captured["dry_run"] is True
+    assert isinstance(captured["tailored"], FileTailoredDocuments)
+    assert captured["tailored"].forget_before(
+        FORGET_NOW - timedelta(days=365), dry_run=True
+    ) == ForgetCount(affected=1)
 
 
 def test_forget_old_data_closes_memory_and_store(tmp_path, monkeypatch):
@@ -1001,3 +1041,265 @@ def test_run_daily_does_not_forget_old_data(tmp_path, fakes, monkeypatch):
     finally:
         store.close()
     assert len(list((root / "data" / "shortlists").glob("*.md"))) == 3
+
+
+# --- run_tailor: raíz temporal, plantilla falsa y dobles, sin Ollama ni red ---
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+TAILOR_NOW = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
+TAILOR_MASTER = (FIXTURES / "master_cv.md").read_text(encoding="utf-8")
+TAILOR_CV_TEMPLATE = (FIXTURES / "cv_template.tex").read_text(encoding="utf-8")
+TAILOR_LETTER_TEMPLATE = (FIXTURES / "cover_letter_template.md").read_text(encoding="utf-8")
+TAILOR_OFFER_TEXT = "Puesto Beta en Empresa Falsa. Descripción de la oferta."
+TAILOR_URL = "http://127.0.0.1:11434"
+TAILOR_MODEL = "qwen3.5:9b"
+
+
+def _fake_config(root: Path) -> None:
+    config = root / "config"
+    config.mkdir(parents=True, exist_ok=True)
+    for name in ("master_cv.md", "cv_template.tex", "cover_letter_template.md"):
+        (config / name).write_text((FIXTURES / name).read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def _install_tailor_doubles(
+    monkeypatch, root, *, offer_text: str | None = TAILOR_OFFER_TEXT, release_error=None
+):
+    """Sustituye la memoria, el modelo y la liberación de Ollama por dobles en memoria."""
+    _fake_config(root)
+    state = {
+        "chats": [],
+        "models": [],
+        "released": [],
+        "memory": None,
+        "tracing_in_use_case": [],
+    }
+
+    class FakeMemory:
+        def __init__(self, *args, **kwargs):
+            self.args = args
+            self.calls = []
+            self.closed = 0
+            state["memory"] = self
+
+        def load_text(self, job_id):
+            self.calls.append(job_id)
+            return offer_text
+
+        def close(self):
+            self.closed += 1
+
+    class FakeModel:
+        def __init__(self, cv_chat, letter_chat, *, base_url, model):
+            self.chats = (cv_chat, letter_chat)
+            self.base_url = base_url
+            self.model = model
+            state["models"].append(self)
+
+        def tailor_cv(self, offer_text_arg, master):
+            state["tracing_in_use_case"].append(os.environ.get("LANGSMITH_TRACING"))
+            return CvDraft(
+                "Resumen adaptado", ("skill-backend",), ("proj-alpha", "role-beta"), "análisis"
+            )
+
+        def tailor_letter(self, offer_text_arg, master, draft):
+            return LetterDraft(("Apertura", "Relevancia", "Motivación"), draft.ids)
+
+    def fake_chats(model, base_url):
+        state["chats"].append((model, base_url, os.environ.get("LANGSMITH_TRACING")))
+        return (object(), object())
+
+    def fake_release(url, model):
+        state["released"].append((url, model))
+        if release_error is not None:
+            raise release_error
+
+    def must_not_call(*args, **kwargs):
+        raise AssertionError("run_tailor no debe comprobar el entorno ni abrir el navegador")
+
+    monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", FakeMemory)
+    monkeypatch.setattr(bootstrap, "OllamaTailorModel", FakeModel)
+    monkeypatch.setattr(bootstrap, "build_tailor_chats", fake_chats)
+    monkeypatch.setattr(bootstrap, "release_ollama", fake_release)
+    monkeypatch.setattr(bootstrap, "check_environment", must_not_call)
+    monkeypatch.setattr(bootstrap, "check_ollama", must_not_call)
+    monkeypatch.setattr(bootstrap, "sync_playwright", must_not_call)
+    return state
+
+
+def test_run_tailor_writes_cv_and_letter_with_doubles(tmp_path, monkeypatch):
+    state = _install_tailor_doubles(monkeypatch, tmp_path)
+
+    result = bootstrap.run_tailor(tmp_path, "42", letter=True, now=TAILOR_NOW)
+
+    assert isinstance(result, TailorResult)
+    assert result.files == (
+        "data/tailored/2026-12-09-42-CV-nombre-falso-sin-empresa.tex",
+        "data/tailored/2026-12-09-42-cover-letter-nombre-falso-sin-empresa.md",
+    )
+    assert result.generated_on == TAILOR_NOW.date()
+    assert result.tracing_disabled is True
+    assert state["memory"].calls == ["42"]
+    assert state["tracing_in_use_case"] == ["false"]
+    tailored = tmp_path / "data" / "tailored"
+    cv = (tailored / "2026-12-09-42-CV-nombre-falso-sin-empresa.tex").read_text(encoding="utf-8")
+    letter = (tailored / "2026-12-09-42-cover-letter-nombre-falso-sin-empresa.md").read_text(
+        encoding="utf-8"
+    )
+    assert "%%" not in cv
+    assert "%%" not in letter
+    assert "Resumen adaptado" in cv
+    assert r"\documentclass{article}" in cv
+    assert "Nombre Falso" in letter
+    assert "Apertura" in letter
+    assert "Atentamente," in letter
+
+
+def test_run_tailor_without_letter_writes_only_the_cv(tmp_path, monkeypatch):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+
+    result = bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert result.files == ("data/tailored/2026-12-09-42-CV-nombre-falso-sin-empresa.tex",)
+    assert not (
+        tmp_path / "data" / "tailored" / "2026-12-09-42-cover-letter-nombre-falso-sin-empresa.md"
+    ).exists()
+
+
+def test_run_tailor_reads_letter_template_only_with_letter(tmp_path, monkeypatch):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+    calls = []
+    original = bootstrap.load_cover_letter_template
+
+    def spy(path):
+        calls.append(Path(path))
+        return original(path)
+
+    monkeypatch.setattr(bootstrap, "load_cover_letter_template", spy)
+
+    bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+    assert calls == []
+
+    bootstrap.run_tailor(tmp_path, "42", letter=True, force=True, now=TAILOR_NOW)
+    assert calls == [tmp_path / "config" / "cover_letter_template.md"]
+
+
+def test_run_tailor_passes_templates_and_flags_to_use_case(tmp_path, monkeypatch):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+    captured = {}
+    original = TailorResult(("data/tailored/2026-12-09-42.tex (conservado)",), TAILOR_NOW.date())
+
+    def spy(*ports, **kwargs):
+        captured["ports"] = ports
+        captured["kwargs"] = kwargs
+        return original
+
+    monkeypatch.setattr(bootstrap.tailor_use_case, "tailor_documents", spy)
+
+    result = bootstrap.run_tailor(tmp_path, "42", letter=True, force=True, now=TAILOR_NOW)
+
+    assert result is not original
+    assert result.tracing_disabled is True
+    assert result.files == original.files
+    assert result.generated_on == original.generated_on
+    assert original.tracing_disabled is False
+    assert captured["kwargs"]["job_id"] == "42"
+    assert captured["kwargs"]["generated_on"] == TAILOR_NOW.date()
+    assert captured["kwargs"]["letter"] is True
+    assert captured["kwargs"]["force"] is True
+    assert captured["kwargs"]["master_text"] == TAILOR_MASTER
+    assert captured["kwargs"]["cv_template"] == TAILOR_CV_TEMPLATE
+    assert captured["kwargs"]["letter_template"] == TAILOR_LETTER_TEMPLATE
+    assert len(captured["ports"]) == 4
+
+
+def test_run_tailor_disables_tracing_and_restores_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", FAKE_KEY)
+    state = _install_tailor_doubles(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        bootstrap, "configure_tracing", lambda environ: pytest.fail("configure_tracing")
+    )
+
+    result = bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert state["chats"] == [(TAILOR_MODEL, TAILOR_URL, "false")]
+    assert state["tracing_in_use_case"] == ["false"]
+    assert os.environ["LANGSMITH_TRACING"] == "true"
+    assert os.environ["LANGSMITH_API_KEY"] == FAKE_KEY
+    assert result.tracing_disabled is True
+
+
+def test_run_tailor_restores_tracing_on_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "TRUE")
+    state = _install_tailor_doubles(monkeypatch, tmp_path, offer_text=None)
+
+    with pytest.raises(OfferTextNotFoundError) as info:
+        bootstrap.run_tailor(tmp_path, "42", letter=True, now=TAILOR_NOW)
+
+    assert (info.value.kind, info.value.code) == ("NOT_FOUND", "OFFER_TEXT_NOT_FOUND")
+    assert state["chats"][0][2] == "false"
+    assert state["tracing_in_use_case"] == []
+    assert os.environ["LANGSMITH_TRACING"] == "TRUE"
+    assert state["memory"].closed == 1
+    assert state["released"] == [(TAILOR_URL, TAILOR_MODEL)]
+    assert not (tmp_path / "data" / "tailored").exists()
+
+
+def test_run_tailor_removes_tracing_variable_when_it_was_absent(tmp_path, monkeypatch):
+    monkeypatch.delenv("LANGSMITH_TRACING", raising=False)
+    _install_tailor_doubles(monkeypatch, tmp_path)
+
+    bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert "LANGSMITH_TRACING" not in os.environ
+
+
+def test_run_tailor_restores_tracing_when_releasing_ollama_fails(tmp_path, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    _install_tailor_doubles(monkeypatch, tmp_path, release_error=OSError("sin conexión"))
+
+    with pytest.raises(OSError, match="sin conexión"):
+        bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert os.environ["LANGSMITH_TRACING"] == "true"
+
+
+def test_run_tailor_closes_memory_store_and_releases_ollama(tmp_path, monkeypatch):
+    state = _install_tailor_doubles(monkeypatch, tmp_path)
+    stores = _spy_store(monkeypatch)
+
+    bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert state["memory"].closed == 1
+    assert stores == ["store"]
+    assert state["released"] == [(TAILOR_URL, TAILOR_MODEL)]
+
+
+def test_run_tailor_skips_environment_and_browser(tmp_path, monkeypatch):
+    state = _install_tailor_doubles(monkeypatch, tmp_path)
+
+    assert bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW).files != ()
+
+    assert state["chats"] == [(TAILOR_MODEL, TAILOR_URL, "false")]
+    assert state["models"][0].base_url == TAILOR_URL
+    assert state["models"][0].model == TAILOR_MODEL
+    assert (tmp_path / "config" / "master_cv.md").read_text(encoding="utf-8") == TAILOR_MASTER
+
+
+def test_run_daily_tracing_configuration_unchanged(tmp_path, fakes, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", FAKE_KEY)
+    calls = []
+    original = bootstrap.configure_tracing
+
+    def spy(environ):
+        calls.append(dict(environ))
+        return original(environ)
+
+    monkeypatch.setattr(bootstrap, "configure_tracing", spy)
+
+    bootstrap.run_daily(make_project(tmp_path))
+
+    assert len(calls) == 1
+    assert os.environ["LANGSMITH_TRACING"] == "true"

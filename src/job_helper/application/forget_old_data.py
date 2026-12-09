@@ -3,7 +3,13 @@
 from datetime import datetime, timedelta
 
 from job_helper.application.forget_result import ForgetResult, StoreForget, StoreName
-from job_helper.application.ports import OfferStateStore, RunLog, SemanticMemory, ShortlistWriter
+from job_helper.application.ports import (
+    OfferStateStore,
+    RunLog,
+    SemanticMemory,
+    ShortlistWriter,
+    TailoredDocuments,
+)
 from job_helper.shared.errors import JobHelperError
 
 FORGET_KEEP_DAYS = 365
@@ -16,6 +22,7 @@ def forget_old_data(
     memory: SemanticMemory,
     shortlists: ShortlistWriter,
     runs: RunLog,
+    tailored: TailoredDocuments,
     keep_days: int = FORGET_KEEP_DAYS,
     dry_run: bool = False,
 ) -> ForgetResult:
@@ -26,12 +33,17 @@ def forget_old_data(
     """
     cutoff = now - timedelta(days=keep_days)
     targets: tuple[
-        tuple[StoreName, OfferStateStore | SemanticMemory | ShortlistWriter | RunLog], ...
+        tuple[
+            StoreName,
+            OfferStateStore | SemanticMemory | ShortlistWriter | RunLog | TailoredDocuments,
+        ],
+        ...,
     ] = (
         ("offers", offers),
         ("memory", memory),
         ("shortlists", shortlists),
         ("runs", runs),
+        ("tailored", tailored),
     )
     results: list[StoreForget] = []
     for name, store in targets:

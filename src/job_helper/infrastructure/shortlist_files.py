@@ -79,7 +79,13 @@ def _file_day(path: Path) -> date | None:
 
 
 def _entry_lines(entry: ShortlistEntry) -> list[str]:
-    lines = [f"### {entry.title} - {entry.company}", "", f"Total: {entry.total:.1f}", ""]
+    lines = [
+        f"### {entry.title} - {entry.company}",
+        "",
+        f"ID: {entry.job_id}",
+        f"Total: {entry.total:.1f}",
+        "",
+    ]
     for name in SCORE_NAMES:
         label = _SCORE_LABELS[name]
         score = entry.scores.get(name)

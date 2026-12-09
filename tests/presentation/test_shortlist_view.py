@@ -453,6 +453,7 @@ def _forget_result(*, dry_run: bool = False, failed: bool = False) -> ForgetResu
         StoreForget("memory", ForgetCount(affected=2)),
         StoreForget("shortlists", ForgetCount(affected=1)),
         runs,
+        StoreForget("tailored", ForgetCount(affected=5)),
     )
     return ForgetResult(FORGET_CUTOFF, dry_run, stores)
 
@@ -474,13 +475,32 @@ def test_forget_markdown_one_row_per_store_in_order() -> None:
 
     # La primera fila es la cabecera y la segunda, el separador de la tabla.
     rows = [line for line in text.splitlines() if line.startswith("| ")][2:]
-    assert len(rows) == 4
+    assert len(rows) == 5
     assert rows[0].startswith("| Estado de ofertas |")
     assert rows[1].startswith("| Memoria semántica |")
     assert rows[2].startswith("| Shortlists |")
     assert rows[3].startswith("| Registro de ejecuciones |")
+    assert rows[4].startswith("| Documentos adaptados |")
     assert "| 3 | 2 | correcto |" in rows[0]
     assert "| 4 | 1 | correcto |" in rows[3]
+
+
+def test_forget_markdown_labels_the_tailored_store() -> None:
+    text = forget_markdown(_forget_result())
+
+    assert "| Documentos adaptados | 5 | 0 | correcto |" in text
+    assert "tailored" not in text
+
+
+def test_forget_markdown_labels_a_failed_tailored_store() -> None:
+    failed = StoreForget("tailored", None, "DATA_STORE_UNAVAILABLE", "OSError: disco lleno")
+    result = ForgetResult(FORGET_CUTOFF, False, (failed,))
+
+    text = forget_markdown(result)
+
+    assert "falló: DATA_STORE_UNAVAILABLE" in text
+    assert "- Documentos adaptados: `DATA_STORE_UNAVAILABLE`" in text
+    assert "tailored" not in text
 
 
 def test_forget_markdown_lists_failed_store_with_its_code() -> None:

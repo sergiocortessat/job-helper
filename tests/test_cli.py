@@ -3,7 +3,7 @@
 import io
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -18,6 +18,7 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.tailor_result import TailorResult
 from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
@@ -29,11 +30,13 @@ from job_helper.presentation.shortlist_view import (
     shortlist_markdown,
     similar_markdown,
 )
+from job_helper.presentation.tailor_view import tailor_markdown
 from job_helper.shared.errors import (
     DataStoreError,
     ErrorDetail,
     InvalidJobRefError,
     InvalidScoreError,
+    OfferTextNotFoundError,
     SemanticMemoryError,
 )
 
@@ -866,6 +869,188 @@ def test_similar_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls == [(ROOT, "4300000001", 10)]
 
 
+# --- Subcomando `tailor` ---------------------------------------------------------------------
+
+TAILOR_DATE = date(2026, 12, 9)
+TAILOR_URL = "https://www.linkedin.com/jobs/view/4300000001/"
+
+
+def _tailor_result(**changes: object) -> TailorResult:
+    values: dict[str, object] = {
+        "files": ("data/tailored/2026-12-09-42.tex",),
+        "generated_on": TAILOR_DATE,
+        "tracing_disabled": True,
+    }
+    values.update(changes)
+    return TailorResult(**values)  # type: ignore[arg-type]
+
+
+TAILOR_EXPECTED = _plain(tailor_markdown(_tailor_result()))
+
+
+def _install_tailor(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    result: TailorResult | None = None,
+    error: Exception | None = None,
+) -> list[tuple[Path, str, bool, bool]]:
+    """Sustituye la raíz y `run_tailor`; el entorno y el día fallan si se llaman."""
+    calls: list[tuple[Path, str, bool, bool]] = []
+
+    def must_not_call(*args: object) -> None:
+        raise AssertionError("no debe llamarse")
+
+    def fake_tailor(root_arg: Path, job_id: str, *, letter: bool, force: bool) -> TailorResult:
+        calls.append((root_arg, job_id, letter, force))
+        if error is not None:
+            raise error
+        return result if result is not None else _tailor_result()
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: ROOT)
+    monkeypatch.setattr(cli, "check_environment", must_not_call)
+    monkeypatch.setattr(cli, "run_daily", must_not_call)
+    monkeypatch.setattr(cli, "run_tailor", fake_tailor)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["tailor", "42"], (ROOT, "42", False, False)),
+        (["tailor", "42", "--letter"], (ROOT, "42", True, False)),
+        (["tailor", "42", "--force"], (ROOT, "42", False, True)),
+        (["tailor", "--force", "--letter", "42"], (ROOT, "42", True, True)),
+    ],
+)
+def test_tailor_dispatches_ref_and_flags(
+    argv: list[str],
+    expected: tuple[Path, str, bool, bool],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls = _install_tailor(monkeypatch)
+
+    assert cli.main(argv) == 0
+
+    assert calls == [expected]
+    assert capsys.readouterr().out == TAILOR_EXPECTED
+
+
+def test_tailor_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_tailor(monkeypatch)
+
+    assert cli.main(["tailor", TAILOR_URL]) == 0
+
+    assert calls == [(ROOT, "4300000001", False, False)]
+
+
+def test_tailor_passes_letter_flag(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _tailor_result(
+        files=("data/tailored/2026-12-09-42.tex", "data/tailored/2026-12-09-42.md")
+    )
+    calls = _install_tailor(monkeypatch, result=result)
+
+    assert cli.main(["tailor", "42", "--letter"]) == 0
+
+    assert calls == [(ROOT, "42", True, False)]
+    out = capsys.readouterr().out
+    assert out == _plain(tailor_markdown(result))
+    assert "data/tailored/2026-12-09-42.md" in out
+
+
+def test_tailor_skips_environment_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_tailor(monkeypatch)
+    checks = []
+    monkeypatch.setattr(cli, "check_environment", lambda root: checks.append(root))
+
+    assert cli.main(["tailor", "42"]) == 0
+    assert cli.main(["tailor", "42", "--letter", "--force"]) == 0
+
+    assert checks == []
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "error", [OfferTextNotFoundError("42"), DataStoreError("tailored", "disco")]
+)
+def test_tailor_error_exits_one(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_tailor(monkeypatch, error=error)
+
+    assert cli.main(["tailor", "42", "--letter"]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == _plain(error_markdown(error))  # type: ignore[arg-type]
+    assert error.code in captured.out  # type: ignore[attr-defined]
+    assert "Traceback" not in captured.err
+
+
+def test_tailor_invalid_ref_exits_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_tailor(monkeypatch)
+
+    assert cli.main(["tailor", "hola"]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == _plain(error_markdown(InvalidJobRefError("hola")))
+    assert "INVALID_JOB_REF" in captured.out
+    assert calls == []
+
+
+@pytest.mark.parametrize("argv", [["tailor", "42", "--x"], ["tailor"], ["tailor", "--nada"]])
+def test_tailor_unknown_argument_exits_2(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_tailor(monkeypatch)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(argv)
+
+    assert raised.value.code == 2
+    assert calls == []
+    assert "usage: job-helper" in capsys.readouterr().err
+
+
+def test_tailor_plain_before_and_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install_tailor(monkeypatch)
+
+    for argv in (["--plain", "tailor", "42"], ["tailor", "42", "--plain"]):
+        output = TerminalOutput()
+        monkeypatch.setattr(sys, "stdout", output)
+
+        assert cli.main(argv) == 0
+
+        assert output.getvalue() == TAILOR_EXPECTED
+
+
+def test_tailor_terminal_renders_markdown_without_plain(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install_tailor(monkeypatch)
+    output = TerminalOutput()
+    monkeypatch.setattr(sys, "stdout", output)
+
+    assert cli.main(["tailor", "42"]) == 0
+
+    text = output.getvalue()
+    assert "**" not in text
+    assert "Documentos adaptados" in text
+    assert "LANGSMITH_TRACING=false" in text
+
+
+def test_tailor_help_lists_flags(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as raised:
+        cli.build_parser().parse_args(["tailor", "--help"])
+
+    assert raised.value.code == 0
+    out = capsys.readouterr().out
+    assert "--plain" in out
+    assert "--letter" in out
+    assert "--force" in out
+
+
 # --- `--plain` y despacho de `mark` ----------------------------------------------------------
 
 REOPEN_URL = "https://www.linkedin.com/jobs/view/987/"
@@ -878,11 +1063,12 @@ SUBCOMMANDS = [
     (["mark", "reopen", "123"], REOPEN_EXPECTED),
     (["list"], LIST_EXPECTED),
     (["similar", "1"], SIMILAR_EXPECTED),
+    (["tailor", "42"], TAILOR_EXPECTED),
 ]
 
 
 def _install_all(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sustituye el almacén y la memoria de `mark`, `list` y `similar` con dobles."""
+    """Sustituye los dobles de `mark`, `list`, `similar` y `tailor`."""
     _install_offers(
         monkeypatch,
         mark=lambda root, act, ref: (
@@ -890,6 +1076,7 @@ def _install_all(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
     )
     _install_similar(monkeypatch)
+    _install_tailor(monkeypatch)
 
 
 def _terminal_run(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> tuple[int, str]:
@@ -961,7 +1148,15 @@ def test_subcommand_without_plain_on_pipe_is_plain(
 
 
 @pytest.mark.parametrize(
-    "argv", [["--help"], ["mark", "--help"], ["list", "--help"], ["similar", "--help"]]
+    "argv",
+    [
+        ["--help"],
+        ["mark", "--help"],
+        ["list", "--help"],
+        ["similar", "--help"],
+        ["forget", "--help"],
+        ["tailor", "--help"],
+    ],
 )
 def test_help_of_each_command_mentions_plain(
     argv: list[str], capsys: pytest.CaptureFixture[str]

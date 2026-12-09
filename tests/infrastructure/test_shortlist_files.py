@@ -72,6 +72,7 @@ def test_writes_day_file(tmp_path):
     assert "Backend Python 1" in text
     assert "Nubes Ficticias de Valencia S.L." in text
     assert "Total: 77.2" in text or "Total: 77.3" in text
+    assert f"\nID: {entry().job_id}\n" in text
     assert "sin dato" in text
     assert "encaja con FastAPI" in text
     assert "https://example.com/jobs/1" in text
