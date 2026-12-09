@@ -131,15 +131,11 @@ El corte es hoy menos 365 días y no se puede cambiar con ninguna opción. Es vi
 | Shortlists (`data/shortlists/`) | Los ficheros `AAAA-MM-DD.md` con fecha anterior a la del corte. Los ficheros y carpetas con otro nombre no se tocan ni se cuentan. |
 | Registro de ejecuciones (`data/runs.jsonl`) | Las líneas con `started_at` anterior al corte. El fichero se reescribe de forma atómica; si no hay nada que borrar, no se toca. |
 
-`data/run-block` no se lee ni se toca.
-
 - `--dry-run` cuenta lo mismo que borraría sin borrar ni modificar nada. Lánzalo antes: el borrado no se deshace.
-- La salida es una tabla con una fila por almacén (borrados, o los que se borrarían con `--dry-run`, conservados sin fecha legible y estado) y la fecha de corte. Lo que no tiene fecha legible se conserva y se cuenta aparte. La salida solo lleva recuentos y códigos, nunca títulos, empresas ni ids de oferta.
-- `--plain` imprime el markdown tal cual y vale antes y después del subcomando, como en los demás.
-- Un fallo en un almacén no impide los demás: el resultado nombra el almacén que falló con su código y el comando sale con `1`. Lo ya borrado queda borrado y una nueva ejecución sigue con lo que queda. Si `data/offer-state.sqlite` no se puede abrir, el comando sale con `1` sin procesar ningún almacén, igual que `list` y `mark`.
+- La salida es una tabla con una fila por almacén y la fecha de corte. Lo que no tiene fecha legible se conserva y se cuenta aparte. Solo lleva recuentos y códigos, nunca títulos, empresas ni ids de oferta. `--plain` la imprime sin formato, como en los demás subcomandos.
+- Un fallo en un almacén no impide los demás: el resultado lo nombra con su código y el comando sale con `1`. Si `data/offer-state.sqlite` no se puede abrir, sale con `1` sin procesar ningún almacén, igual que `list` y `mark`.
 - La memoria lee como máximo 10.000 entradas porque Mem0 no pagina. Si tiene 10.000 o más, la memoria falla con `SEMANTIC_MEMORY_UNAVAILABLE` en vez de borrar a medias.
-- Qdrant en fichero solo admite un proceso: no lances `forget` con el día en marcha ni a la vez que `mark` o `similar`. Si `data/mem0` está en uso, o Ollama no responde, falla solo la memoria. Con el día en marcha tampoco es seguro para `data/runs.jsonl`: el día añade líneas y una reescritura a la vez puede perderlas.
-- `forget` no libera el espacio de SQLite ni de Qdrant: conservan bytes borrados hasta reutilizarlos.
+- No lo lances con el día en marcha ni a la vez que `mark` o `similar`: comparten `data/mem0` y `data/runs.jsonl`. Si `data/mem0` está en uso, o Ollama no responde, falla solo la memoria.
 
 Qué cambia al borrar:
 
@@ -170,7 +166,20 @@ Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte
 
 ### Registro de ejecuciones
 
-`data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas. Su campo `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró) o `error` (otro error, con su código en `error_code`; `LOGIN_REQUIRED` queda aquí). El resto de campos están en [ARCHITECTURE.md](ARCHITECTURE.md). `data/` no va a git.
+`data/runs.jsonl` guarda una línea JSON por ejecución, también las bloqueadas y las fallidas. Su campo `outcome` es `completed` (el día terminó), `blocked` (una señal de riesgo lo paró) o `error` (otro error, con su código en `error_code`; `LOGIN_REQUIRED` queda aquí). Cada línea lleva estos campos:
+
+| Campo | Qué guarda |
+| --- | --- |
+| `started_at`, `finished_at` | Inicio y fin de la ejecución, en ISO 8601. |
+| `pages` | Las URLs que visitó el adaptador, en orden y sin query ni fragmento. |
+| `limits` | Los límites de `criteria.yaml` con los que se ejecutó, con su valor. |
+| `limits_reached` | Los límites que alcanzó; vacío si la ejecución no llegó a dar resultado. |
+| `signal` | La señal de riesgo que la paró, si la hubo. |
+| `outcome`, `error_code` | El desenlace y, si hubo error, su código. |
+| `unopened_by_limit` | Las candidatas que quedaron sin abrir por el límite; `null` si no hubo resultado. |
+| `top` | Por cada oferta del top: `job_id`, `position` y `search`; vacío sin resultado. |
+
+`data/` no va a git.
 
 ### Histórico
 
@@ -231,7 +240,7 @@ Para volver a ejecutar, revisa LinkedIn a mano en el Chrome de `scripts/start-ch
 | `LIMIT_REACHED` | Se alcanzó `limits.max_jobs_opened`. El día deja de abrir ofertas y sigue con las abiertas. | Sube el límite si quieres abrir más, con cuidado. |
 | `INVALID_JOB_REF` | La referencia de `mark` o de `similar` no es un id numérico ni una URL de oferta de LinkedIn. El detalle `ref` la nombra. No cambia el histórico. | Copia el id de la columna «ID» del top o la URL de la oferta. |
 | `SEMANTIC_MEMORY_UNAVAILABLE` | La memoria semántica no se abre o falla al leer o escribir (Ollama falla al calcular un embedding, `data/mem0` en uso por otro proceso o fichero de Qdrant dañado). En el día es un aviso, en `mark` y `reopen` un mensaje «Memoria no actualizada», en `similar` un error con código de salida `1` y en `forget` un almacén fallido con código de salida `1`; `forget` también lo da si la memoria tiene 10.000 entradas o más. | Comprueba que Ollama responde y que ningún otro proceso usa `data/mem0`. |
-| `DATA_STORE_UNAVAILABLE` | `forget` no puede leer o borrar el estado de ofertas, las shortlists o `data/runs.jsonl` (permisos, disco o SQLite). El detalle `store` nombra el almacén. Los demás almacenes se procesan y el comando sale con `1`. | Revisa los permisos y el espacio de `data/` y vuelve a lanzar `forget`: sigue con lo que queda. |
+| `DATA_STORE_UNAVAILABLE` | `forget` no puede leer o borrar un almacén de `data/` y el detalle `store` lo nombra. Sale con `1`. | Revisa los permisos y el espacio de `data/` y vuelve a lanzar `forget`. |
 | `PAGE_STRUCTURE` | La página no tiene la estructura esperada. Detiene la ejecución solo en las paradas de «Avisos y paradas»; el resto son avisos. | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-y-sesión-de-linkedin)). |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.
