@@ -35,6 +35,20 @@ Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 2. Ejecuta el día. Si la ejecución falla con un error del proyecto, muestra su código, el mensaje y los detalles.
 3. Si la celda 2 produjo un resultado, muestra el top (columna «ID» con el `job_id`, columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
+### Notebooks de los subcomandos
+
+Cada subcomando tiene su notebook en `notebooks/`. Se abren como el del día (`uv run jupyter lab notebooks/<nombre>.ipynb`) y hacen lo mismo que el comando: las salidas, los errores y los códigos del proyecto son los de su sección. Tienen cuatro celdas: una de título y tres de código, que se ejecutan en orden; la tabla de abajo indica en cuál se edita cada variable; si una celda falla con un error del proyecto, muestra su código, el mensaje y los detalles, sin traza.
+
+| Notebook | Variables que se editan | Qué hace | Sección |
+| --- | --- | --- | --- |
+| `mark.ipynb` | `ref` y `action` (`applied`, `rejected` o `reopen`) | Marca la oferta o la reabre. Un valor de `action` fuera de esos tres muestra un aviso y no llama a nada. | [Marcar y listar ofertas](#marcar-y-listar-ofertas) |
+| `list.ipynb` | `state` (vacío para todos los estados) | Lista las ofertas del histórico. | [Marcar y listar ofertas](#marcar-y-listar-ofertas) |
+| `similar.ipynb` | `ref` y `limit` (10 por defecto) | Lista las ofertas de la memoria parecidas a una guardada. | [Ofertas parecidas](#ofertas-parecidas) |
+| `forget.ipynb` | `confirmar` (`False` por defecto) | La segunda celda cuenta lo que borraría (dry-run); la tercera borra solo si `confirmar = True` y, si no, avisa de que no ha borrado nada. | [Olvidar datos viejos](#olvidar-datos-viejos) |
+| `tailor.ipynb` | `ref`, `letter` y `force` | La primera celda lista las ofertas guardadas para ver el ID antes de rellenar `ref`; después adapta el CV y, con `letter = True`, la carta. Solo muestra las rutas de los ficheros. | [Adaptar documentos a una oferta](#adaptar-documentos-a-una-oferta) |
+
+`ref` acepta el ID o la URL de LinkedIn de la oferta, como en el comando. `mark`, `similar`, `forget` y `tailor` usan la memoria semántica, que admite un solo proceso: no los lances a la vez que el día ni que otro comando.
+
 ## Desde la terminal
 
 ```bash
@@ -136,7 +150,7 @@ uv run job-helper tailor 4012345678 --letter --force --plain
 
 ## Olvidar datos viejos
 
-`forget` borra de `data/` lo que tiene más de un año. Es manual: el día y el notebook no lo lanzan. No comprueba el entorno ni se conecta a Chrome ni a LinkedIn; la parte de la memoria necesita Ollama con `nomic-embed-text` (ver «Memoria semántica»).
+`forget` borra de `data/` lo que tiene más de un año. Es manual: el día y su notebook no lo lanzan. `notebooks/forget.ipynb` lo ejecuta, y solo borra con `confirmar = True`. No comprueba el entorno ni se conecta a Chrome ni a LinkedIn; la parte de la memoria necesita Ollama con `nomic-embed-text` (ver «Memoria semántica»).
 
 ```bash
 uv run job-helper forget --dry-run

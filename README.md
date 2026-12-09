@@ -1,6 +1,6 @@
 # job-helper
 
-Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde el notebook `notebooks/daily.ipynb` o desde la terminal con el comando `job-helper`.
+Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde los notebooks de `notebooks/` (`daily.ipynb` para el día y uno por subcomando) o desde la terminal con el comando `job-helper`.
 
 ## Requisitos
 
@@ -100,7 +100,7 @@ Con Ollama, `.env`, `config/` y el Chrome con la sesión de LinkedIn listos:
 uv run job-helper
 ```
 
-También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar`, `forget` y `tailor`, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
+También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` tienen su notebook en `notebooks/` (`mark.ipynb`, `list.ipynb`, `similar.ipynb`, `forget.ipynb` y `tailor.ipynb`). Qué celdas y variables tiene cada uno, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
 
 ## Cuando algo falla
 
@@ -119,7 +119,7 @@ Todos los códigos, con su causa, están en [`docs/USAGE.md`](docs/USAGE.md#erro
 
 - [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md): objetivo, alcance, principios y datos personales.
 - [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): referencia de `criteria.yaml`.
-- [`docs/USAGE.md`](docs/USAGE.md): notebook, terminal, subcomandos, resultado y errores.
+- [`docs/USAGE.md`](docs/USAGE.md): notebooks, terminal, subcomandos, resultado y errores.
 - [`docs/COMMANDS.md`](docs/COMMANDS.md): comandos de entorno, ejecución y calidad.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas, fronteras, errores y vocabulario de operaciones.
 - [`docs/STYLE.md`](docs/STYLE.md): idioma, código, tests y documentación.

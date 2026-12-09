@@ -26,7 +26,7 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 ## Ejecutar
 
-El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace.
+El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace; `notebooks/forget.ipynb` solo borra con `confirmar = True`.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -38,6 +38,11 @@ El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los su
 | `uv run job-helper forget [--dry-run]` | Borra de los cinco almacenes de `data/` lo anterior a 365 días, entre ellos «Documentos adaptados»; con `--dry-run` solo lo cuenta. |
 | `uv run job-helper tailor REF [--letter] [--force]` | Adapta el CV y, si se pide, la carta a una oferta guardada; escribe en `data/tailored/`. |
 | `uv run jupyter lab notebooks/daily.ipynb` | Abre el notebook que ejecuta el día. |
+| `uv run jupyter lab notebooks/mark.ipynb` | Abre el notebook de `mark`. |
+| `uv run jupyter lab notebooks/list.ipynb` | Abre el notebook de `list`. |
+| `uv run jupyter lab notebooks/similar.ipynb` | Abre el notebook de `similar`. |
+| `uv run jupyter lab notebooks/forget.ipynb` | Abre el notebook de `forget`: cuenta lo que borraría y borra solo con `confirmar = True`. |
+| `uv run jupyter lab notebooks/tailor.ipynb` | Abre el notebook de `tailor`. |
 
 `--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en [USAGE.md](USAGE.md).
 
