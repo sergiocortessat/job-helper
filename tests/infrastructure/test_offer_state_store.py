@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from langgraph.store.sqlite import SqliteStore
 
-from job_helper.application.daily_steps import new_cards
+from job_helper.application.candidate_filters import new_cards
 from job_helper.application.forget_result import ForgetCount
 from job_helper.application.ports import OfferStateStore, SeenStore
 from job_helper.domain.models import JobPosting, OfferState

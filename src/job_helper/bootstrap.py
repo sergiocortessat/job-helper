@@ -14,8 +14,11 @@ from typing import Literal
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
+from job_helper.application import find_similar_offers as find_similar_offers_use_case
 from job_helper.application import forget_old_data as forget_use_case
-from job_helper.application import offer_state
+from job_helper.application import list_offers as list_offers_use_case
+from job_helper.application import mark_offer as mark_offer_use_case
+from job_helper.application import reopen_offer as reopen_offer_use_case
 from job_helper.application.daily_result import DailyResult
 from job_helper.application.forget_result import ForgetResult
 from job_helper.application.offer_results import (
@@ -173,7 +176,7 @@ def mark_offer(
     store = open_offer_store(root)
     try:
         when = at if at is not None else datetime.now().astimezone()
-        return offer_state.mark_offer(store, memory, job_id, action, when)
+        return mark_offer_use_case.mark_offer(store, memory, job_id, action, when)
     finally:
         memory.close()
         store.close()
@@ -188,7 +191,7 @@ def reopen_offer(root: Path, job_id: str) -> ReopenResult:
     memory = _open_memory(root, settings)
     store = open_offer_store(root)
     try:
-        return offer_state.reopen_offer(store, memory, job_id)
+        return reopen_offer_use_case.reopen_offer(store, memory, job_id)
     finally:
         memory.close()
         store.close()
@@ -198,7 +201,7 @@ def list_offers(root: Path, state: OfferState | None = None) -> list[OfferSummar
     """Ofertas del almacén, filtradas por estado si se da, la más reciente primero."""
     store = open_offer_store(root)
     try:
-        return offer_state.list_offers(store, state)
+        return list_offers_use_case.list_offers(store, state)
     finally:
         store.close()
 
@@ -208,7 +211,7 @@ def similar_offers(root: Path, job_id: str, limit: int = 10) -> SimilarOffersRes
     settings = load_settings(root)
     memory = _open_memory(root, settings)
     try:
-        return offer_state.find_similar_offers(memory, job_id, limit=limit)
+        return find_similar_offers_use_case.find_similar_offers(memory, job_id, limit=limit)
     finally:
         memory.close()
 

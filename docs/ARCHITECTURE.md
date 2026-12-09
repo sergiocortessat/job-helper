@@ -8,7 +8,7 @@ El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquet
 src/job_helper/
   shared/          piezas genéricas sin negocio: text, errors, dates, linkedin_urls
   domain/          lógica pura sin entrada/salida: models, criteria, languages, workplace, exclusions, evidence, rubric
-  application/     casos de uso y puertos (interfaces): ports, daily_result, run_record, offer_results, messages, daily_steps, offer_state, forget_result, forget_old_data
+  application/     casos de uso y puertos (interfaces): ports, daily_result, run_record, offer_results, messages, candidate_filters, offer_scoring, marked_similarity, daily_outcome, mark_offer, reopen_offer, list_offers, find_similar_offers, forget_result, forget_old_data
   infrastructure/  config_files, daily_graph, linkedin/, ollama_scorer, run_files, shortlist_files, offer_state_store, semantic_memory
   presentation/    helpers finos del notebook y del comando: shortlist_view, job_ref
   bootstrap.py     raíz de composición
@@ -21,7 +21,7 @@ tests/
 | Rol | Ruta o glob | Notas |
 | --- | --- | --- |
 | Presentación | `notebooks/`, `src/job_helper/presentation/` | `notebooks/daily.ipynb` tiene tres celdas delgadas que llaman a `bootstrap` y a `presentation`. `shortlist_view` convierte en markdown los resultados, los avisos y los errores (código, mensaje y detalles, sin traza) y `job_ref` lee la referencia de una oferta (id o URL de LinkedIn). No contiene reglas de negocio ni importa `domain` ni `infrastructure`: lo que necesita del dominio lo toma de `application`. |
-| Aplicación | `src/job_helper/application/` | Casos de uso y puertos, un fichero por tema. `ports` define los puertos; `daily_steps`, `offer_state` y `forget_old_data` son los casos de uso (las reglas del día, las operaciones sobre ofertas guardadas y el borrado por antigüedad); `daily_result`, `run_record`, `offer_results` y `forget_result` son los resultados, dataclasses congeladas sin entidades de dominio, y `messages` reúne los textos que comparten la vista y el escritor de la shortlist. `RunRecord` es la línea de `data/runs.jsonl`; sus campos están en [USAGE.md](USAGE.md#registro-de-ejecuciones). No contiene persistencia, Playwright ni protocolo. |
+| Aplicación | `src/job_helper/application/` | Casos de uso y puertos. `ports` define los puertos; `mark_offer`, `reopen_offer`, `list_offers`, `find_similar_offers` y `forget_old_data` son los casos de uso, una función por archivo; `candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome` reúnen las reglas del día por sub-tema; `daily_result`, `run_record`, `offer_results` y `forget_result` son los resultados, dataclasses congeladas sin entidades de dominio, y `messages` reúne los textos que comparten la vista y el escritor de la shortlist. `RunRecord` es la línea de `data/runs.jsonl` y `build_run_record` la construye a partir del resultado del día; sus campos están en [USAGE.md](USAGE.md#registro-de-ejecuciones). No contiene persistencia, Playwright ni protocolo. |
 | Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio, sin entrada/salida: `models` (oferta, notas, `OfferState`, `OfferRecord`), `criteria` (esquema de `criteria.yaml` y resolución de las búsquedas), `languages` y `workplace` (vocabularios), `exclusions` (reglas de descarte), `evidence` (verificación de las citas del modelo) y `rubric` (total ponderado y ranking de las cinco notas). Usa Pydantic (ver R-DOM-01). |
 | Infraestructura | `src/job_helper/infrastructure/` | Implementa los puertos y es la única capa que habla con lo externo: `config_files` lee `config/`; `linkedin/` implementa `JobSource` con Playwright; `ollama_scorer` implementa `Scorer` con `ChatOllama` y comprueba y descarga Ollama; `daily_graph` orquesta el día con LangGraph; `run_files`, `shortlist_files` y `offer_state_store` implementan los puertos de `data/` (registro y bloqueo de ejecuciones, shortlists y estado de las ofertas); `semantic_memory` implementa `SemanticMemory`. Ver «Adaptador de LinkedIn», «Grafo del día» y «Memoria semántica». No contiene reglas de negocio. |
 | Shared | `src/job_helper/shared/` | Piezas genéricas: `text`, `dates`, `linkedin_urls` (ver R-SHR-02) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
@@ -50,7 +50,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 ### Grafo del día
 
-`src/job_helper/infrastructure/daily_graph.py` construye un `StateGraph` de LangGraph con seis nodos en cadena: `search` (lanza cada búsqueda), `dedupe` (quita las ofertas con estado y las repetidas), `card_filter` (descarta con la tarjeta), `open_jobs` (abre cada candidata y descarta con la descripción), `score` (puntúa y busca ofertas parecidas) y `write` (arma el resultado y lo guarda). Las dependencias quedan en el cierre de cada nodo, y las reglas están en `application/daily_steps.py`: el grafo solo las encadena. `run_daily_graph` envuelve la ejecución: registra cada una con `RunLog`, escribe el bloqueo con `RunBlock` si una señal de riesgo la detiene y relanza el error.
+`src/job_helper/infrastructure/daily_graph.py` construye un `StateGraph` de LangGraph con seis nodos en cadena: `search` (lanza cada búsqueda), `dedupe` (quita las ofertas con estado y las repetidas), `card_filter` (descarta con la tarjeta), `open_jobs` (abre cada candidata y descarta con la descripción), `score` (puntúa y busca ofertas parecidas) y `write` (arma el resultado y lo guarda). Las dependencias quedan en el cierre de cada nodo, y las reglas están en `application/` (`candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome`): el grafo solo las encadena. `run_daily_graph` envuelve la ejecución: registra cada una con `RunLog`, escribe el bloqueo con `RunBlock` si una señal de riesgo la detiene y relanza el error.
 
 ### Memoria semántica
 
@@ -83,7 +83,7 @@ LangChain y LangGraph solo se importan desde infraestructura. Playwright, desde 
   - Variante completa: exclusiones y rúbrica son reglas de negocio y viven en `domain/`.
 - Organización: solo por capa.
 - Nombres de archivo: `snake_case.py`, según PEP 8.
-- Unidades por archivo: un fichero por tema; los casos de uso de un tema van juntos (desviación provisional de R-EST-03, ver «Excepciones y decisiones»).
+- Unidades por archivo: un caso de uso por archivo.
 
 ## Estilo de los casos de uso
 
@@ -151,8 +151,7 @@ R-EST-02 no aplica: el proyecto no tiene módulos (ver R-EST-07 en «Excepciones
 | 2026-12-01 | R-PAR-08 | Casos de uso como funciones. | Es lo más simple en Python para un proyecto de una persona. |
 | 2026-12-03 | R-FLU-02 | `cli.py` y `__main__.py` viven fuera de las capas, junto a `bootstrap.py`. `cli.py` importa `bootstrap`, `presentation` y `shared.errors`, no `application`. | El comando compone la raíz de composición con la presentación, y `presentation/` no puede importar `bootstrap`, que importa infraestructura. |
 | 2026-12-08 | R-SHR-02 | `shared/linkedin_urls.py` conoce el formato de la URL de una oferta de LinkedIn. | La usan `presentation` e `infrastructure`, que son capas hermanas y no se importan, y `application` no debe conocer LinkedIn. Solo es un formato de texto, sin estado ni entrada/salida. |
-| 2026-12-02 | R-FLU-01, R-APL-05 | El caso de uso del día lo orquesta un grafo de LangGraph en `infrastructure/daily_graph.py`, no la capa de aplicación. Las reglas siguen en `application/daily_steps.py` y el grafo solo encadena los pasos y recibe sus dependencias por los puertos. | LangGraph no puede entrar en `application/` (contrato `forbidden` de import-linter). |
-| 2026-12-09 | R-EST-03 | Un fichero por tema en `application/`, con los casos de uso de un tema juntos, en lugar de un caso de uso por unidad. Provisional: la persona aún decide entre este estilo y un caso de uso por fichero. | Los casos de uso de un tema comparten resultados y reglas (`daily_steps`, `offer_state`). |
+| 2026-12-02 | R-FLU-01, R-APL-05 | El caso de uso del día lo orquesta un grafo de LangGraph en `infrastructure/daily_graph.py`, no la capa de aplicación. Las reglas siguen en `application/` (`candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome`) y el grafo solo encadena los pasos y recibe sus dependencias por los puertos. | LangGraph no puede entrar en `application/` (contrato `forbidden` de import-linter). |
 | 2026-12-09 | R-APL-02 | Los casos de uso no reciben un comando inmutable: reciben los puertos y los datos como parámetros sueltos. Provisional: la persona decidirá tras aprender closures y RORO. | Proyecto de una persona; el cambio aún no se ha valorado. |
 | 2026-12-09 | R-PAR-09 | Los casos de uso no siguen RORO: tienen parámetros sueltos (los de `forget_old_data` son solo por nombre). Provisional: la persona decidirá tras aprender closures y RORO. | Igual que R-APL-02. |
 | 2026-12-09 | R-ERR-17 | No hay una fábrica única de errores: cada error es una clase de `shared/errors.py` con su `kind` y su `code`. | Con doce errores, una fábrica añade indirección sin ganancia de lectura. |

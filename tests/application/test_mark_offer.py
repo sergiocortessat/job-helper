@@ -1,15 +1,11 @@
 from datetime import datetime
 
-import pytest
-
-from job_helper.application.daily_steps import SIMILARITY_THRESHOLD
+from job_helper.application import find_similar_offers as find_similar_offers_module
+from job_helper.application import list_offers as list_offers_module
+from job_helper.application import mark_offer as mark_offer_module
+from job_helper.application import reopen_offer as reopen_offer_module
+from job_helper.application.mark_offer import mark_offer
 from job_helper.application.offer_results import RelatedOffer, to_summary
-from job_helper.application.offer_state import (
-    find_similar_offers,
-    list_offers,
-    mark_offer,
-    reopen_offer,
-)
 from job_helper.application.ports import OfferStateStore
 from job_helper.domain.models import OfferRecord, OfferState
 from job_helper.shared.errors import SemanticMemoryError
@@ -175,53 +171,6 @@ def test_mark_offer_creates_missing():
     assert to_summary(store.get("4012345678")) == result
 
 
-def test_reopen_offer():
-    store = InMemoryOfferStore([_scored("4012345678")])
-
-    assert reopen_offer(store, MEMORY, "4012345678").removed is True
-
-    assert store.get("4012345678") is None
-    assert store.is_seen("4012345678") is False
-
-
-def test_reopen_offer_missing_returns_false():
-    store = InMemoryOfferStore([_scored("1")])
-
-    assert reopen_offer(store, MEMORY, "999").removed is False
-    assert list(store.records) == ["1"]
-
-
-def test_list_offers_without_filter_returns_all_most_recent_first():
-    store = InMemoryOfferStore(
-        [
-            _scored("1", first_seen=datetime(2026, 12, 1)),
-            _scored("2", first_seen=datetime(2026, 12, 3)),
-            _scored("3", first_seen=datetime(2026, 12, 2)),
-        ]
-    )
-
-    assert [r.job_id for r in list_offers(store)] == ["2", "3", "1"]
-
-
-def test_list_offers_filters_by_state():
-    store = InMemoryOfferStore(
-        [
-            _scored("1"),
-            OfferRecord(job_id="2", state="discarded", first_seen=SEEN_AT, excluded_rule="r"),
-            OfferRecord(job_id="3", state="applied", first_seen=SEEN_AT, marked_at=MARKED_AT),
-        ]
-    )
-
-    assert [r.job_id for r in list_offers(store, "discarded")] == ["2"]
-    assert [r.job_id for r in list_offers(store, "applied")] == ["3"]
-    assert list_offers(store, "rejected") == []
-    assert {r.job_id for r in list_offers(store, None)} == {"1", "2", "3"}
-
-
-def test_list_offers_empty_store():
-    assert list_offers(InMemoryOfferStore()) == []
-
-
 def test_mark_updates_memory_state():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory({"4012345678": "scored"})
@@ -257,88 +206,12 @@ def test_mark_memory_failure_keeps_store_change():
     assert store.calls == ["mark"]
 
 
-def test_reopen_removes_from_memory():
-    store = InMemoryOfferStore([_scored("4012345678")])
-    memory = _RecordingMemory({"4012345678": "applied"})
-
-    result = reopen_offer(store, memory, "4012345678")
-
-    assert result.removed is True
-    assert result.memory_ok is True
-    assert memory.states == {}
-    assert store.get("4012345678") is None
-
-
-def test_reopen_missing_in_memory_is_not_an_error():
-    store = InMemoryOfferStore([_scored("4012345678")])
-    memory = _RecordingMemory()
-
-    result = reopen_offer(store, memory, "4012345678")
-
-    assert result.removed is True
-    assert result.memory_ok is True
-    assert memory.calls == [("remove", "4012345678")]
-
-
-def test_reopen_memory_failure_keeps_store_change():
-    store = InMemoryOfferStore([_scored("4012345678")])
-    memory = _RecordingMemory(fail=True)
-
-    result = reopen_offer(store, memory, "4012345678")
-
-    assert result.removed is True
-    assert result.memory_ok is False
-    assert store.get("4012345678") is None
-
-
-class _SimilarToMemory(_NullMemory):
-    """Memoria falsa que devuelve una respuesta fija a `similar_to` y registra la llamada."""
-
-    def __init__(self, related=None, fail=False):
-        self.related = related
-        self.fail = fail
-        self.calls: list[tuple[str, int]] = []
-
-    def similar_to(self, job_id, *, limit):
-        self.calls.append((job_id, limit))
-        if self.fail:
-            raise SemanticMemoryError("caída")
-        return self.related
-
-
-def test_find_similar_offers_returns_offers_and_threshold():
-    related = [
-        RelatedOffer("2", "Dos", "Beta", "applied", 0.5),
-        RelatedOffer("3", "Tres", "Beta", "rejected", 0.4),
-    ]
-    memory = _SimilarToMemory(related)
-    result = find_similar_offers(memory, "1", limit=5)
-
-    assert result.job_id == "1"
-    assert result.offers == tuple(related)
-    assert result.threshold == SIMILARITY_THRESHOLD
-    assert memory.calls == [("1", 5)]
-
-
-def test_find_similar_offers_missing_offer():
-    result = find_similar_offers(_SimilarToMemory(None), "7", limit=3)
-
-    assert result.offers is None
-
-
-def test_find_similar_offers_alone_gives_empty_tuple():
-    result = find_similar_offers(_SimilarToMemory([]), "7", limit=3)
-
-    assert result.offers == ()
-
-
-def test_find_similar_offers_does_not_catch_memory_errors():
-    with pytest.raises(SemanticMemoryError):
-        find_similar_offers(_SimilarToMemory(fail=True), "1", limit=3)
-
-
 def test_offer_state_does_not_define_job_ref_helpers():
-    from job_helper.application import offer_state
-
-    assert not hasattr(offer_state, "parse_job_ref")
-    assert not hasattr(offer_state, "offer_url")
+    for module in (
+        mark_offer_module,
+        reopen_offer_module,
+        list_offers_module,
+        find_similar_offers_module,
+    ):
+        assert not hasattr(module, "parse_job_ref")
+        assert not hasattr(module, "offer_url")

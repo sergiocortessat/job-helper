@@ -1,6 +1,7 @@
 import pytest
 
-from job_helper.application.messages import similar_line
+from job_helper.application.daily_result import RunWarning
+from job_helper.application.messages import similar_line, warning_lines
 from job_helper.application.offer_results import RelatedOffer
 
 
@@ -27,3 +28,9 @@ def test_similar_line_with_other_state_fails_with_key_error():
     similar = RelatedOffer(job_id="4", title="Dev", company="Acme", state="scored", score=0.9)
     with pytest.raises(KeyError):
         similar_line(similar)
+
+
+def test_memory_unavailable_warning_has_text():
+    lines = warning_lines([RunWarning("memory_unavailable", "memoria", ())])
+
+    assert any("Memoria semántica no disponible" in line for line in lines)
