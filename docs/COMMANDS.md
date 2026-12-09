@@ -26,7 +26,7 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 ## Ejecutar
 
-El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar` y `forget` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace.
+El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace.
 
 | Comando | Qué hace |
 | --- | --- |
@@ -35,7 +35,8 @@ El día, el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los su
 | `uv run job-helper mark applied\|rejected\|reopen REF` | Marca una oferta o la reabre. |
 | `uv run job-helper list [estado]` | Lista las ofertas del histórico. |
 | `uv run job-helper similar REF [--limit N]` | Lista las ofertas de la memoria parecidas a una guardada. |
-| `uv run job-helper forget [--dry-run]` | Borra de `data/` lo anterior a 365 días; con `--dry-run` solo lo cuenta. |
+| `uv run job-helper forget [--dry-run]` | Borra de los cinco almacenes de `data/` lo anterior a 365 días, entre ellos «Documentos adaptados»; con `--dry-run` solo lo cuenta. |
+| `uv run job-helper tailor REF [--letter] [--force]` | Adapta el CV y, si se pide, la carta a una oferta guardada; escribe en `data/tailored/`. |
 | `uv run jupyter lab notebooks/daily.ipynb` | Abre el notebook que ejecuta el día. |
 
 `--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en [USAGE.md](USAGE.md).

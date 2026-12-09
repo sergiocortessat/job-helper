@@ -9,9 +9,11 @@ from job_helper.shared.errors import (
     InvalidCriteriaError,
     InvalidJobRefError,
     InvalidScoreError,
+    InvalidTailorResponseError,
     JobHelperError,
     LimitReachedError,
     LoginRequiredError,
+    OfferTextNotFoundError,
     PageStructureError,
     RunBlockedError,
     ScorerUnavailableError,
@@ -271,3 +273,42 @@ def test_data_store_error_has_code_and_store_detail():
     text = str(result)
     assert "runs.jsonl" in text
     assert "permiso denegado" in text
+
+
+def test_offer_text_not_found_has_kind_and_code():
+    result = OfferTextNotFoundError("42")
+
+    assert isinstance(result, JobHelperError)
+    assert result.kind == "NOT_FOUND"
+    assert result.code == "OFFER_TEXT_NOT_FOUND"
+    assert result.job_id == "42"
+    assert [(d.field, d.value) for d in result.details] == [("job_id", "42")]
+    assert "42" in str(result)
+    assert "texto" in str(result).casefold()
+
+
+def test_invalid_tailor_response_has_kind_and_code():
+    detail = ErrorDetail(field="ids", message="ids ajenos al maestro")
+    result = InvalidTailorResponseError([detail])
+
+    assert isinstance(result, JobHelperError)
+    assert result.kind == "UNEXPECTED"
+    assert result.code == "INVALID_TAILOR_RESPONSE"
+    assert result.details == [detail]
+    assert "ids" in str(result)
+    assert "documentos" in str(result).casefold()
+
+
+def test_invalid_tailor_response_from_validation_error_one_detail_per_field():
+    class _Draft(BaseModel):
+        summary: str
+        ids: list[str]
+
+    with pytest.raises(ValidationError) as info:
+        _Draft.model_validate({"summary": None, "ids": "no-es-una-lista"})
+
+    result = InvalidTailorResponseError.from_validation_error(info.value)
+
+    assert result.code == "INVALID_TAILOR_RESPONSE"
+    assert [detail.field for detail in result.details] == ["summary", "ids"]
+    assert all(detail.message for detail in result.details)

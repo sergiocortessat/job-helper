@@ -51,6 +51,23 @@ def test_templates_are_not_ignored(path):
     assert not is_ignored(path)
 
 
+def test_tailored_directory_is_ignored():
+    assert is_ignored("data/tailored/")
+    assert is_ignored("data/tailored/2026-12-09-42.tex")
+    assert is_ignored("data/tailored/2026-12-09-42.md")
+
+
+def test_fake_templates_live_inside_tests():
+    fixtures = ROOT / "tests" / "fixtures"
+    names = ("master_cv.md", "cv_template.tex", "cover_letter_template.md")
+
+    for name in names:
+        assert (fixtures / name).is_file()
+    assert "%%SUMMARY%%" in (fixtures / "cv_template.tex").read_text(encoding="utf-8")
+    assert "%%FULL_NAME%%" in (fixtures / "cover_letter_template.md").read_text(encoding="utf-8")
+    assert "<!-- id:" in (fixtures / "master_cv.md").read_text(encoding="utf-8")
+
+
 def test_compose_ollama_service():
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]

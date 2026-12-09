@@ -61,7 +61,7 @@ cp .env.example .env
 
 Si una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejemplo. Una variable ya definida en el entorno del proceso manda sobre la de `.env`. `.env` no va a git.
 
-> **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`.
+> **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`. `job-helper tailor` apaga las trazas durante su ejecución y lo avisa: nada del CV maestro, la carta ni la oferta sale a LangSmith, y al terminar la variable vuelve a su valor anterior.
 
 ### 4. Perfil y criterios
 
@@ -100,7 +100,7 @@ Con Ollama, `.env`, `config/` y el Chrome con la sesión de LinkedIn listos:
 uv run job-helper
 ```
 
-También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar` y `forget`, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
+También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar`, `forget` y `tailor`, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
 
 ## Cuando algo falla
 

@@ -165,11 +165,11 @@ class ScorerUnavailableError(JobHelperError):
     kind: ClassVar[str] = "UNAVAILABLE"
     code: ClassVar[str] = "SCORER_UNAVAILABLE"
 
-    def __init__(self, base_url: str, model: str, reason: str) -> None:
+    def __init__(self, base_url: str, model: str, reason: str, action: str = "puntuar") -> None:
         self.base_url = base_url
         self.model = model
         super().__init__(
-            f"No se pudo puntuar con {model} en {base_url}: {reason}",
+            f"No se pudo {action} con {model} en {base_url}: {reason}",
             [
                 ErrorDetail(field="base_url", message=reason, value=base_url),
                 ErrorDetail(field="model", message=reason, value=model),
@@ -241,3 +241,32 @@ class DataStoreError(JobHelperError):
             f"El almacén {store} no está disponible: {reason}",
             [ErrorDetail(field="store", message=reason, value=store)],
         )
+
+
+class OfferTextNotFoundError(JobHelperError):
+    """La oferta no tiene recorte guardado en la memoria semántica."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "OFFER_TEXT_NOT_FOUND"
+
+    def __init__(self, job_id: str) -> None:
+        self.job_id = job_id
+        super().__init__(
+            f"No hay texto guardado de la oferta {job_id}",
+            [ErrorDetail(field="job_id", message="texto de la oferta ausente", value=job_id)],
+        )
+
+
+class InvalidTailorResponseError(JobHelperError):
+    """La respuesta del modelo o la plantilla impiden armar los documentos adaptados."""
+
+    kind: ClassVar[str] = "UNEXPECTED"
+    code: ClassVar[str] = "INVALID_TAILOR_RESPONSE"
+
+    def __init__(self, details: list[ErrorDetail]) -> None:
+        super().__init__("No se pudieron armar los documentos adaptados", details)
+
+    @classmethod
+    def from_validation_error(cls, error: ValidationError) -> "InvalidTailorResponseError":
+        """Crea un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
+        return cls(_details_from(error))

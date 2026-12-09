@@ -7,7 +7,7 @@ import yaml
 from pydantic import ValidationError
 
 from job_helper.domain.criteria import Criteria
-from job_helper.shared.errors import ErrorDetail, InvalidCriteriaError
+from job_helper.shared.errors import ConfigNotFoundError, ErrorDetail, InvalidCriteriaError
 
 
 def load_criteria(path: str | os.PathLike[str]) -> Criteria:
@@ -26,3 +26,26 @@ def load_criteria(path: str | os.PathLike[str]) -> Criteria:
 def load_profile(path: str | os.PathLike[str]) -> str:
     """Devuelve el texto del perfil, leído en UTF-8."""
     return Path(path).read_text(encoding="utf-8")
+
+
+def load_master_cv(path: str | os.PathLike[str]) -> str:
+    """Devuelve el texto del CV maestro; un fichero ausente es `ConfigNotFoundError`."""
+    return _read_text(path)
+
+
+def load_cv_template(path: str | os.PathLike[str]) -> str:
+    """Devuelve la plantilla TeX del CV; un fichero ausente es `ConfigNotFoundError`."""
+    return _read_text(path)
+
+
+def load_cover_letter_template(path: str | os.PathLike[str]) -> str:
+    """Devuelve la plantilla markdown de la carta; un fichero ausente es
+    `ConfigNotFoundError`."""
+    return _read_text(path)
+
+
+def _read_text(path: str | os.PathLike[str]) -> str:
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError as error:
+        raise ConfigNotFoundError(path) from error

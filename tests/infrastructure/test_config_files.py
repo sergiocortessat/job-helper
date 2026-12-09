@@ -3,12 +3,19 @@ from pathlib import Path
 import pytest
 
 from job_helper.domain.criteria import Criteria
-from job_helper.infrastructure.config_files import load_criteria, load_profile
-from job_helper.shared.errors import InvalidCriteriaError
+from job_helper.infrastructure.config_files import (
+    load_cover_letter_template,
+    load_criteria,
+    load_cv_template,
+    load_master_cv,
+    load_profile,
+)
+from job_helper.shared.errors import ConfigNotFoundError, InvalidCriteriaError
 
 ROOT = Path(__file__).resolve().parents[2]
 CRITERIA_TEMPLATE = ROOT / "templates" / "criteria.example.yaml"
 PROFILE_TEMPLATE = ROOT / "templates" / "profile.example.md"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def test_load_templates():
@@ -100,3 +107,36 @@ def test_empty_file_raises_invalid_criteria(tmp_path):
 def test_missing_file_raises_file_not_found(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_criteria(tmp_path / "missing.yaml")
+
+
+def test_load_master_cv_reads_the_fake_master_in_utf8():
+    path = FIXTURES / "master_cv.md"
+
+    assert load_master_cv(path) == path.read_text(encoding="utf-8")
+    assert "Compañía Falsa" in load_master_cv(path)
+
+
+def test_load_cv_template_reads_the_fake_tex_template():
+    path = FIXTURES / "cv_template.tex"
+
+    assert load_cv_template(path) == path.read_text(encoding="utf-8")
+    assert "%%EXPERIENCE%%" in load_cv_template(path)
+
+
+def test_load_cover_letter_template_reads_the_fake_markdown_template():
+    path = FIXTURES / "cover_letter_template.md"
+
+    assert load_cover_letter_template(path) == path.read_text(encoding="utf-8")
+    assert "%%MOTIVATION%%" in load_cover_letter_template(path)
+
+
+@pytest.mark.parametrize("loader", [load_master_cv, load_cv_template, load_cover_letter_template])
+def test_missing_template_raises_config_not_found(tmp_path, loader):
+    path = tmp_path / "missing.md"
+
+    with pytest.raises(ConfigNotFoundError) as info:
+        loader(path)
+
+    assert (info.value.kind, info.value.code) == ("NOT_FOUND", "CONFIG_NOT_FOUND")
+    assert info.value.path == str(path)
+    assert isinstance(info.value.__cause__, FileNotFoundError)

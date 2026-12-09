@@ -7,7 +7,7 @@ from job_helper.application.forget_result import ForgetCount
 from job_helper.shared.errors import DataStoreError, SemanticMemoryError
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
-STORE_NAMES = ("offers", "memory", "shortlists", "runs")
+STORE_NAMES = ("offers", "memory", "shortlists", "runs", "tailored")
 
 
 class FakeStore:
@@ -71,7 +71,7 @@ def test_forget_dry_run_passes_the_flag_to_every_store():
     result = _run(calls, dry_run=True)
 
     assert result.dry_run is True
-    assert [dry_run for _, _, dry_run in calls] == [True, True, True, True]
+    assert [dry_run for _, _, dry_run in calls] == [True] * len(STORE_NAMES)
 
 
 def test_forget_real_run_is_the_default():
@@ -80,7 +80,7 @@ def test_forget_real_run_is_the_default():
     result = _run(calls)
 
     assert result.dry_run is False
-    assert [dry_run for _, _, dry_run in calls] == [False, False, False, False]
+    assert [dry_run for _, _, dry_run in calls] == [False] * len(STORE_NAMES)
 
 
 def test_forget_visits_stores_in_fixed_order():
@@ -99,6 +99,7 @@ def test_forget_returns_the_count_of_each_store():
         "memory": ForgetCount(affected=2),
         "shortlists": ForgetCount(affected=4),
         "runs": ForgetCount(affected=5, unreadable=2),
+        "tailored": ForgetCount(affected=6, unreadable=3),
     }
 
     result = _run(calls, counts=counts)
@@ -108,6 +109,7 @@ def test_forget_returns_the_count_of_each_store():
         counts["memory"],
         counts["shortlists"],
         counts["runs"],
+        counts["tailored"],
     ]
     assert result.failed == ()
 
@@ -122,6 +124,7 @@ def test_forget_failure_in_one_store_does_not_stop_the_others():
     by_name = {item.store: item for item in result.stores}
     assert by_name["offers"].count == ForgetCount(0)
     assert by_name["runs"].count == ForgetCount(0)
+    assert by_name["tailored"].count == ForgetCount(0)
     assert by_name["memory"].count is None
     assert by_name["memory"].error_code == "SEMANTIC_MEMORY_UNAVAILABLE"
     assert "qdrant bloqueado" in by_name["memory"].error_message
@@ -133,12 +136,14 @@ def test_forget_reports_every_failed_store_with_its_code():
     failing = {
         "shortlists": DataStoreError("shortlists", "disco lleno"),
         "runs": DataStoreError("runs", "permiso denegado"),
+        "tailored": DataStoreError("tailored", "carpeta bloqueada"),
     }
 
     result = _run(calls, failing=failing)
 
-    assert [item.store for item in result.failed] == ["shortlists", "runs"]
+    assert [item.store for item in result.failed] == ["shortlists", "runs", "tailored"]
     assert {item.error_code for item in result.failed} == {"DATA_STORE_UNAVAILABLE"}
+    assert "carpeta bloqueada" in result.failed[-1].error_message
 
 
 def test_forget_non_catalog_error_propagates():

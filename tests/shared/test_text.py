@@ -1,6 +1,12 @@
 import pytest
 
-from job_helper.shared.text import contains_term, normalize, split_sentences, truncated_similarity
+from job_helper.shared.text import (
+    contains_term,
+    normalize,
+    slugify,
+    split_sentences,
+    truncated_similarity,
+)
 
 
 def test_normalize_lowercases_and_strips_accents():
@@ -73,3 +79,15 @@ def test_split_sentences_drops_empty():
 )
 def test_truncated_similarity_truncates_with_decimal_comma(score, expected):
     assert truncated_similarity(score) == expected
+
+
+def test_slugify_gives_a_safe_file_name_part():
+    assert slugify("Ñandú & Hijos, S.L.") == "nandu-hijos-s-l"
+    assert slugify("../../etc/passwd") == "etc-passwd"
+    assert slugify("  ---  ") == ""
+    assert slugify("") == ""
+
+
+def test_slugify_cuts_without_leaving_a_trailing_dash():
+    assert slugify("aaaa bbbb", max_length=5) == "aaaa"
+    assert len(slugify("x" * 100)) == 40

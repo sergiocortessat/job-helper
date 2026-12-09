@@ -691,3 +691,39 @@ def test_forget_before_wraps_a_history_failure(tmp_path):
 
     assert isinstance(info.value.__cause__, sqlite3.Error)
     assert client.named("delete") == [(("mem-old",), {})]
+
+
+def test_load_text_returns_saved_offer_text(tmp_path):
+    client = FakeClient()
+    client.stored = [_own_copy("1", memory="Ingeniero de datos\nAcme\ndescripción")]
+
+    assert make_memory(tmp_path, client).load_text("1") == ("Ingeniero de datos\nAcme\ndescripción")
+    ((_, kwargs),) = client.named("get_all")
+    assert kwargs == {"filters": {"user_id": USER_ID, "job_id": "1"}, "top_k": 100}
+    assert client.named("search") == []
+    assert client.named("add") == []
+
+
+def test_load_text_returns_none_when_missing(tmp_path):
+    client = FakeClient()
+
+    assert make_memory(tmp_path, client).load_text("9") is None
+    assert client.named("search") == []
+
+
+def test_load_text_wraps_client_failure(tmp_path):
+    client = FakeClient()
+    client.error = RuntimeError("qdrant bloqueado")
+
+    with pytest.raises(SemanticMemoryError, match="qdrant bloqueado") as info:
+        make_memory(tmp_path, client).load_text("1")
+
+    assert isinstance(info.value.__cause__, RuntimeError)
+    assert client.named("search") == []
+
+
+def test_load_text_returns_empty_string_for_a_blank_memory(tmp_path):
+    client = FakeClient()
+    client.stored = [_own_copy("1", memory="")]
+
+    assert make_memory(tmp_path, client).load_text("1") == ""

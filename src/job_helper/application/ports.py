@@ -1,7 +1,7 @@
 """Puertos de la aplicación: interfaces que implementa la infraestructura."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from job_helper.application.daily_result import DailyResult, SearchResult
@@ -9,6 +9,8 @@ from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
 from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria, ResolvedSearch
+from job_helper.domain.documents.drafts import CvDraft, LetterDraft
+from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 
 
@@ -95,6 +97,13 @@ class SemanticMemory(Protocol):
         """
         ...
 
+    def load_text(self, job_id: str) -> str | None:
+        """El recorte ya guardado (título, empresa y `description[:2000]`) o `None`.
+
+        No calcula embeddings ni abre sesión. Lanza `SemanticMemoryError` si falla el almacén.
+        """
+        ...
+
     def set_state(self, job_id: str, state: OfferState) -> bool:
         """Cambia el estado de la oferta. Devuelve `False` si no está en la memoria."""
         ...
@@ -167,6 +176,65 @@ class RunLog(Protocol):
     def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
         """Cuenta las ejecuciones con `started_at` anterior a `cutoff` y, si `dry_run` es
         `False`, las borra. Las líneas de fecha ilegible se conservan.
+
+        Lanza `DataStoreError` si falla el almacén.
+        """
+        ...
+
+
+class TailorModel(Protocol):
+    """Modelo que propone el contenido de los documentos adaptados."""
+
+    def tailor_cv(self, offer_text: str, master: MasterCv) -> CvDraft:
+        """Devuelve el análisis, el resumen, las habilidades y la selección de ids.
+
+        Lanza `InvalidTailorResponseError` si la respuesta no cumple el esquema y
+        `ScorerUnavailableError` si falla la llamada a Ollama.
+        """
+        ...
+
+    def tailor_letter(self, offer_text: str, master: MasterCv, draft: CvDraft) -> LetterDraft:
+        """Devuelve párrafos con ids, con el análisis y la selección ya calculados.
+
+        Lanza los mismos errores que `tailor_cv`.
+        """
+        ...
+
+
+class TailoredDocuments(Protocol):
+    """Almacén de los documentos generados en `data/tailored/`."""
+
+    def write(
+        self,
+        *,
+        job_id: str,
+        generated_on: date,
+        company: str,
+        person: str,
+        cv: str,
+        letter: str | None,
+        force: bool,
+    ) -> tuple[str, ...]:
+        """Escribe el CV y, si `letter` no es `None`, la carta, con la fecha, la empresa y
+        la persona en el nombre de los ficheros.
+
+        Sin `force` conserva los ficheros existentes. Devuelve las rutas relativas
+        escritas o conservadas. Lanza `DataStoreError` con `store="tailored"` si falla.
+        """
+        ...
+
+    def existing(
+        self, *, job_id: str, generated_on: date, company: str, person: str, letter: bool
+    ) -> tuple[str, ...]:
+        """Rutas relativas, marcadas como conservadas, de los ficheros pedidos que ya existen.
+
+        Los pedidos son el CV y, si `letter` es `True`, la carta.
+        """
+        ...
+
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta los documentos con fecha de nombre anterior al día de `cutoff` y, si
+        `dry_run` es `False`, los borra. Los nombres sin fecha legible se conservan.
 
         Lanza `DataStoreError` si falla el almacén.
         """

@@ -42,3 +42,13 @@ def truncated_similarity(score: float) -> str:
     """
     truncated = Decimal(str(score)).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
     return f"{truncated:.2f}".replace(".", ",")
+
+
+def slugify(text: str, max_length: int = 40) -> str:
+    """Pasa el texto a un trozo seguro para un nombre de fichero.
+
+    Quita tildes, deja solo `a-z`, `0-9` y `-`, y corta en `max_length`. Un texto sin
+    ningún carácter válido da `""`, así que nunca queda `/`, `..` ni un espacio.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", normalize(text)).strip("-")
+    return slug[:max_length].strip("-")

@@ -1,4 +1,4 @@
-"""Comando de terminal: ejecuta el día, marca ofertas, las lista y olvida los datos viejos."""
+"""Comando de terminal: ejecuta el día, adapta documentos y gestiona las ofertas guardadas."""
 
 import argparse
 import sys
@@ -13,6 +13,7 @@ from job_helper.bootstrap import (
     MarkAction,
     OfferState,
     SimilarOffersResult,
+    TailorResult,
     check_environment,
     find_project_root,
     forget_old_data,
@@ -20,6 +21,7 @@ from job_helper.bootstrap import (
     mark_offer,
     reopen_offer,
     run_daily,
+    run_tailor,
     similar_offers,
 )
 from job_helper.presentation.job_ref import parse_job_ref
@@ -34,6 +36,7 @@ from job_helper.presentation.shortlist_view import (
     shortlist_markdown,
     similar_markdown,
 )
+from job_helper.presentation.tailor_view import tailor_markdown
 from job_helper.shared.errors import JobHelperError
 
 SIMILAR_LIMIT_MIN = 1
@@ -57,7 +60,7 @@ def _limit(value: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Crea el parser: sin subcomando ejecuta el día; `mark`, `list`, `similar` y `forget`."""
+    """Crea el parser: sin subcomando ejecuta el día; los demás son subcomandos manuales."""
     plain = argparse.ArgumentParser(add_help=False)
     plain.add_argument(
         "--plain",
@@ -109,6 +112,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="cuenta lo que borraría sin borrar nada",
+    )
+    tailor = subparsers.add_parser(
+        "tailor",
+        help="adapta el CV y, si se pide, la carta a una oferta guardada",
+        parents=[plain],
+    )
+    tailor.add_argument("ref", help="id de la oferta o URL de LinkedIn")
+    tailor.add_argument(
+        "--letter",
+        action="store_true",
+        help="genera también la carta de presentación",
+    )
+    tailor.add_argument(
+        "--force",
+        action="store_true",
+        help="reescribe los ficheros ya existentes",
     )
     return parser
 
@@ -162,6 +181,18 @@ def _similar(console: Console | None, root: Path, ref: str, limit: int) -> int:
     return 0
 
 
+def _tailor(console: Console | None, root: Path, ref: str, letter: bool, force: bool) -> int:
+    """Adapta los documentos a una oferta guardada, sin comprobar el entorno."""
+    try:
+        job_id = parse_job_ref(ref)
+        result: TailorResult = run_tailor(root, job_id, letter=letter, force=force)
+    except JobHelperError as error:
+        _show(console, error_markdown(error))
+        return 1
+    _show(console, tailor_markdown(result))
+    return 0
+
+
 def _forget(console: Console | None, root: Path, dry_run: bool) -> int:
     """Olvida los datos viejos de `data/`, sin comprobar el entorno."""
     try:
@@ -188,6 +219,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _similar(console, root, args.ref, args.limit)
     if args.command == "forget":
         return _forget(console, root, args.dry_run)
+    if args.command == "tailor":
+        return _tailor(console, root, args.ref, args.letter, args.force)
 
     problems = check_environment(root)
     _show(console, checks_markdown(problems))

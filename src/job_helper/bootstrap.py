@@ -6,7 +6,7 @@ import time
 import warnings
 from collections.abc import Callable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -19,6 +19,7 @@ from job_helper.application import forget_old_data as forget_use_case
 from job_helper.application import list_offers as list_offers_use_case
 from job_helper.application import mark_offer as mark_offer_use_case
 from job_helper.application import reopen_offer as reopen_offer_use_case
+from job_helper.application import tailor_documents as tailor_use_case
 from job_helper.application.daily_result import DailyResult
 from job_helper.application.forget_result import ForgetResult
 from job_helper.application.offer_results import (
@@ -27,8 +28,15 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.tailor_result import TailorResult
 from job_helper.domain.models import OfferState
-from job_helper.infrastructure.config_files import load_criteria, load_profile
+from job_helper.infrastructure.config_files import (
+    load_cover_letter_template,
+    load_criteria,
+    load_cv_template,
+    load_master_cv,
+    load_profile,
+)
 from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
@@ -42,9 +50,11 @@ from job_helper.infrastructure.ollama_scorer import (
     check_ollama,
     release_ollama,
 )
+from job_helper.infrastructure.ollama_tailor import OllamaTailorModel, build_tailor_chats
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
+from job_helper.infrastructure.tailored_files import FileTailoredDocuments
 from job_helper.shared.errors import (
     ConfigNotFoundError,
     InvalidCriteriaError,
@@ -219,7 +229,7 @@ def similar_offers(root: Path, job_id: str, limit: int = 10) -> SimilarOffersRes
 def forget_old_data(
     root: Path, *, dry_run: bool = False, now: datetime | None = None
 ) -> ForgetResult:
-    """Olvida lo anterior al plazo de conservación en los cuatro almacenes de `data/`.
+    """Olvida lo anterior al plazo de conservación en los cinco almacenes de `data/`.
 
     Con `dry_run` solo cuenta. La memoria se crea sin abrirse hasta que se usa.
     """
@@ -233,11 +243,77 @@ def forget_old_data(
             memory=memory,
             shortlists=MarkdownShortlistWriter(root / "data" / "shortlists"),
             runs=JsonlRunLog(root / "data" / "runs.jsonl"),
+            tailored=FileTailoredDocuments(root / "data" / "tailored"),
             dry_run=dry_run,
         )
     finally:
         memory.close()
         store.close()
+
+
+def _restore_tracing(previous: str | None) -> None:
+    """Deja `LANGSMITH_TRACING` como estaba: con su valor o sin la variable."""
+    if previous is None:
+        os.environ.pop(_TRACING_VAR, None)
+    else:
+        os.environ[_TRACING_VAR] = previous
+
+
+def run_tailor(
+    root: Path,
+    job_id: str,
+    *,
+    letter: bool = False,
+    force: bool = False,
+    now: datetime | None = None,
+) -> TailorResult:
+    """Adapta el CV y, si se pide, la carta, con las trazas apagadas.
+
+    No comprueba el entorno ni abre Chrome. `LANGSMITH_TRACING` vuelve a su valor
+    anterior al terminar, también si la generación falla.
+    """
+    settings = load_settings(root)
+    previous_tracing = os.environ.get(_TRACING_VAR)
+    os.environ[_TRACING_VAR] = "false"
+    memory = _open_memory(root, settings)
+    store = open_offer_store(root)
+    try:
+        config = root / "config"
+        master_text = load_master_cv(config / "master_cv.md")
+        cv_template = load_cv_template(config / "cv_template.tex")
+        letter_template = (
+            load_cover_letter_template(config / "cover_letter_template.md") if letter else None
+        )
+        cv_chat, letter_chat = build_tailor_chats(settings.ollama_model, settings.ollama_base_url)
+        model = OllamaTailorModel(
+            cv_chat,
+            letter_chat,
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_model,
+        )
+        documents = FileTailoredDocuments(root / "data" / "tailored")
+        when = now if now is not None else datetime.now().astimezone()
+        result = tailor_use_case.tailor_documents(
+            store,
+            memory,
+            model,
+            documents,
+            job_id=job_id,
+            master_text=master_text,
+            cv_template=cv_template,
+            letter_template=letter_template,
+            generated_on=when.date(),
+            letter=letter,
+            force=force,
+        )
+        return replace(result, tracing_disabled=True)
+    finally:
+        try:
+            memory.close()
+            store.close()
+            release_ollama(settings.ollama_base_url, settings.ollama_model)
+        finally:
+            _restore_tracing(previous_tracing)
 
 
 def run_in_worker[T](fn: Callable[[], T]) -> T:
