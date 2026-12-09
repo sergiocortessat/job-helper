@@ -1,4 +1,4 @@
-"""Comando de terminal: ejecuta el día, marca ofertas y las lista."""
+"""Comando de terminal: ejecuta el día, marca ofertas, las lista y olvida los datos viejos."""
 
 import argparse
 import sys
@@ -15,6 +15,7 @@ from job_helper.bootstrap import (
     SimilarOffersResult,
     check_environment,
     find_project_root,
+    forget_old_data,
     list_offers,
     mark_offer,
     reopen_offer,
@@ -26,6 +27,7 @@ from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
     error_markdown,
+    forget_markdown,
     mark_markdown,
     offers_markdown,
     reopen_markdown,
@@ -55,7 +57,7 @@ def _limit(value: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Crea el parser: sin subcomando ejecuta el día; `mark` y `list` usan el almacén de ofertas."""
+    """Crea el parser: sin subcomando ejecuta el día; `mark`, `list`, `similar` y `forget`."""
     plain = argparse.ArgumentParser(add_help=False)
     plain.add_argument(
         "--plain",
@@ -97,6 +99,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=SIMILAR_LIMIT_DEFAULT,
         help=f"cuántas ofertas lista, de {SIMILAR_LIMIT_MIN} a {SIMILAR_LIMIT_MAX} "
         f"(por defecto {SIMILAR_LIMIT_DEFAULT})",
+    )
+    forget = subparsers.add_parser(
+        "forget",
+        help="borra los datos de más de un año de data/",
+        parents=[plain],
+    )
+    forget.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="cuenta lo que borraría sin borrar nada",
     )
     return parser
 
@@ -150,6 +162,17 @@ def _similar(console: Console | None, root: Path, ref: str, limit: int) -> int:
     return 0
 
 
+def _forget(console: Console | None, root: Path, dry_run: bool) -> int:
+    """Olvida los datos viejos de `data/`, sin comprobar el entorno."""
+    try:
+        result = forget_old_data(root, dry_run=dry_run)
+    except JobHelperError as error:
+        _show(console, error_markdown(error))
+        return 1
+    _show(console, forget_markdown(result))
+    return 1 if result.failed else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Ejecuta el comando y devuelve el código de salida."""
     args = build_parser().parse_args(argv, namespace=argparse.Namespace(plain=False))
@@ -163,6 +186,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _list(console, root, args.state)
     if args.command == "similar":
         return _similar(console, root, args.ref, args.limit)
+    if args.command == "forget":
+        return _forget(console, root, args.dry_run)
 
     problems = check_environment(root)
     _show(console, checks_markdown(problems))

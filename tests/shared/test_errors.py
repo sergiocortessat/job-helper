@@ -4,6 +4,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 from job_helper.shared.errors import (
     BrowserUnavailableError,
     ConfigNotFoundError,
+    DataStoreError,
     ErrorDetail,
     InvalidCriteriaError,
     InvalidJobRefError,
@@ -250,3 +251,23 @@ def test_semantic_memory_error():
     assert result.__cause__ is cause
     assert result.details[0].field == "memory"
     assert "qdrant bloqueado" in str(result)
+
+
+def test_data_store_error_has_code_and_store_detail():
+    cause = OSError("permiso denegado")
+    try:
+        raise DataStoreError("runs.jsonl", "permiso denegado") from cause
+    except DataStoreError as error:
+        result = error
+
+    assert isinstance(result, JobHelperError)
+    assert result.kind == "UNAVAILABLE"
+    assert result.code == "DATA_STORE_UNAVAILABLE"
+    assert result.store == "runs.jsonl"
+    assert result.__cause__ is cause
+    assert [(d.field, d.message, d.value) for d in result.details] == [
+        ("store", "permiso denegado", "runs.jsonl")
+    ]
+    text = str(result)
+    assert "runs.jsonl" in text
+    assert "permiso denegado" in text

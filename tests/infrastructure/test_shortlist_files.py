@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -10,9 +11,13 @@ from job_helper.application.daily_result import (
     ScoreFailure,
     ShortlistEntry,
 )
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.messages import UNCITED_MARK
 from job_helper.application.offer_results import RelatedOffer
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
+from job_helper.shared.errors import DataStoreError
+
+CUTOFF = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
 
 SCORES = {
     "stack": 9.0,
@@ -250,3 +255,77 @@ def test_uncited_note_marked(tmp_path):
     assert f"encaja con FastAPI ({UNCITED_MARK})" in text
     assert f"nivel medio ({UNCITED_MARK})" not in text
     assert text.count(UNCITED_MARK) == 1
+
+
+def _shortlist(directory: Path, *names: str) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (directory / name).write_text("# Shortlist\n", encoding="utf-8")
+
+
+def test_forget_before_deletes_files_dated_before_the_cutoff_date(tmp_path):
+    _shortlist(tmp_path, "2026-10-31.md", "2026-12-02.md")
+
+    result = MarkdownShortlistWriter(tmp_path).forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1)
+    assert not (tmp_path / "2026-10-31.md").exists()
+    assert (tmp_path / "2026-12-02.md").exists()
+
+
+def test_forget_before_keeps_the_file_of_the_cutoff_day(tmp_path):
+    _shortlist(tmp_path, "2026-11-01.md")
+
+    result = MarkdownShortlistWriter(tmp_path).forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=0)
+    assert (tmp_path / "2026-11-01.md").exists()
+
+
+def test_forget_before_ignores_names_that_do_not_match(tmp_path):
+    _shortlist(tmp_path, "2026-10-31.md", "notas.md", "2026-13-40.md", "2026-01-01.txt")
+    (tmp_path / "2026-01-01.md").mkdir()
+
+    result = MarkdownShortlistWriter(tmp_path).forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1)
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "2026-01-01.md",
+        "2026-01-01.txt",
+        "2026-13-40.md",
+        "notas.md",
+    ]
+
+
+def test_forget_before_missing_directory_is_zero(tmp_path):
+    writer = MarkdownShortlistWriter(tmp_path / "shortlists")
+
+    assert writer.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0)
+
+
+def test_forget_before_dry_run_keeps_the_files(tmp_path):
+    _shortlist(tmp_path, "2026-10-31.md", "2026-10-30.md")
+    writer = MarkdownShortlistWriter(tmp_path)
+
+    dry = writer.forget_before(CUTOFF, dry_run=True)
+
+    assert dry == ForgetCount(affected=2)
+    assert len(list(tmp_path.iterdir())) == 2
+    assert writer.forget_before(CUTOFF, dry_run=False) == dry
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_forget_before_wraps_oserror_in_data_store_error(tmp_path, monkeypatch):
+    _shortlist(tmp_path, "2026-10-31.md")
+
+    def refuse(self, *args, **kwargs):
+        raise PermissionError("permiso denegado")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+
+    with pytest.raises(DataStoreError) as error:
+        MarkdownShortlistWriter(tmp_path).forget_before(CUTOFF, dry_run=False)
+
+    assert error.value.code == "DATA_STORE_UNAVAILABLE"
+    assert error.value.store == "shortlists"
+    assert isinstance(error.value.__cause__, PermissionError)

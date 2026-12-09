@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from job_helper.application.daily_result import SCORE_NAMES, DailyResult
+from job_helper.application.forget_result import ForgetResult
 from job_helper.application.messages import UNCITED_MARK, similar_line, warning_lines
 from job_helper.application.offer_results import (
     MarkResult,
@@ -224,6 +225,48 @@ def similar_markdown(result: SimilarOffersResult) -> str:
             "(esta búsqueda no lo aplica).",
         ]
     )
+    return "\n".join(lines)
+
+
+_STORE_LABELS: dict[str, str] = {
+    "offers": "Estado de ofertas",
+    "memory": "Memoria semántica",
+    "shortlists": "Shortlists",
+    "runs": "Registro de ejecuciones",
+}
+
+
+def forget_markdown(result: ForgetResult) -> str:
+    """Recuento por almacén de lo olvidado (o que se olvidaría) y la fecha de corte.
+
+    Solo lleva recuentos, nombres de almacén y códigos de fallo, nunca datos de ofertas.
+    """
+    cutoff = result.cutoff.strftime("%Y-%m-%d")
+    if result.dry_run:
+        lines = [f"## Simulación: se olvidaría lo anterior a {cutoff}", ""]
+        affected_header = "Se borrarían"
+    else:
+        lines = [f"## Olvidado lo anterior a {cutoff}", ""]
+        affected_header = "Borrados"
+    rows = []
+    for item in result.stores:
+        label = _STORE_LABELS.get(item.store, item.store)
+        if item.count is None:
+            rows.append([_cell(label), "—", "—", _cell(f"falló: {item.error_code}")])
+        else:
+            rows.append(
+                [_cell(label), str(item.count.affected), str(item.count.unreadable), "correcto"]
+            )
+    lines.extend(
+        _table(["Almacén", affected_header, "Conservados sin fecha legible", "Estado"], rows)
+    )
+    if result.failed:
+        lines.extend(["", "**Almacenes que fallaron:**", ""])
+        for item in result.failed:
+            label = _STORE_LABELS.get(item.store, item.store)
+            lines.append(
+                f"- {_cell(label)}: `{_cell(item.error_code)}`: {_cell(item.error_message)}"
+            )
     return "\n".join(lines)
 
 

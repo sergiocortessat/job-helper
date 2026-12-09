@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Protocol
 
 from job_helper.application.daily_result import DailyResult, SearchResult
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
 from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria, ResolvedSearch
@@ -55,6 +56,14 @@ class OfferStateStore(SeenStore, Protocol):
         """Todas las ofertas, o las de un estado, la más reciente primero."""
         ...
 
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las ofertas cuya fecha (`marked_at` o, si falta, `first_seen`) es anterior
+        a `cutoff` y, si `dry_run` es `False`, las borra. Las de fecha ilegible se conservan.
+
+        Lanza `DataStoreError` si falla el almacén.
+        """
+        ...
+
 
 class SemanticMemory(Protocol):
     """Memoria semántica de ofertas puntuadas. Todas las operaciones lanzan
@@ -98,6 +107,14 @@ class SemanticMemory(Protocol):
         """Libera los recursos de la memoria. Es idempotente y no lanza."""
         ...
 
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las memorias con `saved_at` anterior a `cutoff` y, si `dry_run` es `False`,
+        las borra con su historial. Las de fecha ilegible se conservan.
+
+        Lanza `SemanticMemoryError` si falla el almacén.
+        """
+        ...
+
 
 class JobSource(Protocol):
     """Fuente de ofertas de empleo."""
@@ -131,12 +148,28 @@ class ShortlistWriter(Protocol):
         """Escribe el resultado; la fecha y la hora salen de `result.run_at`."""
         ...
 
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las shortlists con fecha de nombre anterior al día de `cutoff` y, si
+        `dry_run` es `False`, las borra. Los nombres que no son una fecha no se tocan.
+
+        Lanza `DataStoreError` si falla el almacén.
+        """
+        ...
+
 
 class RunLog(Protocol):
     """Registro de ejecuciones: una entrada por ejecución."""
 
     def append(self, record: RunRecord) -> None:
         """Añade la ejecución al registro."""
+        ...
+
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las ejecuciones con `started_at` anterior a `cutoff` y, si `dry_run` es
+        `False`, las borra. Las líneas de fecha ilegible se conservan.
+
+        Lanza `DataStoreError` si falla el almacén.
+        """
         ...
 
 

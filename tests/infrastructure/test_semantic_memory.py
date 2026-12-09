@@ -1,10 +1,12 @@
 import os
+import sqlite3
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 
 from job_helper.application.daily_steps import similar_marked_offers
+from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
 from job_helper.domain.models import JobPosting
 from job_helper.infrastructure.semantic_memory import (
@@ -434,3 +436,258 @@ def test_similar_to_wraps_failures(tmp_path):
     client.error = RuntimeError("qdrant bloqueado")
     with pytest.raises(SemanticMemoryError, match="qdrant bloqueado"):
         make_memory(tmp_path, client).similar_to("1", limit=3)
+
+
+CUTOFF = datetime(2026, 1, 1, tzinfo=UTC)
+OLD = "2025-03-01T00:00:00+00:00"
+AT_CUTOFF = "2026-01-01T00:00:00+00:00"
+RECENT = "2026-06-01T00:00:00+00:00"
+HISTORY_SCHEMA = """
+CREATE TABLE history (
+    id           TEXT PRIMARY KEY,
+    memory_id    TEXT,
+    old_memory   TEXT,
+    new_memory   TEXT,
+    event        TEXT,
+    created_at   DATETIME,
+    updated_at   DATETIME,
+    is_deleted   INTEGER,
+    actor_id     TEXT,
+    role         TEXT
+)
+"""
+
+
+class FlakyDeleteClient(FakeClient):
+    """Borra bien hasta la llamada `fail_at` y en esa falla."""
+
+    def __init__(self, fail_at: int) -> None:
+        super().__init__()
+        self.fail_at = fail_at
+        self.deletes = 0
+
+    def delete(self, *args, **kwargs):
+        self.deletes += 1
+        self.calls.append(("delete", args, kwargs))
+        if self.deletes == self.fail_at:
+            raise RuntimeError("qdrant bloqueado")
+
+
+def stored_item(memory_id: str, saved_at: str | None) -> dict[str, Any]:
+    return {
+        "id": memory_id,
+        "memory": "Título\nEmpresa\ndescripción",
+        "metadata": {"job_id": memory_id, "state": "scored", "saved_at": saved_at},
+    }
+
+
+def make_history(path, memory_ids: list[str]) -> None:
+    """Crea `history.db` con el esquema de la tabla `history` de mem0ai 2.2.1."""
+    connection = sqlite3.connect(path)
+    try:
+        with connection:
+            connection.execute(HISTORY_SCHEMA)
+            connection.executemany(
+                "INSERT INTO history (id, memory_id, event) VALUES (?, ?, 'ADD')",
+                [(f"h-{number}", memory_id) for number, memory_id in enumerate(memory_ids)],
+            )
+    finally:
+        connection.close()
+
+
+def history_memory_ids(path) -> list[str]:
+    connection = sqlite3.connect(path)
+    try:
+        rows = connection.execute("SELECT memory_id FROM history ORDER BY id").fetchall()
+    finally:
+        connection.close()
+    return [row[0] for row in rows]
+
+
+def forgetting_memory(
+    tmp_path, client: FakeClient, history_ids: list[str] | None = None
+) -> tuple[Mem0SemanticMemory, Any]:
+    data_dir = tmp_path / "mem0"
+    data_dir.mkdir(exist_ok=True)
+    history = data_dir / "history.db"
+    if history_ids is not None:
+        make_history(history, history_ids)
+    memory = Mem0SemanticMemory(
+        data_dir, "http://localhost:11434", "llm", client_factory=lambda: client
+    )
+    return memory, history
+
+
+def test_forget_before_keeps_recent_memories(tmp_path):
+    client = FakeClient()
+    client.stored = [
+        stored_item("mem-old", OLD),
+        stored_item("mem-at-cutoff", AT_CUTOFF),
+        stored_item("mem-new", RECENT),
+    ]
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    result = memory.forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1, unreadable=0)
+    assert client.named("delete") == [(("mem-old",), {})]
+
+
+def test_forget_before_deletes_old_memories_by_id(tmp_path):
+    client = FakeClient()
+    client.stored = [
+        stored_item("mem-old-1", OLD),
+        stored_item("mem-old-2", OLD),
+        stored_item("mem-new-3", RECENT),
+        stored_item("mem-old-4", OLD),
+    ]
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    result = memory.forget_before(CUTOFF, dry_run=False)
+
+    ((_, kwargs),) = client.named("get_all")
+    assert kwargs == {"filters": {"user_id": USER_ID}, "top_k": 10_000}
+    assert client.named("delete") == [
+        (("mem-old-1",), {}),
+        (("mem-old-2",), {}),
+        (("mem-old-4",), {}),
+    ]
+    assert result == ForgetCount(affected=3, unreadable=0)
+
+
+def test_forget_before_dry_run_counts_without_deleting(tmp_path, monkeypatch):
+    client = FakeClient()
+    client.stored = [
+        stored_item("mem-old-1", OLD),
+        stored_item("mem-old-2", OLD),
+        stored_item("mem-new", RECENT),
+    ]
+    memory, history = forgetting_memory(tmp_path, client, ["mem-old-1", "mem-old-2", "mem-new"])
+
+    def opened(*args, **kwargs):
+        raise AssertionError("el simulacro no debe abrir history.db")
+
+    monkeypatch.setattr(sqlite3, "connect", opened)
+    result = memory.forget_before(CUTOFF, dry_run=True)
+
+    assert result == ForgetCount(affected=2, unreadable=0)
+    assert client.named("delete") == []
+    monkeypatch.undo()
+    assert history_memory_ids(history) == ["mem-old-1", "mem-old-2", "mem-new"]
+
+
+def test_forget_before_counts_memories_without_a_readable_saved_at(tmp_path):
+    client = FakeClient()
+    client.stored = [
+        stored_item("mem-old", OLD),
+        stored_item("mem-garbled", "no es fecha"),
+        stored_item("mem-no-date", None),
+        {"id": "mem-no-metadata", "memory": "x", "metadata": None},
+    ]
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    result = memory.forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1, unreadable=3)
+    assert client.named("delete") == [(("mem-old",), {})]
+
+
+def test_forget_before_purges_the_history_rows_of_deleted_memories(tmp_path):
+    client = FakeClient()
+    client.stored = [
+        stored_item("mem-old-1", OLD),
+        stored_item("mem-old-2", OLD),
+        stored_item("mem-new", RECENT),
+    ]
+    memory, history = forgetting_memory(
+        tmp_path, client, ["mem-old-1", "mem-old-1", "mem-old-2", "mem-new", "mem-other"]
+    )
+
+    memory.forget_before(CUTOFF, dry_run=False)
+
+    assert history_memory_ids(history) == ["mem-new", "mem-other"]
+
+
+def test_forget_before_without_history_db_does_not_fail(tmp_path):
+    client = FakeClient()
+    client.stored = [stored_item("mem-old", OLD)]
+    memory, history = forgetting_memory(tmp_path, client)
+
+    result = memory.forget_before(CUTOFF, dry_run=False)
+
+    assert result == ForgetCount(affected=1, unreadable=0)
+    assert not history.exists()
+
+
+def test_forget_before_on_an_empty_memory_is_zero(tmp_path):
+    client = FakeClient()
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    assert memory.forget_before(CUTOFF, dry_run=False) == ForgetCount(affected=0, unreadable=0)
+    assert client.named("delete") == []
+
+
+def test_forget_before_stops_at_the_first_failed_delete(tmp_path):
+    client = FlakyDeleteClient(fail_at=2)
+    client.stored = [
+        stored_item("mem-old-1", OLD),
+        stored_item("mem-old-2", OLD),
+        stored_item("mem-old-3", OLD),
+        stored_item("mem-new", RECENT),
+    ]
+    memory, history = forgetting_memory(
+        tmp_path, client, ["mem-old-1", "mem-old-2", "mem-old-3", "mem-new"]
+    )
+
+    with pytest.raises(SemanticMemoryError) as info:
+        memory.forget_before(CUTOFF, dry_run=False)
+
+    assert isinstance(info.value.__cause__, RuntimeError)
+    assert [args for name, args, _ in client.calls if name == "delete"] == [
+        ("mem-old-1",),
+        ("mem-old-2",),
+    ]
+    assert history_memory_ids(history) == ["mem-old-2", "mem-old-3", "mem-new"]
+
+
+def test_forget_before_fails_when_the_listing_reaches_the_ceiling(tmp_path):
+    client = FakeClient()
+    client.stored = [stored_item(f"mem-{number}", OLD) for number in range(10_000)]
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    with pytest.raises(SemanticMemoryError, match="10000"):
+        memory.forget_before(CUTOFF, dry_run=False)
+    assert client.named("delete") == []
+
+
+def test_forget_before_wraps_a_listing_failure(tmp_path):
+    client = FakeClient()
+    client.error = RuntimeError("qdrant bloqueado")
+    memory, _ = forgetting_memory(tmp_path, client)
+
+    with pytest.raises(SemanticMemoryError, match="qdrant bloqueado") as info:
+        memory.forget_before(CUTOFF, dry_run=False)
+    assert isinstance(info.value.__cause__, RuntimeError)
+
+
+def test_forget_before_wraps_a_client_creation_failure(tmp_path):
+    def broken() -> Any:
+        raise OSError("no abre")
+
+    memory = Mem0SemanticMemory(tmp_path, "http://x", "llm", client_factory=broken)
+    with pytest.raises(SemanticMemoryError) as info:
+        memory.forget_before(CUTOFF, dry_run=False)
+    assert isinstance(info.value.__cause__, OSError)
+
+
+def test_forget_before_wraps_a_history_failure(tmp_path):
+    client = FakeClient()
+    client.stored = [stored_item("mem-old", OLD)]
+    memory, history = forgetting_memory(tmp_path, client)
+    history.write_bytes(b"no es una base SQLite")
+
+    with pytest.raises(SemanticMemoryError) as info:
+        memory.forget_before(CUTOFF, dry_run=False)
+
+    assert isinstance(info.value.__cause__, sqlite3.Error)
+    assert client.named("delete") == [(("mem-old",), {})]

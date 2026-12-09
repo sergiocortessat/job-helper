@@ -10,6 +10,7 @@ import pytest
 
 from job_helper import cli
 from job_helper.application.daily_result import DailyResult, Discard, ShortlistEntry
+from job_helper.application.forget_result import ForgetCount, ForgetResult, StoreForget
 from job_helper.application.offer_results import (
     MarkResult,
     OfferSummary,
@@ -21,6 +22,7 @@ from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
     error_markdown,
+    forget_markdown,
     mark_markdown,
     offers_markdown,
     reopen_markdown,
@@ -28,6 +30,7 @@ from job_helper.presentation.shortlist_view import (
     similar_markdown,
 )
 from job_helper.shared.errors import (
+    DataStoreError,
     ErrorDetail,
     InvalidJobRefError,
     InvalidScoreError,
@@ -968,3 +971,134 @@ def test_help_of_each_command_mentions_plain(
 
     assert raised.value.code == 0
     assert "--plain" in capsys.readouterr().out
+
+
+# --- forget ---
+
+FORGET_CUTOFF = datetime(2025, 12, 8, 9, 0, tzinfo=UTC)
+
+
+def _forget_result(*, dry_run: bool = False, failed: bool = False) -> ForgetResult:
+    if failed:
+        runs = StoreForget("runs", None, "DATA_STORE_UNAVAILABLE", "OSError: disco lleno")
+    else:
+        runs = StoreForget("runs", ForgetCount(affected=4))
+    stores = (
+        StoreForget("offers", ForgetCount(affected=3)),
+        StoreForget("memory", ForgetCount(affected=2, unreadable=1)),
+        StoreForget("shortlists", ForgetCount(affected=1)),
+        runs,
+    )
+    return ForgetResult(FORGET_CUTOFF, dry_run, stores)
+
+
+def _install_forget(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    result: ForgetResult | None = None,
+    error: Exception | None = None,
+) -> list[tuple[Path, bool]]:
+    """Sustituye la raíz y `forget_old_data`; el chequeo de entorno y el día fallan si se llaman."""
+    calls: list[tuple[Path, bool]] = []
+
+    def must_not_call(*args: object) -> None:
+        raise AssertionError("no debe llamarse")
+
+    def fake_forget(root_arg: Path, *, dry_run: bool = False) -> ForgetResult:
+        calls.append((root_arg, dry_run))
+        if error is not None:
+            raise error
+        return result if result is not None else _forget_result(dry_run=dry_run)
+
+    monkeypatch.setattr(cli, "find_project_root", lambda: ROOT)
+    monkeypatch.setattr(cli, "check_environment", must_not_call)
+    monkeypatch.setattr(cli, "run_daily", must_not_call)
+    monkeypatch.setattr(cli, "forget_old_data", fake_forget)
+    return calls
+
+
+def test_forget_exits_0_and_shows_the_result(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _forget_result()
+    calls = _install_forget(monkeypatch, result=result)
+
+    assert cli.main(["forget"]) == 0
+
+    assert calls == [(ROOT, False)]
+    assert capsys.readouterr().out == _plain(forget_markdown(result))
+
+
+def test_forget_passes_dry_run_to_bootstrap(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install_forget(monkeypatch)
+
+    assert cli.main(["forget", "--dry-run"]) == 0
+    assert cli.main(["forget"]) == 0
+
+    assert calls == [(ROOT, True), (ROOT, False)]
+
+
+def test_forget_dry_run_shows_simulation_title(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_forget(monkeypatch)
+
+    assert cli.main(["forget", "--dry-run"]) == 0
+
+    assert "## Simulación: se olvidaría lo anterior a 2025-12-08" in capsys.readouterr().out
+
+
+def test_forget_plain_works_before_and_after_the_subcommand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = _forget_result()
+    _install_forget(monkeypatch, result=result)
+    expected = _plain(forget_markdown(result))
+
+    for argv in (["--plain", "forget"], ["forget", "--plain"]):
+        output = TerminalOutput()
+        monkeypatch.setattr(sys, "stdout", output)
+
+        assert cli.main(argv) == 0
+
+        assert output.getvalue() == expected
+        assert "**" not in output.getvalue()
+
+
+def test_forget_exits_1_when_a_store_fails(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _forget_result(failed=True)
+    _install_forget(monkeypatch, result=result)
+
+    assert cli.main(["forget"]) == 1
+
+    out = capsys.readouterr().out
+    assert "DATA_STORE_UNAVAILABLE" in out
+    assert "| 3 |" in out
+    assert out == _plain(forget_markdown(result))
+
+
+def test_forget_job_helper_error_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_forget(monkeypatch, error=DataStoreError("offers", "OperationalError: bloqueado"))
+
+    assert cli.main(["forget"]) == 1
+
+    out = capsys.readouterr().out
+    assert "DATA_STORE_UNAVAILABLE" in out
+    assert "Traceback" not in out
+
+
+def test_forget_unknown_argument_exits_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_forget(monkeypatch)
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["forget", "--keep-days", "30"])
+
+    assert exit_info.value.code == 2
+    assert calls == []
+    assert "--keep-days" in capsys.readouterr().err

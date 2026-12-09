@@ -8,6 +8,7 @@ from job_helper.application.daily_result import (
     ScoreFailure,
     ShortlistEntry,
 )
+from job_helper.application.forget_result import ForgetCount, ForgetResult, StoreForget
 from job_helper.application.messages import UNCITED_MARK
 from job_helper.application.offer_results import (
     MarkResult,
@@ -20,6 +21,7 @@ from job_helper.presentation.shortlist_view import (
     checks_markdown,
     discards_markdown,
     error_markdown,
+    forget_markdown,
     mark_markdown,
     offers_markdown,
     reopen_markdown,
@@ -435,3 +437,67 @@ def test_uncited_note_marked() -> None:
     assert f"- stack: motivo 1 ({UNCITED_MARK})" in text
     assert f"- seniority: motivo 2 ({UNCITED_MARK})" not in text
     assert "- seniority: motivo 2" in text
+
+
+FORGET_CUTOFF = datetime(2025, 12, 8, 9, 0, tzinfo=UTC)
+
+
+def _forget_result(*, dry_run: bool = False, failed: bool = False) -> ForgetResult:
+    runs: StoreForget
+    if failed:
+        runs = StoreForget("runs", None, "DATA_STORE_UNAVAILABLE", "OSError: disco lleno")
+    else:
+        runs = StoreForget("runs", ForgetCount(affected=4, unreadable=1))
+    stores = (
+        StoreForget("offers", ForgetCount(affected=3, unreadable=2)),
+        StoreForget("memory", ForgetCount(affected=2)),
+        StoreForget("shortlists", ForgetCount(affected=1)),
+        runs,
+    )
+    return ForgetResult(FORGET_CUTOFF, dry_run, stores)
+
+
+def test_forget_markdown_dry_run_and_real_titles_differ() -> None:
+    dry = forget_markdown(_forget_result(dry_run=True))
+    real = forget_markdown(_forget_result())
+
+    assert dry.startswith("## Simulación: se olvidaría lo anterior a 2025-12-08")
+    assert "| Almacén | Se borrarían |" in dry
+    assert real.startswith("## Olvidado lo anterior a 2025-12-08")
+    assert "| Almacén | Borrados |" in real
+    assert "Simulación" not in real
+    assert dry != real
+
+
+def test_forget_markdown_one_row_per_store_in_order() -> None:
+    text = forget_markdown(_forget_result())
+
+    # La primera fila es la cabecera y la segunda, el separador de la tabla.
+    rows = [line for line in text.splitlines() if line.startswith("| ")][2:]
+    assert len(rows) == 4
+    assert rows[0].startswith("| Estado de ofertas |")
+    assert rows[1].startswith("| Memoria semántica |")
+    assert rows[2].startswith("| Shortlists |")
+    assert rows[3].startswith("| Registro de ejecuciones |")
+    assert "| 3 | 2 | correcto |" in rows[0]
+    assert "| 4 | 1 | correcto |" in rows[3]
+
+
+def test_forget_markdown_lists_failed_store_with_its_code() -> None:
+    text = forget_markdown(_forget_result(failed=True))
+
+    assert "falló: DATA_STORE_UNAVAILABLE" in text
+    assert "**Almacenes que fallaron:**" in text
+    assert "- Registro de ejecuciones: `DATA_STORE_UNAVAILABLE`: OSError: disco lleno" in text
+    assert "| 3 | 2 | correcto |" in text
+
+
+def test_forget_markdown_without_failures_has_no_failure_list() -> None:
+    assert "Almacenes que fallaron" not in forget_markdown(_forget_result())
+
+
+def test_forget_markdown_has_no_offer_data() -> None:
+    text = forget_markdown(_forget_result(failed=True))
+
+    for personal in ("Python Dev", "Acme", "https://", "j1", "job_id"):
+        assert personal not in text

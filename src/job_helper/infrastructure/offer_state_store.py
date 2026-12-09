@@ -2,13 +2,18 @@
 
 import os
 import sqlite3
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from langgraph.store.base import Item
 from langgraph.store.sqlite import SqliteStore
 
+from job_helper.application.forget_result import ForgetCount
 from job_helper.domain.models import OfferRecord, OfferState
+from job_helper.shared.dates import is_before, parse_moment
+from job_helper.shared.errors import DataStoreError
 
 NAMESPACE = ("offer_state",)
 _PAGE_SIZE = 100
@@ -88,17 +93,39 @@ class OfferStateStoreAdapter:
 
     def list_offers(self, state: OfferState | None = None) -> list[OfferRecord]:
         """Todas las ofertas, o las de un estado, la más reciente primero."""
-        records: list[OfferRecord] = []
-        offset = 0
-        while True:
-            page = self._store.search(NAMESPACE, limit=_PAGE_SIZE, offset=offset)
-            records.extend(_from_value(item.key, item.value) for item in page)
-            if len(page) < _PAGE_SIZE:
-                break
-            offset += _PAGE_SIZE
+        records = [_from_value(item.key, item.value) for item in self._items()]
         if state is not None:
             records = [r for r in records if r.state == state]
         return sorted(records, key=lambda r: r.marked_at or r.first_seen, reverse=True)
+
+    def forget_before(self, cutoff: datetime, *, dry_run: bool) -> ForgetCount:
+        """Cuenta las ofertas cuya fecha (`marked_at` o, si falta, `first_seen`) es anterior
+        a `cutoff` y, si `dry_run` es `False`, las borra. Las de fecha ilegible se conservan.
+        """
+        old_keys: list[str] = []
+        unreadable = 0
+        try:
+            for item in self._items():
+                moment = parse_moment(item.value.get("marked_at") or item.value.get("first_seen"))
+                if moment is None:
+                    unreadable += 1
+                elif is_before(moment, cutoff):
+                    old_keys.append(item.key)
+            if not dry_run:
+                for key in old_keys:
+                    self._store.delete(NAMESPACE, key)
+        except (sqlite3.Error, OSError) as exc:
+            raise DataStoreError("offers", f"{type(exc).__name__}: {exc}") from exc
+        return ForgetCount(affected=len(old_keys), unreadable=unreadable)
+
+    def _items(self) -> Iterator[Item]:
+        offset = 0
+        while True:
+            page = self._store.search(NAMESPACE, limit=_PAGE_SIZE, offset=offset)
+            yield from page
+            if len(page) < _PAGE_SIZE:
+                break
+            offset += _PAGE_SIZE
 
     def _put(self, record: OfferRecord) -> None:
         self._store.put(NAMESPACE, record.job_id, _to_value(record))

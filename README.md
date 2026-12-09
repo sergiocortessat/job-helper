@@ -100,7 +100,7 @@ Con Ollama, `.env`, `config/` y el Chrome con la sesión de LinkedIn listos:
 uv run job-helper
 ```
 
-También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list` y `similar`, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
+También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar` y `forget`, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
 
 ## Cuando algo falla
 
