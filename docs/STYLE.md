@@ -27,5 +27,5 @@ Las reglas de estilo del código y de la documentación. Dónde va cada archivo 
 ## Documentación
 
 - Prosa directa: empieza por lo que el texto afirma y evita las muletillas.
-- Un hecho, un documento: lo demás enlaza.
+- Un hecho vive en un solo sitio; lo demás enlaza. Contratos (códigos de salida, campos, columnas, errores) en tablas; contexto de una a dos frases por sección. Un comando o subcomando se explica una vez: la otra interface es una línea que nombra su notebook o su comando.
 - `README.md`, `docs/` y `AGENTS.md` no citan issues ni pull requests.

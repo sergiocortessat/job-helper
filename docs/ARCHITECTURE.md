@@ -21,9 +21,9 @@ tests/
 | Rol | Ruta o glob | Notas |
 | --- | --- | --- |
 | Presentación | `notebooks/`, `src/job_helper/presentation/` | Los seis notebooks (`daily.ipynb` y uno por subcomando) tienen celdas delgadas: importan solo `bootstrap`, `presentation` y `shared.errors`, y llaman a `bootstrap` y a `presentation`. `shortlist_view` convierte en markdown los resultados, los avisos y los errores (código, mensaje y detalles, sin traza), `tailor_view` lista los ficheros escritos o conservados, el día de generación y el aviso de trazas, y `job_ref` lee la referencia de una oferta (id o URL de LinkedIn). Los errores de `tailor` los muestra `error_markdown` de `shortlist_view`. No contiene reglas de negocio ni importa `domain` ni `infrastructure`: lo que necesita del dominio lo toma de `application`. |
-| Aplicación | `src/job_helper/application/` | Casos de uso y puertos. `ports` define los puertos; `mark_offer`, `reopen_offer`, `list_offers`, `find_similar_offers`, `forget_old_data` y `tailor_documents` son los casos de uso, una función por archivo; `candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome` reúnen las reglas del día por sub-tema; `daily_result`, `run_record`, `offer_results`, `forget_result` y `tailor_result` son los resultados, dataclasses congeladas sin entidades de dominio (los borradores del modelo viven en `domain/documents/drafts`), y `messages` reúne los textos que comparten la vista y el escritor de la shortlist. `forget_old_data` recorre cinco almacenes de `data/`: `offers`, `memory`, `shortlists`, `runs` y `tailored`. `RunRecord` es la línea de `data/runs.jsonl` y `build_run_record` la construye a partir del resultado del día; sus campos están en [USAGE.md](USAGE.md#registro-de-ejecuciones). No contiene persistencia, Playwright ni protocolo. |
+| Aplicación | `src/job_helper/application/` | Casos de uso y puertos. `ports` define los puertos; `mark_offer`, `reopen_offer`, `list_offers`, `find_similar_offers`, `forget_old_data` y `tailor_documents` son los casos de uso; `candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome` reúnen las reglas del día por sub-tema; `daily_result`, `run_record`, `offer_results`, `forget_result` y `tailor_result` son los resultados, dataclasses congeladas sin entidades de dominio (los borradores del modelo viven en `domain/documents/drafts`), y `messages` reúne los textos que comparten la vista y el escritor de la shortlist. `forget_old_data` recorre cinco almacenes de `data/`: `offers`, `memory`, `shortlists`, `runs` y `tailored`. `RunRecord` es la línea de `data/runs.jsonl` y `build_run_record` la construye a partir del resultado del día; sus campos están en [USAGE.md](USAGE.md#registro-de-ejecuciones). No contiene persistencia, Playwright ni protocolo. |
 | Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio, sin entrada/salida: `models` (oferta, notas, `OfferState`, `OfferRecord`), `criteria` (esquema de `criteria.yaml` y resolución de las búsquedas), `languages` y `workplace` (vocabularios), `exclusions` (reglas de descarte), `evidence` (verificación de las citas del modelo), `rubric` (total ponderado y ranking de las cinco notas) y `documents/` (maestro del CV y comprobación de ids, borradores del modelo y relleno de las plantillas de los documentos adaptados). Usa Pydantic (ver R-DOM-01). |
-| Infraestructura | `src/job_helper/infrastructure/` | Implementa los puertos y es la única capa que habla con lo externo: `config_files` lee `config/` (criterios, perfil, maestro del CV y las dos plantillas); `linkedin/` implementa `JobSource` con Playwright; `ollama_scorer` implementa `Scorer` con `ChatOllama` y comprueba y descarga Ollama; `ollama_tailor` implementa `TailorModel` con dos chats de `with_structured_output`; `daily_graph` orquesta el día con LangGraph; `run_files`, `shortlist_files`, `offer_state_store` y `tailored_files` implementan los puertos de `data/` (registro y bloqueo de ejecuciones, shortlists, estado de las ofertas y documentos adaptados); `semantic_memory` implementa `SemanticMemory`, incluida `load_text`. Ver «Adaptador de LinkedIn», «Grafo del día» y «Memoria semántica». No contiene reglas de negocio. |
+| Infraestructura | `src/job_helper/infrastructure/` | Implementa los puertos y es la única capa que habla con lo externo: `config_files` lee `config/` (criterios, perfil, maestro del CV y las dos plantillas); `linkedin/` implementa `JobSource` con Playwright; `ollama_scorer` implementa `Scorer` con `ChatOllama` y comprueba y descarga Ollama; `ollama_tailor` implementa `TailorModel` con dos chats de `with_structured_output`; `daily_graph` orquesta el día con LangGraph; `run_files`, `shortlist_files`, `offer_state_store` y `tailored_files` implementan los puertos de `data/` (registro y bloqueo de ejecuciones, shortlists, estado de las ofertas y documentos adaptados); `semantic_memory` implementa `SemanticMemory`, incluida `load_text`. Ver «Adaptador de LinkedIn», «Grafo del día» y «Memoria semántica». |
 | Shared | `src/job_helper/shared/` | Piezas genéricas: `text`, `dates`, `linkedin_urls` (ver R-SHR-02), `escaping` (escapado para LaTeX y Markdown) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
 | Platform | No hay | La raíz de composición lee la configuración del entorno (`.env`) con `load_settings` y la entrega a las piezas que la necesitan. |
 | Raíz de composición | `src/job_helper/bootstrap.py` | Crea las dependencias concretas, las conecta y cierra los almacenes al terminar. Comprueba el entorno (`check_environment`), ejecuta el día (`run_daily`, con Playwright y el grafo en un hilo aparte para no chocar con el bucle asyncio de Jupyter) y ofrece una función por subcomando; `run_tailor` apaga las trazas durante la generación y las restaura al terminar, y `forget_old_data` inyecta los cinco almacenes de `data/`. Define `MarkAction` y reexporta `OfferState` y los tipos de resultado que usa `cli.py`, para que `cli.py` y los notebooks no importen `application` ni `domain`; lo que a un notebook le falte, se reexporta desde aquí. |
@@ -63,14 +63,14 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 ## Módulos
 
-- Cómo se reconoce un módulo: el proyecto no tiene módulos. Cada capa es una carpeta directa de `src/job_helper/`.
-- API pública: sin módulos, cada fichero importa del submódulo de `application/` que necesita. El `__init__.py` de `application` no exporta nada.
+- Cómo se reconoce un módulo: no hay; cada capa es una carpeta directa de `src/job_helper/` (ver la intro del mapa).
+- API pública: cada fichero importa del submódulo de `application/` que necesita. El `__init__.py` de `application` no exporta nada.
 
 ## Framework
 
 | Ruta impuesta | Rol | Restricción |
 | --- | --- | --- |
-| `notebooks/*.ipynb` | Presentación | Celdas delgadas: sin reglas de negocio ni acceso directo a infraestructura. |
+| `notebooks/*.ipynb` | Presentación | Celdas delgadas, como define la fila de Presentación. |
 | `src/job_helper/` | Paquete instalable con uv | Layout `src/` que exige `pyproject.toml`. |
 | `src/job_helper/__main__.py` | Entrada de `python -m job_helper` | Delgado: llama a `cli.main` y sale con su código. |
 | `[project.scripts]` en `pyproject.toml` | Script `job-helper` (`job_helper.cli:main`) | Lo instala `uv sync`; el nombre `main` lo imponen las dos entradas (R-EST-08). |
@@ -117,6 +117,8 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `OfferTextNotFoundError` | `NOT_FOUND` | `OFFER_TEXT_NOT_FOUND` | `tailor_documents` cuando `load_text` da `None` o texto vacío; no se llama al modelo ni se escriben ficheros. El detalle `job_id` nombra la oferta. |
 | `InvalidTailorResponseError` | `UNEXPECTED` | `INVALID_TAILOR_RESPONSE` | El caso de uso ante ids ajenos al maestro o marcadores sin rellenar, y `ollama_tailor` ante una respuesta que no cumple el esquema. No se escribe ningún fichero; la causa va encadenada. |
 
+Qué hacer ante cada código está en [USAGE.md](USAGE.md#errores).
+
 - `kind` además de VALIDATION y NOT_FOUND (usado por `ConfigNotFoundError` y `OfferTextNotFoundError`): `UNAVAILABLE`, `UNAUTHENTICATED`, `LIMIT` y `UNEXPECTED`.
 - Qué se hace fuera del dominio (protocolo, logs, trazabilidad): los notebooks y el comando `job-helper` muestran el código, el mensaje y los detalles con `error_markdown`, sin traza ni secretos ni datos de sesión. El comando sale después con 1; `mark`, `list`, `similar`, `forget` y `tailor` hacen lo mismo con sus errores.
 
@@ -142,7 +144,7 @@ Los orígenes de los contratos 2 y 3 llevan comodín (`*.domain`, `*.presentatio
 - R-SHR-01: `shared` no importa ninguna otra capa del paquete.
 - R-PRE-04: `presentation` no importa `infrastructure` (capas) ni `domain` (contrato 3).
 
-R-EST-02 no aplica: el proyecto no tiene módulos (ver R-EST-07 en «Excepciones y decisiones»). R-SHR-02 (shared sin negocio ni entrada/salida) se revisa a mano.
+R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»). R-SHR-02 (shared sin negocio ni entrada/salida) se revisa a mano.
 
 ## Excepciones y decisiones
 

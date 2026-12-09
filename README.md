@@ -1,6 +1,6 @@
 # job-helper
 
-Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde los notebooks de `notebooks/` (`daily.ipynb` para el día y uno por subcomando) o desde la terminal con el comando `job-helper`.
+Shortlist diaria de ofertas de LinkedIn, local y con coste cero: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto con un modelo de Ollama en tu máquina según tu perfil y deja el top del día en un fichero markdown. Se lanza desde los notebooks de `notebooks/` o desde la terminal con el comando `job-helper`.
 
 ## Requisitos
 
@@ -94,13 +94,7 @@ Pon la interfaz de LinkedIn en inglés. El adaptador localiza la caja de búsque
 
 ## Lanzar el día
 
-Con Ollama, `.env`, `config/` y el Chrome con la sesión de LinkedIn listos:
-
-```bash
-uv run job-helper
-```
-
-También puedes ejecutar las tres celdas de `notebooks/daily.ipynb` con `uv run jupyter lab notebooks/daily.ipynb`. El resultado se añade a `data/shortlists/AAAA-MM-DD.md`. Los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` tienen su notebook en `notebooks/` (`mark.ipynb`, `list.ipynb`, `similar.ipynb`, `forget.ipynb` y `tailor.ipynb`). Qué celdas y variables tiene cada uno, los códigos de salida y el detalle de lo que guarda cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md).
+Con la puesta en marcha hecha, el día y los subcomandos se lanzan desde la terminal o desde los notebooks de `notebooks/`. Cómo se lanza cada tarea, qué celdas y variables edita cada notebook, los códigos de salida y qué deja cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md); la lista de comandos, en [`docs/COMMANDS.md`](docs/COMMANDS.md#ejecutar).
 
 ## Cuando algo falla
 
@@ -126,4 +120,4 @@ Todos los códigos, con su causa, están en [`docs/USAGE.md`](docs/USAGE.md#erro
 
 ## Desarrollo con agentes
 
-Los agentes de IA trabajan con las reglas de [`AGENTS.md`](AGENTS.md). El flujo de entrega viene de un paquete de APM (`venturars/delivery-workflow`, declarado en `apm.yml`): `apm install` deja sus skills y agentes en el repositorio, y `/delivery-workflow` lleva una tarea desde la issue hasta la pull request. El proyecto usa simple mode: una persona trabaja en `staging`, una tarea cada vez, y la pull request va de `staging` a `main`, sin draft; la fusiona la persona con merge commit. Los comandos de calidad están en [`docs/COMMANDS.md`](docs/COMMANDS.md#calidad).
+Los agentes de IA trabajan con las reglas de [`AGENTS.md`](AGENTS.md). El flujo de entrega viene de un paquete de APM (`venturars/delivery-workflow`, declarado en `apm.yml`): `apm install` deja sus skills y agentes en el repositorio, y `/delivery-workflow` lleva una tarea desde la issue hasta la pull request. El flujo de trabajo, simple mode, lo fija [AGENTS.md](AGENTS.md#cómo-se-trabaja): una tarea cada vez en `staging`. Los comandos de calidad están en [`docs/COMMANDS.md`](docs/COMMANDS.md#calidad).
