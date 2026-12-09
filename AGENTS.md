@@ -22,7 +22,7 @@ Los agentes ejecutan estos:
 - `uv run pytest`
 - `uv run lint-imports`
 
-El día (`uv run job-helper`), el notebook, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona: usan su sesión de LinkedIn y sus datos de `data/`. Están en [docs/COMMANDS.md](docs/COMMANDS.md).
+El día (`uv run job-helper`), los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona: usan su sesión de LinkedIn y sus datos de `data/`. Están en [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Cómo se trabaja
 
