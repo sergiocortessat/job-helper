@@ -118,6 +118,28 @@ def test_readme_documents_default_model():
     assert "llama3.2" not in readme
 
 
+ONE_HOME_RULE = (
+    "Un hecho vive en un solo sitio; lo demás enlaza. "
+    "Contratos (códigos de salida, campos, columnas, errores) en tablas; "
+    "contexto de una a dos frases por sección. "
+    "Un comando o subcomando se explica una vez: la otra interface es una línea "
+    "que nombra su notebook o su comando."
+)
+
+
+def style_documentation_section() -> str:
+    text = (ROOT / "docs" / "STYLE.md").read_text(encoding="utf-8")
+    start = re.search(r"^## Documentación$", text, flags=re.MULTILINE)
+    assert start is not None, "falta «## Documentación» en docs/STYLE.md"
+    rest = text[start.end() :]
+    end = re.search(r"^## ", rest, flags=re.MULTILINE)
+    return rest if end is None else rest[: end.start()]
+
+
+def test_style_docs_one_home_rule():
+    assert ONE_HOME_RULE in style_documentation_section()
+
+
 def test_no_playwright_browser_launch():
     sources = [
         path

@@ -44,7 +44,7 @@ El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los 
 | `uv run jupyter lab notebooks/forget.ipynb` | Abre el notebook de `forget`: cuenta lo que borraría y borra solo con `confirmar = True`. |
 | `uv run jupyter lab notebooks/tailor.ipynb` | Abre el notebook de `tailor`. |
 
-`--plain` imprime el markdown sin formato. Los códigos de salida y las salidas de cada subcomando están en [USAGE.md](USAGE.md).
+`--plain` imprime el markdown sin formato (ver [«Dos interfaces»](USAGE.md#dos-interfaces)); los códigos de salida y las salidas de cada subcomando están en [USAGE.md](USAGE.md).
 
 ## Calidad
 
