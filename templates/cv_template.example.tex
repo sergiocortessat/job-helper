@@ -1,0 +1,127 @@
+% Plantilla del CV que rellena `job-helper tailor` (persona ficticia de ejemplo).
+% Copia este fichero a config/cv_template.tex y sustituye los datos por los
+% tuyos. Los marcadores entre dobles porcentajes van solos en su línea: una
+% sección que queda vacía se omite con su título, y el resto del fichero se
+% conserva tal cual.
+
+\documentclass[10pt,letterpaper]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{microtype}
+
+% ---------- Colors ----------
+\definecolor{primary}{HTML}{111827}
+\definecolor{accent}{HTML}{2563EB}
+\definecolor{muted}{HTML}{4B5563}
+
+% ---------- Formatting ----------
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+\hypersetup{
+    colorlinks=true,
+    urlcolor=accent,
+    linkcolor=accent
+}
+
+\titleformat{\section}
+  {\large\bfseries\color{primary}}
+  {}{0em}{}[\titlerule]
+
+\titlespacing{\section}{0pt}{9pt}{5pt}
+
+\setlist[itemize]{
+    leftmargin=14pt,
+    itemsep=2pt,
+    topsep=2pt,
+    parsep=0pt
+}
+
+\newcommand{\role}[4]{
+    \textbf{#1} \hfill \textcolor{muted}{#2}\\
+    \textit{#3} \hfill \textit{\textcolor{muted}{#4}}\\[-2pt]
+}
+
+\begin{document}
+
+% =========================================================
+% HEADER
+% =========================================================
+
+\begin{center}
+    {\LARGE \textbf{\color{primary} Irene Valdecasas Mur}}\\[4pt]
+
+    {\large \textbf{Backend Developer}}\\[6pt]
+
+    \href{mailto:irene.valdecasas@example.com}{irene.valdecasas@example.com}
+    \quad | \quad
+    +34 600 000 000
+    \quad | \quad
+    \href{https://www.linkedin.com/in/irene-valdecasas/}{LinkedIn}
+    \quad | \quad
+    \href{https://irene-valdecasas.example.com}{Portfolio}
+    \quad | \quad
+    \href{https://github.com/irene-valdecasas}{GitHub}
+    \\[4pt]
+
+    \textcolor{muted}{
+        Remote
+        \quad | \quad
+        B2B or Permanent
+        \quad | \quad
+        Spanish and English
+    }
+\end{center}
+
+% =========================================================
+% SUMMARY
+% =========================================================
+
+\section*{Professional Summary}
+
+%%SUMMARY%%
+
+% =========================================================
+% TECHNICAL SKILLS
+% =========================================================
+
+\section*{Technical Skills}
+
+%%TECHNICAL_SKILLS%%
+
+% =========================================================
+% SELECTED PROJECTS
+% =========================================================
+
+\section*{Selected Projects}
+
+%%PROJECTS%%
+
+% =========================================================
+% PROFESSIONAL EXPERIENCE
+% =========================================================
+
+\section*{Professional Experience}
+
+%%EXPERIENCE%%
+
+% =========================================================
+% EDUCATION
+% =========================================================
+
+\section*{Education}
+
+\textbf{Bachelor's Degree in Computer Engineering}
+\hfill \textcolor{muted}{2016 -- 2020}\\
+Universitat de València
+\hfill \textit{Magna Cum Laude}
+
+\end{document}

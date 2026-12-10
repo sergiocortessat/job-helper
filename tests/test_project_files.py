@@ -26,6 +26,9 @@ SHARED_PATHS = [
     ".env.example",
     "templates/profile.example.md",
     "templates/criteria.example.yaml",
+    "templates/master_cv.example.md",
+    "templates/cv_template.example.tex",
+    "templates/cover_letter_template.example.md",
 ]
 
 PLAYWRIGHT_LAUNCH = re.compile(r"\.\s*(launch|launch_persistent_context)\s*\(")
