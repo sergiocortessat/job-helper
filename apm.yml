@@ -11,7 +11,7 @@ targets:
   - opencode
 dependencies:
   apm:
-    - venturars/delivery-workflow#v3.3.0
+    - venturars/delivery-workflow
   mcp: []
 includes: auto
 scripts: {}
