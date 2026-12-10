@@ -63,15 +63,18 @@ Si una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejempl
 
 > **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`. `job-helper tailor` apaga las trazas durante su ejecución y lo avisa: nada del CV maestro, la carta ni la oferta sale a LangSmith, y al terminar la variable vuelve a su valor anterior.
 
-### 4. Perfil y criterios
+### 4. Perfil, criterios y documentos
 
 ```bash
 mkdir -p config
 cp templates/profile.example.md config/profile.md
 cp templates/criteria.example.yaml config/criteria.yaml
+cp templates/master_cv.example.md config/master_cv.md
+cp templates/cv_template.example.tex config/cv_template.tex
+cp templates/cover_letter_template.example.md config/cover_letter_template.md
 ```
 
-Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/profile.md`, `config/criteria.yaml` y `data/` no van a git. Qué significa cada clave de `criteria.yaml` está en [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+Sustituye el contenido por tu perfil y tus criterios de búsqueda. Los tres últimos ficheros solo los usa `job-helper tailor` para adaptar el CV y la carta a una oferta (ver [`docs/USAGE.md`](docs/USAGE.md#adaptar-documentos-a-una-oferta)): si no vas a usarlo, puedes saltártelos. `config/` y `data/` no van a git. Qué significa cada fichero está en [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
 ### 5. Chrome y sesión de LinkedIn
 

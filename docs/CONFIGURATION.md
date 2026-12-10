@@ -1,6 +1,6 @@
 # Configuración
 
-Referencia de los ficheros que la persona edita: `config/profile.md` y `config/criteria.yaml`. La puesta en marcha está en el [README](../README.md) y el uso diario en [USAGE.md](USAGE.md).
+Referencia de los ficheros que la persona edita: `config/profile.md`, `config/criteria.yaml` y los tres que lee `tailor`. La puesta en marcha está en el [README](../README.md) y el uso diario en [USAGE.md](USAGE.md).
 
 ## Perfil y criterios
 
@@ -10,9 +10,46 @@ cp templates/profile.example.md config/profile.md
 cp templates/criteria.example.yaml config/criteria.yaml
 ```
 
-Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/profile.md`, `config/criteria.yaml` y `data/` no van a git. Las plantillas describen a una persona ficticia, inventada como ejemplo: no son datos de nadie real.
+Sustituye el contenido por tu perfil y tus criterios de búsqueda. `config/` y `data/` no van a git. Las plantillas describen a una persona ficticia, inventada como ejemplo: no son datos de nadie real.
 
 Si `config/criteria.yaml` o `config/profile.md` no existen, el día falla con `CONFIG_NOT_FOUND` y el detalle nombra la ruta. Si `criteria.yaml` no es YAML válido o no cumple el esquema (por ejemplo, los pesos de `rubric.weights` no suman 100 o hay una clave desconocida), la carga falla con `INVALID_CRITERIA` y un error que nombra la ruta del fichero y, por cada fallo, el campo y el mensaje.
+
+## CV maestro y plantillas de documentos
+
+`job-helper tailor` (ver [USAGE.md](USAGE.md#adaptar-documentos-a-una-oferta)) adapta el CV y, si se pide, la carta a una oferta guardada, y para eso lee tres ficheros más de `config/`, que también describe la persona ficticia de las plantillas y tampoco van a git:
+
+```bash
+cp templates/master_cv.example.md config/master_cv.md
+cp templates/cv_template.example.tex config/cv_template.tex
+cp templates/cover_letter_template.example.md config/cover_letter_template.md
+```
+
+Si falta uno, `tailor` falla con `CONFIG_NOT_FOUND`.
+
+`config/master_cv.md` es tu historial completo, del que el modelo elige lo que encaja con la oferta. Una cabecera con `# Nombre` y líneas `clave: valor` (`email`, `phone`, `linkedin`, `portfolio`, `github`, `location`); una sección `##` con «habilidad» o «skill» en el título cuyos `###` son grupos de habilidades; una con «proyectos» o «project» cuyos `###` son proyectos (la línea `*nota*` es su nota); y una con «experiencia» o «experience» cuyos `###` son puestos con el título `Puesto — Empresa` y los campos `period:`, `company:` y `location:`. Las líneas `- ` son viñetas. Una línea `<!-- id: nombre -->` antes de un elemento le da un id estable; sin ella, el id es posicional (`skill-2`, `project-1-b-3`) y cambia si reordenas el fichero.
+
+`config/cv_template.tex` es la plantilla LaTeX del CV. Cada marcador va solo en su línea, justo debajo de su `\section*{...}`: una sección que queda vacía se omite con su título. El resto del fichero se conserva tal cual, y el nombre y el contacto se escriben a mano. El relleno emite un comando `\role{título}{periodo}{empresa}{lugar}` por puesto elegido: la plantilla tiene que definirlo en el preámbulo.
+
+| Marcador | Qué recibe |
+| --- | --- |
+| `%%SUMMARY%%` | El resumen que escribe el modelo para la oferta. |
+| `%%TECHNICAL_SKILLS%%` | Los grupos de habilidades elegidos, cada uno con su título en negrita. |
+| `%%PROJECTS%%` | Los proyectos elegidos y sus viñetas. |
+| `%%EXPERIENCE%%` | Los puestos elegidos y sus viñetas. |
+
+`config/cover_letter_template.md` es la plantilla de la carta, solo con `--letter`. El resto de líneas se conserva tal cual.
+
+| Marcador | Qué recibe |
+| --- | --- |
+| `%%FULL_NAME%%` | El nombre del maestro. |
+| `%%CONTACT%%` | `email` y `phone` del maestro, separados por « · ». |
+| `%%LINKS%%` | `linkedin`, `portfolio` y `github` del maestro, separados por « · ». |
+| `%%LOCATION%%` | `location` del maestro. |
+| `%%DATE%%` | El día de generación. |
+| `%%COMPANY_NAME%%` | La empresa de la oferta. |
+| `%%COMPANY_LOCATION%%` | Siempre vacío: el registro de la oferta no guarda ubicación de la empresa. |
+| `%%JOB_TITLE%%` | El título de la oferta. |
+| `%%OPENING%%`, `%%RELEVANCE%%`, `%%MOTIVATION%%` | Los tres párrafos del cuerpo, en ese orden, escritos por el modelo. |
 
 ## Exclusiones
 
