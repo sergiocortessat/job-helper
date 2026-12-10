@@ -65,6 +65,16 @@ def test_write_names_cv_and_letter_with_the_same_generation_date(tmp_path):
     assert (tmp_path / "tailored" / LETTER_NAME).read_text(encoding="utf-8") == LETTER_TEXT
 
 
+def test_write_letter_only_writes_no_cv(tmp_path):
+    docs = documents(tmp_path)
+
+    paths = write(docs, cv=None, letter=LETTER_TEXT)
+
+    assert paths == (f"data/tailored/{LETTER_NAME}",)
+    assert (tmp_path / "tailored" / LETTER_NAME).read_text(encoding="utf-8") == LETTER_TEXT
+    assert not (tmp_path / "tailored" / CV_NAME).exists()
+
+
 def test_write_uses_the_received_generation_date(tmp_path):
     docs = documents(tmp_path)
 
@@ -215,17 +225,28 @@ def test_existing_lists_only_the_requested_files_that_exist(tmp_path):
     docs = documents(tmp_path)
     ask = {"job_id": JOB_ID, "generated_on": GENERATED_ON, "company": COMPANY, "person": PERSON}
 
-    assert docs.existing(**ask, letter=True) == ()
+    assert docs.existing(**ask, cv=True, letter=True) == ()
 
     write(docs)
 
-    assert docs.existing(**ask, letter=False) == (f"data/tailored/{CV_NAME} (conservado)",)
-    assert docs.existing(**ask, letter=True) == (f"data/tailored/{CV_NAME} (conservado)",)
+    assert docs.existing(**ask, cv=True, letter=False) == (f"data/tailored/{CV_NAME} (conservado)",)
+    assert docs.existing(**ask, cv=True, letter=True) == (f"data/tailored/{CV_NAME} (conservado)",)
 
     write(docs, letter=LETTER_TEXT, force=True)
 
-    assert docs.existing(**ask, letter=True) == (
+    assert docs.existing(**ask, cv=True, letter=True) == (
         f"data/tailored/{CV_NAME} (conservado)",
+        f"data/tailored/{LETTER_NAME} (conservado)",
+    )
+
+
+def test_existing_with_letter_only_checks_only_the_letter(tmp_path):
+    docs = documents(tmp_path)
+    directory = tmp_path / "tailored"
+    seed(directory, CV_NAME, LETTER_NAME)
+    ask = {"job_id": JOB_ID, "generated_on": GENERATED_ON, "company": COMPANY, "person": PERSON}
+
+    assert docs.existing(**ask, cv=False, letter=True) == (
         f"data/tailored/{LETTER_NAME} (conservado)",
     )
 

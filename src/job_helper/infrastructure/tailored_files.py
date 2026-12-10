@@ -15,7 +15,7 @@ _DATED_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-.+\.(tex|md)$")
 
 
 class FileTailoredDocuments:
-    """Escribe el CV y la carta con la fecha de generación en el nombre."""
+    """Escribe el CV y la carta pedidos con la fecha de generación en el nombre."""
 
     def __init__(self, directory: str | os.PathLike[str]) -> None:
         self._directory = Path(directory)
@@ -27,21 +27,24 @@ class FileTailoredDocuments:
         generated_on: date,
         company: str,
         person: str,
-        cv: str,
+        cv: str | None,
         letter: str | None,
         force: bool,
     ) -> tuple[str, ...]:
-        """Escribe el CV y, si hay carta, la carta; sin `force` conserva lo existente.
+        """Escribe los documentos pedidos; sin `force` conserva lo existente.
 
+        El CV solo se escribe si `cv` no es `None` y la carta si `letter` no es `None`.
         Devuelve las rutas relativas escritas o conservadas. Un fallo de escritura es
         `DataStoreError` con `store="tailored"`.
         """
-        cv_name, *letter_names = _names(
-            job_id, generated_on, company, person, letter=letter is not None
+        names = _names(
+            job_id, generated_on, company, person, cv=cv is not None, letter=letter is not None
         )
-        targets = [(cv_name, cv)]
+        targets: list[tuple[str, str]] = []
+        if cv is not None:
+            targets.append((names[0], cv))
         if letter is not None:
-            targets.append((letter_names[0], letter))
+            targets.append((names[-1], letter))
         paths: list[str] = []
         try:
             self._directory.mkdir(parents=True, exist_ok=True)
@@ -58,12 +61,12 @@ class FileTailoredDocuments:
         return tuple(paths)
 
     def existing(
-        self, *, job_id: str, generated_on: date, company: str, person: str, letter: bool
+        self, *, job_id: str, generated_on: date, company: str, person: str, cv: bool, letter: bool
     ) -> tuple[str, ...]:
         """Rutas de los ficheros pedidos que ya existen, marcadas como conservadas."""
         return tuple(
             f"{_RELATIVE_DIR}/{name} (conservado)"
-            for name in _names(job_id, generated_on, company, person, letter=letter)
+            for name in _names(job_id, generated_on, company, person, cv=cv, letter=letter)
             if (self._directory / name).exists()
         )
 
@@ -92,9 +95,9 @@ class FileTailoredDocuments:
 
 
 def _names(
-    job_id: str, generated_on: date, company: str, person: str, *, letter: bool
+    job_id: str, generated_on: date, company: str, person: str, *, cv: bool, letter: bool
 ) -> tuple[str, ...]:
-    """Nombres del CV y, si se pide, de la carta.
+    """Nombres de los documentos pedidos: el CV y la carta, solo los que se piden.
 
     `AAAA-MM-DD-<id>-CV-<persona>-<empresa>.tex` y
     `AAAA-MM-DD-<id>-cover-letter-<persona>-<empresa>.md`.
@@ -103,7 +106,9 @@ def _names(
     stem = f"{generated_on.isoformat()}-{job_id}"
     company_part = slugify(company) or "sin-empresa"
     person_part = slugify(person)
-    names = ["-".join([stem, *_kind_parts("CV", person_part, company_part)]) + ".tex"]
+    names: list[str] = []
+    if cv:
+        names.append("-".join([stem, *_kind_parts("CV", person_part, company_part)]) + ".tex")
     if letter:
         names.append(
             "-".join([stem, *_kind_parts("cover-letter", person_part, company_part)]) + ".md"

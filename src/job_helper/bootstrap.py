@@ -264,10 +264,12 @@ def run_tailor(
     job_id: str,
     *,
     letter: bool = False,
+    letter_only: bool = False,
     force: bool = False,
     now: datetime | None = None,
 ) -> TailorResult:
-    """Adapta el CV y, si se pide, la carta, con las trazas apagadas.
+    """Adapta a la oferta el CV y la carta, o solo la carta con `letter_only`, con las
+    trazas apagadas.
 
     No comprueba el entorno ni abre Chrome. `LANGSMITH_TRACING` vuelve a su valor
     anterior al terminar, también si la generación falla.
@@ -282,7 +284,9 @@ def run_tailor(
         master_text = load_master_cv(config / "master_cv.md")
         cv_template = load_cv_template(config / "cv_template.tex")
         letter_template = (
-            load_cover_letter_template(config / "cover_letter_template.md") if letter else None
+            load_cover_letter_template(config / "cover_letter_template.md")
+            if letter or letter_only
+            else None
         )
         cv_chat, letter_chat = build_tailor_chats(settings.ollama_model, settings.ollama_base_url)
         model = OllamaTailorModel(
@@ -304,6 +308,7 @@ def run_tailor(
             letter_template=letter_template,
             generated_on=when.date(),
             letter=letter,
+            letter_only=letter_only,
             force=force,
         )
         return replace(result, tracing_disabled=True)

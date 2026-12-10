@@ -1,7 +1,7 @@
 import ast
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
 
@@ -9,6 +9,7 @@ import pytest
 
 from job_helper.application.forget_result import ForgetCount, ForgetResult, StoreForget
 from job_helper.application.offer_results import MarkResult, OfferSummary, ReopenResult
+from job_helper.application.tailor_result import TailorResult
 
 NOTEBOOK_DIR = Path(__file__).resolve().parent.parent / "notebooks"
 NOTEBOOKS = sorted(NOTEBOOK_DIR.glob("*.ipynb"))
@@ -133,10 +134,31 @@ def _fake_bootstrap(root: Path, calls: list[tuple]) -> ModuleType:
         stores = (StoreForget(store="offers", count=ForgetCount(affected=3)),)
         return ForgetResult(cutoff=RUN_AT, dry_run=dry_run, stores=stores)
 
+    def list_offers(root_arg: Path, state: str | None = None) -> list[OfferSummary]:
+        calls.append(("list_offers", root_arg, state))
+        return []
+
+    def run_tailor(
+        root_arg: Path,
+        job_id: str,
+        *,
+        letter: bool = False,
+        letter_only: bool = False,
+        force: bool = False,
+    ) -> TailorResult:
+        calls.append(("run_tailor", root_arg, job_id, letter, letter_only, force))
+        return TailorResult(
+            files=("data/tailored/2026-12-09-42.md",),
+            generated_on=date(2026, 12, 9),
+            tracing_disabled=True,
+        )
+
     module.find_project_root = lambda: root
     module.mark_offer = mark_offer
     module.reopen_offer = reopen_offer
     module.forget_old_data = forget_old_data
+    module.list_offers = list_offers
+    module.run_tailor = run_tailor
     return module
 
 
@@ -245,3 +267,51 @@ def test_forget_with_confirmation_deletes(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert calls == [("forget_old_data", tmp_path, True), ("forget_old_data", tmp_path, False)]
     assert "Olvidado" in shown.texts[-1]
     assert "No se ha borrado nada" not in shown.texts[-1]
+
+
+def _run_tailor(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, edits: dict[str, str] | None = None
+) -> tuple[list[tuple], _Shown]:
+    """Ejecuta las celdas de `tailor.ipynb` con `bootstrap` y `IPython.display` dobles.
+
+    La celda de parámetros también llama a `run_tailor`, así que `edits` cambia el texto
+    de esa celda igual que lo haría la persona antes de ejecutarla.
+    """
+    calls: list[tuple] = []
+    shown = _Shown()
+    monkeypatch.setitem(sys.modules, "job_helper.bootstrap", _fake_bootstrap(tmp_path, calls))
+    monkeypatch.setitem(sys.modules, "IPython.display", _fake_display(shown))
+    cells = _code_cells(NOTEBOOK_DIR / "tailor.ipynb")
+    namespace: dict = {}
+    exec(compile(_source(cells[0]), "tailor.ipynb[1]", "exec"), namespace)
+    source = _source(cells[1])
+    for old, new in (edits or {}).items():
+        assert old in source
+        source = source.replace(old, new)
+    exec(compile(source, "tailor.ipynb[2]", "exec"), namespace)
+    exec(compile(_source(cells[2]), "tailor.ipynb[3]", "exec"), namespace)
+    return calls, shown
+
+
+def test_tailor_notebook_passes_letter_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls, shown = _run_tailor(monkeypatch, tmp_path, edits={'ref = ""': 'ref = "42"'})
+
+    assert calls == [
+        ("list_offers", tmp_path, None),
+        ("run_tailor", tmp_path, "42", False, False, False),
+    ]
+    assert "data/tailored/2026-12-09-42.md" in shown.texts[-1]
+
+    calls, shown = _run_tailor(
+        monkeypatch,
+        tmp_path,
+        edits={'ref = ""': 'ref = "42"', "letter_only = False": "letter_only = True"},
+    )
+
+    assert calls == [
+        ("list_offers", tmp_path, None),
+        ("run_tailor", tmp_path, "42", False, True, False),
+    ]
+    assert "data/tailored/2026-12-09-42.md" in shown.texts[-1]

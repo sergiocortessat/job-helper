@@ -9,6 +9,7 @@ from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.templates import CV_MARKERS
 from job_helper.domain.models import OfferRecord
 from job_helper.shared.errors import (
+    DataStoreError,
     InvalidTailorResponseError,
     OfferTextNotFoundError,
     SemanticMemoryError,
@@ -84,12 +85,18 @@ class FakeModel:
 
 
 class FakeDocuments:
-    """Almacén falso: anota las escrituras y nombra los ficheros conservados."""
+    """Almacén falso: anota las escrituras y nombra los ficheros conservados.
 
-    def __init__(self, *, conserved=False, error=None):
+    `on_disk` dice qué documentos están ya en disco: `"cv"`, `"letter"` o ambos.
+    Con `conserved` están los dos.
+    """
+
+    def __init__(self, *, conserved=False, on_disk=(), error=None):
         self.conserved = conserved
+        self.on_disk = on_disk
         self.error = error
         self.writes = []
+        self.existing_calls = []
 
     def write(self, *, job_id, generated_on, company, person, cv, letter, force):
         self.writes.append(
@@ -105,23 +112,32 @@ class FakeDocuments:
         )
         if self.error is not None:
             raise self.error
-        names = [f"data/tailored/{generated_on.isoformat()}-{job_id}.tex"]
+        names = []
+        if cv is not None:
+            name = f"data/tailored/{generated_on.isoformat()}-{job_id}.tex"
+            names.append(f"{name} (conservado)" if self._kept("cv", force) else name)
         if letter is not None:
-            names.append(f"data/tailored/{generated_on.isoformat()}-{job_id}.md")
-        if self.conserved and not force:
-            return tuple(f"{name} (conservado)" for name in names)
+            name = f"data/tailored/{generated_on.isoformat()}-{job_id}.md"
+            names.append(f"{name} (conservado)" if self._kept("letter", force) else name)
         return tuple(names)
 
-    def existing(self, *, job_id, generated_on, company, person, letter):
-        if not self.conserved:
-            return ()
-        names = [f"data/tailored/{generated_on.isoformat()}-{job_id}.tex"]
-        if letter:
+    def existing(self, *, job_id, generated_on, company, person, cv, letter):
+        self.existing_calls.append({"job_id": job_id, "cv": cv, "letter": letter})
+        names = []
+        if cv and self._present("cv"):
+            names.append(f"data/tailored/{generated_on.isoformat()}-{job_id}.tex")
+        if letter and self._present("letter"):
             names.append(f"data/tailored/{generated_on.isoformat()}-{job_id}.md")
         return tuple(f"{name} (conservado)" for name in names)
 
     def forget_before(self, cutoff, *, dry_run):
         return ForgetCount(0)
+
+    def _present(self, kind):
+        return self.conserved or kind in self.on_disk
+
+    def _kept(self, kind, force):
+        return not force and self._present(kind)
 
 
 class Fakes:
@@ -136,12 +152,13 @@ class Fakes:
         cv=None,
         letter=None,
         conserved=False,
+        on_disk=(),
         write_error=None,
     ):
         self.offers = FakeOfferStore(_record() if record is _DEFAULT else record)
         self.memory = FakeMemory(text, memory_error)
         self.model = FakeModel(cv, letter)
-        self.documents = FakeDocuments(conserved=conserved, error=write_error)
+        self.documents = FakeDocuments(conserved=conserved, on_disk=on_disk, error=write_error)
         self.data = {
             "job_id": JOB_ID,
             "master_text": MASTER,
@@ -225,22 +242,108 @@ def test_tailor_skips_the_model_only_when_every_requested_file_exists():
     assert fakes.documents.writes == []
 
 
+def test_tailor_letter_only_writes_just_the_letter():
+    fakes = Fakes()
+
+    result = fakes.run(letter_only=True)
+
+    assert result.files == (LETTER_PATH,)
+    ask = fakes.documents.existing_calls[0]
+    assert (ask["cv"], ask["letter"]) == (False, True)
+    assert [name for name, *_ in fakes.model.calls] == ["cv", "letter"]
+    write = fakes.documents.writes[0]
+    assert write["cv"] is None
+    letter = write["letter"]
+    assert letter is not None
+    assert "%%" not in letter
+    assert "Nombre Falso" in letter
+    assert "Apertura" in letter
+
+
+def test_tailor_letter_only_ignores_an_existing_cv():
+    fakes = Fakes(on_disk=("cv",))
+
+    result = fakes.run(letter_only=True)
+
+    ask = fakes.documents.existing_calls[0]
+    assert (ask["cv"], ask["letter"]) == (False, True)
+    assert [name for name, *_ in fakes.model.calls] == ["cv", "letter"]
+    assert result.files == (LETTER_PATH,)
+    assert fakes.documents.writes[0]["cv"] is None
+
+
+def test_tailor_letter_only_skips_the_model_when_the_letter_exists():
+    fakes = Fakes(conserved=True)
+
+    conserved = fakes.run(letter_only=True)
+    calls_before_force = list(fakes.model.calls)
+    rewritten = fakes.run(letter_only=True, force=True)
+
+    assert conserved.files == (f"{LETTER_PATH} (conservado)",)
+    assert calls_before_force == []
+    assert len(fakes.documents.writes) == 1
+    write = fakes.documents.writes[0]
+    assert write["force"] is True
+    assert write["cv"] is None
+    assert rewritten.files == (LETTER_PATH,)
+
+
+def test_tailor_letter_only_wins_over_letter():
+    fakes = Fakes()
+
+    result = fakes.run(letter=True, letter_only=True)
+
+    ask = fakes.documents.existing_calls[0]
+    assert (ask["cv"], ask["letter"]) == (False, True)
+    assert result.files == (LETTER_PATH,)
+    assert [name for name, *_ in fakes.model.calls] == ["cv", "letter"]
+    assert fakes.documents.writes[0]["cv"] is None
+
+
+def test_tailor_letter_only_requires_a_letter_template():
+    fakes = Fakes()
+
+    with pytest.raises(InvalidTailorResponseError):
+        fakes.run(letter_only=True, letter_template=None)
+
+    assert fakes.model.calls == []
+    assert fakes.documents.writes == []
+
+
+def test_tailor_letter_only_write_failure_propagates_data_store_error():
+    cause = OSError("disco lleno")
+    error = DataStoreError("tailored", "OSError: disco lleno")
+    error.__cause__ = cause
+    fakes = Fakes(write_error=error)
+
+    with pytest.raises(DataStoreError) as info:
+        fakes.run(letter_only=True)
+
+    assert info.value is error
+    assert (info.value.kind, info.value.code) == ("UNAVAILABLE", "DATA_STORE_UNAVAILABLE")
+    assert info.value.store == "tailored"
+    assert info.value.__cause__ is cause
+    assert fakes.documents.writes[0]["cv"] is None
+
+
+@pytest.mark.parametrize("letter_only", [False, True])
 @pytest.mark.parametrize("text", [None, "", "   "])
-def test_tailor_missing_text_raises_offer_text_not_found(text):
+def test_tailor_missing_text_raises_offer_text_not_found(text, letter_only):
     fakes = Fakes(text=text)
 
     with pytest.raises(OfferTextNotFoundError) as info:
-        fakes.run(letter=True)
+        fakes.run(letter=True, letter_only=letter_only)
 
     assert (info.value.kind, info.value.code) == ("NOT_FOUND", "OFFER_TEXT_NOT_FOUND")
     assert info.value.job_id == JOB_ID
 
 
-def test_tailor_missing_text_skips_model_and_writes():
+@pytest.mark.parametrize("letter_only", [False, True])
+def test_tailor_missing_text_skips_model_and_writes(letter_only):
     fakes = Fakes(text=None)
 
     with pytest.raises(OfferTextNotFoundError):
-        fakes.run(letter=True)
+        fakes.run(letter=True, letter_only=letter_only)
 
     assert fakes.model.calls == []
     assert fakes.documents.writes == []
@@ -283,8 +386,9 @@ def test_tailor_without_letter_calls_model_once():
     assert [name for name, *_ in fakes.model.calls] == ["cv"]
 
 
+@pytest.mark.parametrize("letter_only", [False, True])
 @pytest.mark.parametrize("field", ["skills", "ids"])
-def test_tailor_rejects_unknown_ids(field):
+def test_tailor_rejects_unknown_ids(field, letter_only):
     draft = CvDraft(
         "Resumen",
         ("no-existe",) if field == "skills" else SKILLS,
@@ -293,7 +397,7 @@ def test_tailor_rejects_unknown_ids(field):
     fakes = Fakes(cv=draft)
 
     with pytest.raises(InvalidTailorResponseError) as info:
-        fakes.run(letter=True)
+        fakes.run(letter=True, letter_only=letter_only)
 
     assert info.value.code == "INVALID_TAILOR_RESPONSE"
     assert any(detail.field == "ids" for detail in info.value.details)
@@ -301,11 +405,12 @@ def test_tailor_rejects_unknown_ids(field):
     assert fakes.documents.writes == []
 
 
-def test_tailor_rejects_unknown_ids_in_letter():
+@pytest.mark.parametrize("letter_only", [False, True])
+def test_tailor_rejects_unknown_ids_in_letter(letter_only):
     fakes = Fakes(letter=LetterDraft(("Apertura", "Relevancia", "Motivación"), ("no-existe",)))
 
     with pytest.raises(InvalidTailorResponseError):
-        fakes.run(letter=True)
+        fakes.run(letter=True, letter_only=letter_only)
 
     assert fakes.documents.writes == []
 

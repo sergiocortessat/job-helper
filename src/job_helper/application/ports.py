@@ -211,12 +211,13 @@ class TailoredDocuments(Protocol):
         generated_on: date,
         company: str,
         person: str,
-        cv: str,
+        cv: str | None,
         letter: str | None,
         force: bool,
     ) -> tuple[str, ...]:
-        """Escribe el CV y, si `letter` no es `None`, la carta, con la fecha, la empresa y
-        la persona en el nombre de los ficheros.
+        """Escribe los documentos pedidos, con la fecha, la empresa y la persona en el
+        nombre de los ficheros: el CV si `cv` no es `None` y la carta si `letter` no
+        es `None`.
 
         Sin `force` conserva los ficheros existentes. Devuelve las rutas relativas
         escritas o conservadas. Lanza `DataStoreError` con `store="tailored"` si falla.
@@ -224,11 +225,11 @@ class TailoredDocuments(Protocol):
         ...
 
     def existing(
-        self, *, job_id: str, generated_on: date, company: str, person: str, letter: bool
+        self, *, job_id: str, generated_on: date, company: str, person: str, cv: bool, letter: bool
     ) -> tuple[str, ...]:
         """Rutas relativas, marcadas como conservadas, de los ficheros pedidos que ya existen.
 
-        Los pedidos son el CV y, si `letter` es `True`, la carta.
+        Los pedidos son el CV si `cv` es `True` y la carta si `letter` es `True`.
         """
         ...
 

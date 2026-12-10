@@ -208,7 +208,7 @@ Excepciones de salida: el `0` vale también con cero que borrar; un almacén fal
 
 ## Adaptar documentos a una oferta
 
-`tailor REF [--letter] [--force]` genera un CV adaptado a una oferta guardada y, con `--letter`, una carta de presentación. Es voluntario y manual: no forma parte del día, no comprueba el entorno ni se conecta a Chrome ni a LinkedIn y no toca el grafo del día. `REF` es el id o la URL de la oferta, como en `mark`.
+`tailor REF [--letter] [--letter-only] [--force]` genera un CV adaptado a una oferta guardada y, con `--letter`, una carta de presentación; con `--letter-only`, escribe solo la carta. Es voluntario y manual: no forma parte del día, no comprueba el entorno ni se conecta a Chrome ni a LinkedIn y no toca el grafo del día. `REF` es el id o la URL de la oferta, como en `mark`.
 
 ```bash
 uv run job-helper tailor 4012345678
@@ -216,15 +216,16 @@ uv run job-helper tailor 4012345678 --letter --force --plain
 ```
 
 - Escribe `data/tailored/AAAA-MM-DD-<id>-CV-<persona>-<empresa>.tex` y, con `--letter`, `data/tailored/AAAA-MM-DD-<id>-cover-letter-<persona>-<empresa>.md`. La persona sale del nombre del maestro y la empresa del registro de la oferta; ambas pasan a minúsculas sin tildes ni símbolos, y sin empresa queda `sin-empresa`. La fecha del nombre es el día de generación. Sin `--force` conserva los ficheros que ya existen y, si existen todos los pedidos, ni siquiera llama al modelo; con `--force` los reescribe. El comando termina al escribir los ficheros: la persona los revisa y edita ahí.
-- Hacen falta tres ficheros en `config/`, fuera de git y que el comando nunca modifica: `config/master_cv.md`, el CV maestro (cabecera con `clave: valor`, grupos de habilidades, proyectos y puestos; cada elemento recibe un id posicional como `project-1-b-2`, o el que le pongas con `<!-- id: nombre -->`); `config/cv_template.tex`, la plantilla TeX del CV; y `config/cover_letter_template.md`, la plantilla de la carta, solo con `--letter`. Si falta uno, el comando falla con `CONFIG_NOT_FOUND`.
+- Con `--letter-only` escribe solo la carta del día, `data/tailored/AAAA-MM-DD-<id>-cover-letter-<persona>-<empresa>.md`: el modelo calcula el borrador del CV igual, pero el comando no renderiza ni escribe ningún `.tex`, y no exige un CV previo de la oferta. Sin `--force` conserva la carta que ya exista con ese nombre y, si existe, ni llama al modelo; con `--force` la reescribe. `--letter` junto a `--letter-only` es un error de uso.
+- Hacen falta tres ficheros en `config/`, fuera de git y que el comando nunca modifica: `config/master_cv.md`, el CV maestro (cabecera con `clave: valor`, grupos de habilidades, proyectos y puestos; cada elemento recibe un id posicional como `project-1-b-2`, o el que le pongas con `<!-- id: nombre -->`); `config/cv_template.tex`, la plantilla TeX del CV; y `config/cover_letter_template.md`, la plantilla de la carta, solo con `--letter` o `--letter-only`. Si falta uno, el comando falla con `CONFIG_NOT_FOUND`.
 - El texto de la oferta es el recorte ya guardado en la memoria semántica (título, empresa y los primeros 2000 caracteres de la descripción), leído por `job_id`. Si no hay texto guardado, falla con `OFFER_TEXT_NOT_FOUND`, sin llamar al modelo ni escribir ficheros. No calcula embeddings nuevos ni abre sesión de LinkedIn.
 - El modelo de Ollama da texto libre e ids de elementos del maestro; el código comprueba que los ids existen, rellena las plantillas y arma los documentos. Una sección del CV sin contenido (por ejemplo, sin proyectos) se omite con su título, siempre que el `\section*{...}` esté justo encima de su marcador en `cv_template.tex`. Una respuesta que no cumple el esquema, un id ajeno al maestro o un marcador sin rellenar falla con `INVALID_TAILOR_RESPONSE` y no deja ficheros a medias.
 - Durante la generación las trazas están apagadas (`LANGSMITH_TRACING=false`) y el resultado lo avisa: nada del CV maestro, de la carta ni de la oferta sale a LangSmith. Al terminar, la variable vuelve a su valor anterior, también si la generación falla. El día conserva su comportamiento de trazas.
 - La salida lista los ficheros escritos o conservados, el día de generación y el aviso de trazas; nunca lleva contenido del maestro, de la oferta ni de los documentos.
 
-En el notebook, `notebooks/tailor.ipynb`, con `ref`, `letter` y `force`: la primera celda de código lista las ofertas guardadas para ver el ID antes de rellenar `ref`; después adapta el CV y, con `letter = True`, la carta. Solo muestra las rutas de los ficheros.
+En el notebook, `notebooks/tailor.ipynb`, con `ref`, `letter`, `letter_only` y `force`: la primera celda de código lista las ofertas guardadas para ver el ID antes de rellenar `ref`; después adapta el CV y, con `letter = True`, la carta; con `letter_only = True`, escribe solo la carta, como `--letter-only`. Solo muestra las rutas de los ficheros.
 
-Excepciones de salida: el `0` vale también si los ficheros ya existían y se conservaron. Sale con `1` ante `INVALID_JOB_REF`, `OFFER_TEXT_NOT_FOUND`, `INVALID_TAILOR_RESPONSE`, `CONFIG_NOT_FOUND`, `SEMANTIC_MEMORY_UNAVAILABLE`, `SCORER_UNAVAILABLE` o `DATA_STORE_UNAVAILABLE`.
+Excepciones de salida: el `0` vale también si los ficheros ya existían y se conservaron. Sale con `1` ante `INVALID_JOB_REF`, `OFFER_TEXT_NOT_FOUND`, `INVALID_TAILOR_RESPONSE`, `CONFIG_NOT_FOUND`, `SEMANTIC_MEMORY_UNAVAILABLE`, `SCORER_UNAVAILABLE` o `DATA_STORE_UNAVAILABLE`; con `--letter --letter-only` en la misma llamada, sale con `2`.
 
 ## Bloqueo por señal de riesgo
 
