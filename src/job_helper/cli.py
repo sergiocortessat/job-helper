@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     tailor = subparsers.add_parser(
         "tailor",
-        help="adapta el CV y, si se pide, la carta a una oferta guardada",
+        help="adapta el CV o la carta a una oferta guardada",
         parents=[plain],
     )
     tailor.add_argument("ref", help="id de la oferta o URL de LinkedIn")
@@ -123,6 +123,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--letter",
         action="store_true",
         help="genera también la carta de presentación",
+    )
+    tailor.add_argument(
+        "--letter-only",
+        action="store_true",
+        help="genera solo la carta de presentación, sin el CV",
     )
     tailor.add_argument(
         "--force",
@@ -181,11 +186,20 @@ def _similar(console: Console | None, root: Path, ref: str, limit: int) -> int:
     return 0
 
 
-def _tailor(console: Console | None, root: Path, ref: str, letter: bool, force: bool) -> int:
+def _tailor(
+    console: Console | None,
+    root: Path,
+    ref: str,
+    letter: bool,
+    letter_only: bool,
+    force: bool,
+) -> int:
     """Adapta los documentos a una oferta guardada, sin comprobar el entorno."""
     try:
         job_id = parse_job_ref(ref)
-        result: TailorResult = run_tailor(root, job_id, letter=letter, force=force)
+        result: TailorResult = run_tailor(
+            root, job_id, letter=letter, letter_only=letter_only, force=force
+        )
     except JobHelperError as error:
         _show(console, error_markdown(error))
         return 1
@@ -206,7 +220,12 @@ def _forget(console: Console | None, root: Path, dry_run: bool) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Ejecuta el comando y devuelve el código de salida."""
-    args = build_parser().parse_args(argv, namespace=argparse.Namespace(plain=False))
+    parser = build_parser()
+    args = parser.parse_args(argv, namespace=argparse.Namespace(plain=False))
+    if args.command == "tailor" and args.letter and args.letter_only:
+        parser.error(
+            "--letter y --letter-only no pueden ir juntos: --letter-only ya implica la carta"
+        )
     plain = args.plain or not sys.stdout.isatty()
     console = None if plain else Console()
 
@@ -220,7 +239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "forget":
         return _forget(console, root, args.dry_run)
     if args.command == "tailor":
-        return _tailor(console, root, args.ref, args.letter, args.force)
+        return _tailor(console, root, args.ref, args.letter, args.letter_only, args.force)
 
     problems = check_environment(root)
     _show(console, checks_markdown(problems))

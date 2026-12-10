@@ -1184,6 +1184,64 @@ def test_run_tailor_reads_letter_template_only_with_letter(tmp_path, monkeypatch
     assert calls == [tmp_path / "config" / "cover_letter_template.md"]
 
 
+def test_run_tailor_reads_letter_template_with_letter_only(tmp_path, monkeypatch):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+    calls = []
+    original = bootstrap.load_cover_letter_template
+
+    def spy(path):
+        calls.append(Path(path))
+        return original(path)
+
+    monkeypatch.setattr(bootstrap, "load_cover_letter_template", spy)
+
+    result = bootstrap.run_tailor(tmp_path, "42", letter_only=True, now=TAILOR_NOW)
+
+    assert calls == [tmp_path / "config" / "cover_letter_template.md"]
+    assert result.files == ("data/tailored/2026-12-09-42-cover-letter-nombre-falso-sin-empresa.md",)
+    tailored = tmp_path / "data" / "tailored"
+    assert [path.name for path in tailored.iterdir()] == [
+        "2026-12-09-42-cover-letter-nombre-falso-sin-empresa.md"
+    ]
+
+
+def test_run_tailor_letter_only_without_letter_template_raises_config_not_found(
+    tmp_path, monkeypatch
+):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+    (tmp_path / "config" / "cover_letter_template.md").unlink()
+
+    with pytest.raises(ConfigNotFoundError) as info:
+        bootstrap.run_tailor(tmp_path, "42", letter_only=True, now=TAILOR_NOW)
+
+    assert (info.value.kind, info.value.code) == ("NOT_FOUND", "CONFIG_NOT_FOUND")
+    assert info.value.path == str(tmp_path / "config" / "cover_letter_template.md")
+    assert not (tmp_path / "data" / "tailored").exists()
+
+
+def test_run_tailor_letter_only_passes_the_flag_to_the_use_case(tmp_path, monkeypatch):
+    _install_tailor_doubles(monkeypatch, tmp_path)
+    captured = {}
+    original = TailorResult(("data/tailored/2026-12-09-42.md",), TAILOR_NOW.date())
+
+    def spy(*ports, **kwargs):
+        captured["ports"] = ports
+        captured["kwargs"] = kwargs
+        return original
+
+    monkeypatch.setattr(bootstrap.tailor_use_case, "tailor_documents", spy)
+
+    result = bootstrap.run_tailor(tmp_path, "42", letter_only=True, now=TAILOR_NOW)
+
+    assert captured["kwargs"]["letter"] is False
+    assert captured["kwargs"]["letter_only"] is True
+    assert captured["kwargs"]["letter_template"] == TAILOR_LETTER_TEMPLATE
+    assert captured["kwargs"]["cv_template"] == TAILOR_CV_TEMPLATE
+    assert len(captured["ports"]) == 4
+    assert result.tracing_disabled is True
+    assert result.files == original.files
+
+
 def test_run_tailor_passes_templates_and_flags_to_use_case(tmp_path, monkeypatch):
     _install_tailor_doubles(monkeypatch, tmp_path)
     captured = {}

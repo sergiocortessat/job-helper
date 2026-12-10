@@ -893,15 +893,17 @@ def _install_tailor(
     *,
     result: TailorResult | None = None,
     error: Exception | None = None,
-) -> list[tuple[Path, str, bool, bool]]:
+) -> list[tuple[Path, str, bool, bool, bool]]:
     """Sustituye la raíz y `run_tailor`; el entorno y el día fallan si se llaman."""
-    calls: list[tuple[Path, str, bool, bool]] = []
+    calls: list[tuple[Path, str, bool, bool, bool]] = []
 
     def must_not_call(*args: object) -> None:
         raise AssertionError("no debe llamarse")
 
-    def fake_tailor(root_arg: Path, job_id: str, *, letter: bool, force: bool) -> TailorResult:
-        calls.append((root_arg, job_id, letter, force))
+    def fake_tailor(
+        root_arg: Path, job_id: str, *, letter: bool, force: bool, letter_only: bool = False
+    ) -> TailorResult:
+        calls.append((root_arg, job_id, letter, force, letter_only))
         if error is not None:
             raise error
         return result if result is not None else _tailor_result()
@@ -916,15 +918,15 @@ def _install_tailor(
 @pytest.mark.parametrize(
     ("argv", "expected"),
     [
-        (["tailor", "42"], (ROOT, "42", False, False)),
-        (["tailor", "42", "--letter"], (ROOT, "42", True, False)),
-        (["tailor", "42", "--force"], (ROOT, "42", False, True)),
-        (["tailor", "--force", "--letter", "42"], (ROOT, "42", True, True)),
+        (["tailor", "42"], (ROOT, "42", False, False, False)),
+        (["tailor", "42", "--letter"], (ROOT, "42", True, False, False)),
+        (["tailor", "42", "--force"], (ROOT, "42", False, True, False)),
+        (["tailor", "--force", "--letter", "42"], (ROOT, "42", True, True, False)),
     ],
 )
 def test_tailor_dispatches_ref_and_flags(
     argv: list[str],
-    expected: tuple[Path, str, bool, bool],
+    expected: tuple[Path, str, bool, bool, bool],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -941,7 +943,7 @@ def test_tailor_accepts_url_as_ref(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert cli.main(["tailor", TAILOR_URL]) == 0
 
-    assert calls == [(ROOT, "4300000001", False, False)]
+    assert calls == [(ROOT, "4300000001", False, False, False)]
 
 
 def test_tailor_passes_letter_flag(
@@ -954,10 +956,41 @@ def test_tailor_passes_letter_flag(
 
     assert cli.main(["tailor", "42", "--letter"]) == 0
 
-    assert calls == [(ROOT, "42", True, False)]
+    assert calls == [(ROOT, "42", True, False, False)]
     out = capsys.readouterr().out
     assert out == _plain(tailor_markdown(result))
     assert "data/tailored/2026-12-09-42.md" in out
+
+
+def test_tailor_dispatches_letter_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _tailor_result(files=("data/tailored/2026-12-09-42.md",))
+    calls = _install_tailor(monkeypatch, result=result)
+
+    assert cli.main(["tailor", "42", "--letter-only"]) == 0
+
+    assert calls == [(ROOT, "42", False, False, True)]
+    out = capsys.readouterr().out
+    assert out == _plain(tailor_markdown(result))
+    assert "data/tailored/2026-12-09-42.md" in out
+    assert "data/tailored/2026-12-09-42.tex" not in out
+
+
+def test_tailor_rejects_letter_and_letter_only_together(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = _install_tailor(monkeypatch)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["tailor", "42", "--letter", "--letter-only"])
+
+    assert raised.value.code == 2
+    assert calls == []
+    err = capsys.readouterr().err
+    assert "usage: job-helper" in err
+    assert "--letter y --letter-only no pueden ir juntos" in err
+    assert "Traceback" not in err
 
 
 def test_tailor_skips_environment_check(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1048,6 +1081,7 @@ def test_tailor_help_lists_flags(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "--plain" in out
     assert "--letter" in out
+    assert "--letter-only" in out
     assert "--force" in out
 
 

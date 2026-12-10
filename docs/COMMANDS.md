@@ -36,7 +36,7 @@ El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los 
 | `uv run job-helper list [estado]` | Lista las ofertas del histórico. |
 | `uv run job-helper similar REF [--limit N]` | Lista las ofertas de la memoria parecidas a una guardada. |
 | `uv run job-helper forget [--dry-run]` | Borra de los cinco almacenes de `data/` lo anterior a 365 días, entre ellos «Documentos adaptados»; con `--dry-run` solo lo cuenta. |
-| `uv run job-helper tailor REF [--letter] [--force]` | Adapta el CV y, si se pide, la carta a una oferta guardada; escribe en `data/tailored/`. |
+| `uv run job-helper tailor REF [--letter] [--letter-only] [--force]` | Adapta el CV y, si se pide, la carta a una oferta guardada; con `--letter-only`, solo la carta; escribe en `data/tailored/`. |
 | `uv run jupyter lab notebooks/daily.ipynb` | Abre el notebook que ejecuta el día. |
 | `uv run jupyter lab notebooks/mark.ipynb` | Abre el notebook de `mark`. |
 | `uv run jupyter lab notebooks/list.ipynb` | Abre el notebook de `list`. |

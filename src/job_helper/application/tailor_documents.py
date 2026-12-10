@@ -1,4 +1,4 @@
-"""Caso de uso: adaptar el CV y, si se pide, la carta, a una oferta guardada."""
+"""Caso de uso: adaptar a una oferta guardada el CV y la carta, o solo la carta."""
 
 from collections.abc import Iterable
 from datetime import date
@@ -31,16 +31,21 @@ def tailor_documents(
     letter_template: str | None,
     generated_on: date,
     letter: bool = False,
+    letter_only: bool = False,
     force: bool = False,
 ) -> TailorResult:
     """Genera los documentos adaptados con el recorte guardado, el maestro y el modelo.
 
     El modelo solo da texto libre e ids; el caso de uso comprueba los ids y arma los
-    documentos antes de escribirlos. La carta solo se genera si `letter` es `True`.
-    Todo lo que no necesita al modelo se comprueba antes de llamarlo: la plantilla de
-    la carta, el texto de la oferta y los ficheros que ya existen (sin `force`).
+    documentos antes de escribirlos. Con `letter` genera el CV y la carta; con
+    `letter_only`, solo la carta: se calcula el borrador igual que siempre, pero no
+    se renderiza ni escribe el CV. Si `letter` y `letter_only` llegan juntos, manda
+    `letter_only`. Todo lo que no necesita al modelo se comprueba antes de llamarlo:
+    la plantilla de la carta, el texto de la oferta y los ficheros que ya existen
+    (sin `force`).
     """
-    if letter and letter_template is None:
+    wants_letter = letter or letter_only
+    if wants_letter and letter_template is None:
         raise InvalidTailorResponseError(
             [ErrorDetail(field="letter_template", message="falta la plantilla de la carta")]
         )
@@ -56,16 +61,17 @@ def tailor_documents(
             generated_on=generated_on,
             company=company,
             person=master.name,
-            letter=letter,
+            cv=not letter_only,
+            letter=wants_letter,
         )
-        if len(kept) == (2 if letter else 1):
+        if len(kept) == (2 if letter and not letter_only else 1):
             return TailorResult(kept, generated_on)
     draft = model.tailor_cv(text, master)
     _check_ids(draft.skills, master.section_ids, "skills")
     _check_ids(draft.ids, master.item_ids, "ids")
-    cv = _render_cv_document(cv_template, draft, master)
+    cv = None if letter_only else _render_cv_document(cv_template, draft, master)
     letter_text: str | None = None
-    if letter_template is not None and letter:
+    if wants_letter and letter_template is not None:
         letter_draft = model.tailor_letter(text, master, draft)
         _check_ids(letter_draft.ids, frozenset((*draft.skills, *draft.ids)), "letter ids")
         data = _letter_data(master, record, generated_on)
