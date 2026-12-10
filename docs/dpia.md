@@ -1,0 +1,83 @@
+<!-- setup-compliance sha256=e394239d3f20f30117d2def85750f043823d1ee84bf09ec46e2b8b50a08b4761 -->
+# Evaluación de impacto en la protección de datos (DPIA)
+
+Reglamento (UE) 2016/679, art. 35. Fecha: 2026-12-10.
+
+## Datos del proyecto
+
+- **Rol en el tratamiento:** responsable. La persona que configura y ejecuta el proyecto decide los fines y los medios.
+- **Interesados:** la propia persona, cuyo perfil y criterios se tratan, y las personas de terceros cuyo nombre aparezca en el texto de las ofertas, como reclutadores o equipos de contratación. No se tratan datos de menores de 14 años.
+- **Categorías especiales:** no.
+- **Estado de la DPIA:** pendiente (este documento es la base para completarla; no la sustituye).
+
+Fuente: docs/CONSTITUTION.md, sección «Datos personales».
+
+> **Hueco:** la revisión jurídica de la DPIA no está hecha. La guía data-protection-guideline marca su checklist como «Revisión jurídica: pendiente».
+
+## 1. Descripción del tratamiento y sus fines
+
+El tratamiento lee ofertas de LinkedIn desde el Chrome de la persona, descarta según criterios, puntúa con un modelo de Ollama local según su perfil y guarda el histórico, una memoria semántica de ofertas aplicadas y rechazadas, las shortlists y los documentos adaptados en `data/` (incluido `data/tailored/`). La finalidad es ayudar a la persona a elegir ofertas en su búsqueda de empleo.
+
+Fuente: docs/CONSTITUTION.md, «Objetivo», «Alcance» y «Datos personales»; docs/USAGE.md y docs/COMMANDS.md.
+
+> **Hueco:** no hay inventario de los campos personales concretos que guarda el histórico. Hace falta revisar `src/` para listarlos.
+
+## 2. Necesidad y proporcionalidad
+
+- **Base jurídica:** interés legítimo (RGPD 6.1.f), la búsqueda de empleo de la persona. El uso se declara personal (RGPD 2.2.c).
+- **Minimización y finalidad:** los datos se usan solo para puntuar y ordenar ofertas. Sin inventario de campos, la minimización no está verificada.
+- **Conservación:** `data/` se conserva un año. El borrado pasado ese plazo es manual, con `job-helper forget`; no hay borrado automático.
+- **Destinatarios:** ninguno con LangSmith apagado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU. Es un encargado y sus garantías de transferencia no están verificadas. `tailor` apaga las trazas durante su ejecución.
+
+Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios».
+
+> **Hueco:** las garantías de transferencia de LangSmith no están verificadas. Hay que comprobarlas antes de activarlo.
+
+## 3. Riesgos para los derechos de los interesados
+
+| Riesgo | Probabilidad | Gravedad | Ítem y artículo |
+| --- | --- | --- | --- |
+| Datos de terceros (reclutadores) en el texto de las ofertas, guardados sin finalidad escrita | Media | Baja | DP-01, RGPD 5 |
+| Datos del perfil enviados a un encargado (LangSmith) si se activa sin revisar | Baja | Media | DP-10, RGPD 28 |
+| Conservación de histórico y documentos adaptados más de lo necesario | Media | Media | DP-01, RGPD 5 |
+| Acceso no autorizado a `data/` en el equipo de la persona | Baja | Alta | DP-11, RGPD 32 |
+| Ranking de ofertas según el perfil que la persona no puede impugnar ni comprender | Baja | Baja | DP-08, RGPD 22 |
+| Sin registro de accesos o incidentes sobre `data/` | Media | Media | DP-12, RGPD 33 |
+
+Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios»; data-protection-guideline (checklist v0.1.0).
+
+> **Hueco:** la probabilidad y la gravedad son estimaciones de la entrevista (2026-12-10), no un análisis cuantificado. La revisión jurídica está pendiente.
+
+## 4. Medidas previstas
+
+| Riesgo | Medida | Estado |
+| --- | --- | --- |
+| Datos de terceros | Solo se guarda lo necesario para puntuar; la nota cita el texto literal de la oferta | Declarada en docs/CONSTITUTION.md; no verificada en código |
+| Encargado LangSmith | Apagado por defecto; `tailor` apaga las trazas | Declarada en docs/CONSTITUTION.md |
+| Conservación | Plazo de un año con `job-helper forget` | Declarada; el borrado depende de la persona |
+| Acceso a `data/` | `data/` y `.env` fuera de git | Declarada en docs/CONSTITUTION.md |
+| Decisiones sobre la búsqueda | La decisión de postular la toma la persona | Declarada en docs/CONSTITUTION.md |
+| Incidentes | Sin registro de accesos | Sin medida |
+
+Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; entrevista (2026-12-10).
+
+> **Hueco:** faltan medidas para registrar accesos o incidentes sobre `data/` (DP-12), y para cifrar `data/` en reposo.
+
+## Registro local de trazas
+
+- **Monitoreo local de trazas:** no declarado ni activo. `setup-compliance detect` no encuentra Langfuse ni otro registro local.
+- **Dónde se guardan:** no aplica.
+- **Retención documentada:** 30 días, valor por defecto de la skill, sin uso.
+- **Ámbito y acceso:** no aplica.
+
+Fuente: salida de `setup-compliance detect` (`traceMonitoring`, 2026-12-10).
+
+> **Hueco:** no hay registro local de trazas. LangSmith (en la nube) figura en la sección 2, no en esta.
+
+## Revisión
+
+Revisar esta evaluación si cambia el tratamiento: si se activa LangSmith, si se añade un campo personal nuevo, si se comparte el proyecto con otras personas o si cambia el plazo de conservación. La revisión la hace la persona responsable.
+
+Fuente: entrevista (2026-12-10).
+
+Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.
