@@ -1,0 +1,56 @@
+<!-- setup-compliance sha256=8525b4b2f160ea42d62d9fb9dfc4a5217dda53e8b95f96139a16806db9c337d1 -->
+# Threat model
+
+Fecha: 2026-12-10.
+
+## Activos
+
+| Activo | Dónde está | Por qué importa |
+| --- | --- | --- |
+| Perfil, criterios y CV maestro | `data/` y el perfil de `criteria.yaml` (fuera de git) | Datos personales de la persona |
+| Histórico, memoria semántica y shortlists | `data/` | Datos personales y del historial de búsqueda |
+| Documentos adaptados | `data/tailored/` | CV y cartas con datos personales |
+| Secretos (claves de LangSmith y de otros servicios) | `.env` (fuera de git) | Acceso a servicios de terceros |
+| Sesión de LinkedIn | Perfil dedicado de Chrome (depuración remota, puerto 9222) | Acceso a la cuenta de la persona |
+
+Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; docs/COMMANDS.md («Servicios locales»).
+
+> **Hueco:** no está documentado dónde guarda Chrome la sesión de LinkedIn ni si esa carpeta se cifra.
+
+## Actores
+
+| Actor | Acceso | Motivación |
+| --- | --- | --- |
+| La propia persona | Total, en su equipo | Usa el sistema como debe |
+| Quien publica una oferta | Solo el texto que llega al modelo | Manipular la puntuación o intentar que el modelo siga instrucciones ajenas |
+| Otro usuario o proceso del equipo | Acceso local a los puertos 11434 y 9222, y a `data/` si el equipo se comparte | Leer datos personales o controlar el navegador con la sesión de LinkedIn |
+| Dependencias de terceros (PyPI, npm, paquetes APM) | Código que se ejecuta en el proyecto | Código malicioso en una actualización |
+
+Fuente: docs/CONSTITUTION.md, «Alcance»; pyproject.toml; apm.yml; entrevista (2026-12-10).
+
+> **Hueco:** no se ha verificado que el puerto 9222 de Chrome escuche solo en `127.0.0.1`.
+
+## Amenazas y mitigaciones
+
+| Id | Amenaza | Activo | Mitigación |
+| --- | --- | --- | --- |
+| T-01 | Inyección de instrucciones: el texto de una oferta intenta cambiar la puntuación o el comportamiento del modelo | Shortlist y `criteria.yaml` | Una nota cuya cita no aparece literal en la oferta se marca y no se da por buena (docs/CONSTITUTION.md, «Principios»). Mitigación parcial: no hay verificación de que el modelo ignore instrucciones dentro de la oferta. |
+| T-02 | Fuga de datos por las respuestas o los registros: el modelo o un log expone el perfil o un secreto | `data/`, `.env` | Sin secretos en logs, errores ni mensajes (docs/CONSTITUTION.md, «Principios»). Las trazas de LangSmith están apagadas por defecto y `tailor` las apaga. |
+| T-03 | Envenenamiento de datos: una oferta o un documento manipulado llega a la memoria semántica y sesga las siguientes puntuaciones | `data/` (memoria semántica) | La memoria guarda solo ofertas aplicadas o rechazadas por la persona. No hay validación automática del contenido. |
+| T-04 | Control del navegador por otro proceso a través del puerto 9222, con la sesión de LinkedIn | Sesión de LinkedIn | Perfil dedicado de Chrome, abierto por la persona (docs/COMMANDS.md, «Servicios locales»). Falta confirmar que el puerto solo escucha en localhost. |
+| T-05 | Dependencia comprometida en una actualización | Todo el proyecto | `uv.lock` fija versiones (docs/COMMANDS.md, «Entorno»); CI con `uv sync --locked`. |
+
+Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; docs/COMMANDS.md («Entorno», «Servicios locales», «Integración continua»); entrevista (2026-12-10).
+
+> **Hueco:** T-01 y T-03 solo tienen mitigación parcial: no hay pruebas de resistencia a instrucciones dentro de las ofertas ni validación de la memoria. Falta confirmar la mitigación de T-04.
+
+## Riesgo residual
+
+- Automatizar LinkedIn puede ir contra sus condiciones de uso. La persona lo acepta (docs/CONSTITUTION.md, «Principios»).
+- T-01 y T-03: riesgo residual de que una oferta manipulada sesgue el top. La persona lo acepta al revisar cada nota.
+
+Fuente: docs/CONSTITUTION.md, «Principios»; entrevista (2026-12-10).
+
+> **Hueco:** falta quién revisa este modelo de amenazas y cada cuánto.
+
+Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.
