@@ -15,3 +15,15 @@ dependencies:
   mcp: []
 includes: auto
 scripts: {}
+
+lifecycle:
+  post-install:
+    - type: command
+      description: "Restaurar modelos tras apm install (setup-auto-configure-models)"
+      command: node .agents/skills/configure-models/scripts/post-apm-apply.mjs
+      timeoutSec: 90
+  post-update:
+    - type: command
+      description: "Restaurar modelos tras apm update (setup-auto-configure-models)"
+      command: node .agents/skills/configure-models/scripts/post-apm-apply.mjs
+      timeoutSec: 90
