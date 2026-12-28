@@ -5,10 +5,10 @@ Reglamento (UE) 2024/1689, CELEX 32024R1689. Fecha: 2026-12-10.
 
 ## Sistema evaluado
 
-- **Descripción:** job-helper ordena y puntúa ofertas de LinkedIn según el perfil de la persona que lo usa, con un modelo de Ollama que corre en su máquina. Además genera textos adaptados (CV y carta, con `tailor`) que la persona revisa antes de enviarlos. No decide si la persona postula ni habla con reclutadores en su nombre.
-- **Rol de la persona responsable:** responsable del despliegue, y también quien usa el sistema para su propia búsqueda de empleo. El modelo lo proporciona un tercero (Ollama); no hay entrenamiento propio.
+- **Descripción:** job-helper ordena y puntúa ofertas de LinkedIn según el perfil de la persona que lo usa, con un modelo de Ollama que corre en su máquina o, si la persona lo activa, con Claude, un modelo de Anthropic en la nube. Además genera textos adaptados (CV y carta, con `tailor`) que la persona revisa antes de enviarlos. No decide si la persona postula ni habla con reclutadores en su nombre.
+- **Rol de la persona responsable:** responsable del despliegue, y también quien usa el sistema para su propia búsqueda de empleo. El modelo lo proporciona un tercero (Ollama o Anthropic); no hay entrenamiento propio.
 
-Fuente: docs/CONSTITUTION.md («Objetivo» y «Alcance»); pyproject.toml (dependencia `ollama`); entrevista (2026-12-10).
+Fuente: docs/CONSTITUTION.md («Objetivo» y «Alcance»); pyproject.toml (dependencias `ollama` y `anthropic`); entrevista (2026-12-10).
 
 > **Hueco:** si el proyecto llegara a ofrecerse a terceros, o a un empleador, el rol y la clasificación cambian y hay que volver a clasificar.
 

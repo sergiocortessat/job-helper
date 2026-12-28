@@ -16,7 +16,7 @@ Fuente: docs/CONSTITUTION.md, sección «Datos personales».
 
 ## 1. Descripción del tratamiento y sus fines
 
-El tratamiento lee ofertas de LinkedIn desde el Chrome de la persona, descarta según criterios, puntúa con un modelo de Ollama local según su perfil y guarda el histórico, una memoria semántica de ofertas aplicadas y rechazadas, las shortlists y los documentos adaptados en `data/` (incluido `data/tailored/`). La finalidad es ayudar a la persona a elegir ofertas en su búsqueda de empleo.
+El tratamiento lee ofertas de LinkedIn desde el Chrome de la persona, descarta según criterios, puntúa según su perfil con un modelo de Ollama local (o con Claude, en la API de Anthropic, si la persona lo activa) y guarda el histórico, una memoria semántica de ofertas aplicadas y rechazadas, las shortlists y los documentos adaptados en `data/` (incluido `data/tailored/`). La finalidad es ayudar a la persona a elegir ofertas en su búsqueda de empleo.
 
 Fuente: docs/CONSTITUTION.md, «Objetivo», «Alcance» y «Datos personales»; docs/USAGE.md y docs/COMMANDS.md.
 
@@ -27,11 +27,13 @@ Fuente: docs/CONSTITUTION.md, «Objetivo», «Alcance» y «Datos personales»; 
 - **Base jurídica:** interés legítimo (RGPD 6.1.f), la búsqueda de empleo de la persona. El uso se declara personal (RGPD 2.2.c).
 - **Minimización y finalidad:** los datos se usan solo para puntuar y ordenar ofertas. Sin inventario de campos, la minimización no está verificada.
 - **Conservación:** `data/` se conserva un año. El borrado pasado ese plazo es manual, con `job-helper forget`; no hay borrado automático.
-- **Destinatarios:** ninguno con LangSmith apagado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU. Es un encargado y sus garantías de transferencia no están verificadas. `tailor` apaga las trazas durante su ejecución.
+- **Destinatarios:** ninguno por defecto. Con `MODEL_PROVIDER=claude`, Anthropic recibe la oferta, los criterios y el perfil al puntuar y, con `tailor`, el recorte de la oferta y el contenido del CV maestro sin nombre ni cabecera de contacto. Conserva entradas y salidas hasta 30 días (hasta 2 años si un sistema automático las marca, con las excepciones de su política), sin entrenar con ellas salvo feedback o autorización expresa. La persona responsable acepta esa retención. El texto de las ofertas puede incluir datos de terceros (reclutadores o equipos de contratación), que también salen. El proyecto no tiene vía para pedir a Anthropic el borrado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU. Es un encargado y sus garantías de transferencia no están verificadas. `tailor` apaga las trazas durante su ejecución.
 
 Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios».
 
 > **Hueco:** las garantías de transferencia de LangSmith no están verificadas. Hay que comprobarlas antes de activarlo.
+
+> **Hueco:** las garantías de transferencia de Anthropic y su contrato de encargado (RGPD 28) no están verificados. Hay que comprobarlos antes de usar `claude`.
 
 ## 3. Riesgos para los derechos de los interesados
 
@@ -39,6 +41,7 @@ Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios».
 | --- | --- | --- | --- |
 | Datos de terceros (reclutadores) en el texto de las ofertas, guardados sin finalidad escrita | Media | Baja | DP-01, RGPD 5 |
 | Datos del perfil enviados a un encargado (LangSmith) si se activa sin revisar | Baja | Media | DP-10, RGPD 28 |
+| Datos del perfil y del CV enviados a Anthropic y conservados fuera de la máquina | Media | Media | DP-10, RGPD 28 |
 | Conservación de histórico y documentos adaptados más de lo necesario | Media | Media | DP-01, RGPD 5 |
 | Acceso no autorizado a `data/` en el equipo de la persona | Baja | Alta | DP-11, RGPD 32 |
 | Ranking de ofertas según el perfil que la persona no puede impugnar ni comprender | Baja | Baja | DP-08, RGPD 22 |
@@ -54,6 +57,7 @@ Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios»; data-protec
 | --- | --- | --- |
 | Datos de terceros | Solo se guarda lo necesario para puntuar; la nota cita el texto literal de la oferta | Declarada en docs/CONSTITUTION.md; no verificada en código |
 | Encargado LangSmith | Apagado por defecto; `tailor` apaga las trazas | Declarada en docs/CONSTITUTION.md |
+| Encargado Anthropic | Apagado por defecto; aviso antes de enviar; `tailor` no envía nombre ni cabecera de contacto | Implementada; garantías de transferencia sin verificar |
 | Conservación | Plazo de un año con `job-helper forget` | Declarada; el borrado depende de la persona |
 | Acceso a `data/` | `data/` y `.env` fuera de git | Declarada en docs/CONSTITUTION.md |
 | Decisiones sobre la búsqueda | La decisión de postular la toma la persona | Declarada en docs/CONSTITUTION.md |
@@ -76,7 +80,7 @@ Fuente: salida de `setup-compliance detect` (`traceMonitoring`, 2026-12-10).
 
 ## Revisión
 
-Revisar esta evaluación si cambia el tratamiento: si se activa LangSmith, si se añade un campo personal nuevo, si se comparte el proyecto con otras personas o si cambia el plazo de conservación. La revisión la hace la persona responsable.
+Revisar esta evaluación si cambia el tratamiento: si se activa LangSmith o Claude, si cambia la política de retención de Anthropic, si se añade un campo personal nuevo, si se comparte el proyecto con otras personas o si cambia el plazo de conservación. La revisión la hace la persona responsable.
 
 Fuente: entrevista (2026-12-10).
 
