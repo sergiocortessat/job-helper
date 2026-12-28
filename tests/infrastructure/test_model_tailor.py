@@ -119,14 +119,14 @@ def test_letter_call_reuses_the_cv_selection_without_recalculating():
     assert len(cv_chat.calls) == 1
     assert len(letter_chat.calls) == 1
     prompt = "\n".join(content for _, content in letter_chat.calls[0])
-    assert "## Selección ya calculada (no la recalcula)" in prompt
+    assert "## Selection already made (do not recompute it)" in prompt
     assert "análisis de la oferta" in prompt
     assert "Resumen adaptado" in prompt
     assert "skill-backend" in prompt
     assert "proj-alpha" in prompt
     assert "role-beta" in prompt
-    assert "Los ids que devuelvas deben estar entre los" in prompt
-    assert "no resumas tu trayectoria general" in prompt
+    assert "The ids you return must be among the selected" in prompt
+    assert "do not summarize their whole career" in prompt
 
 
 def test_system_prompt_forbids_invented_content_and_template_markup():
@@ -134,14 +134,61 @@ def test_system_prompt_forbids_invented_content_and_template_markup():
     model(cv_chat).tailor_cv(OFFER_TEXT, MASTER)
 
     system, human = cv_chat.calls[0][0][1], cv_chat.calls[0][1][1]
-    assert "no inventes experiencia" in system
-    assert "No escribas LaTeX ni Markdown de plantilla" in system
-    assert "mantén la terminología" in system
-    assert "sin superlativos" in system
+    assert "do not invent experience" in system
+    assert "Do not write LaTeX, template Markdown" in system
+    assert "keep technical terminology" in system
+    assert "Avoid superlatives" in system
     assert "production-grade" in system
     assert OFFER_TEXT in human
     assert "skill-backend" in human
     assert "role-beta" in human
+
+
+def cv_messages(offer_text=OFFER_TEXT):
+    cv_chat = FakeChat(CvResponse.model_validate(cv_payload()))
+    model(cv_chat).tailor_cv(offer_text, MASTER)
+    return cv_chat.calls[0][0][1], cv_chat.calls[0][1][1]
+
+
+def letter_messages():
+    letter_chat = FakeChat(LetterResponse.model_validate(letter_payload()))
+    draft = CvDraft("Summary", ("skill-backend",), ("proj-alpha",))
+    model(FakeChat(), letter_chat).tailor_letter(OFFER_TEXT, MASTER, draft)
+    return letter_chat.calls[0][0][1], letter_chat.calls[0][1][1]
+
+
+def test_prompts_ask_for_english_whatever_the_offer_language():
+    system, human = cv_messages()
+    _, letter = letter_messages()
+
+    assert "Always write in English, even when the offer" in system
+    assert "sentences in English" in human
+    assert "three paragraphs in English" in letter
+
+
+def test_cv_prompt_asks_for_a_short_summary_about_the_person():
+    _, human = cv_messages()
+
+    assert "3 or 4 sentences" in human
+    assert "describe the person" in human
+    assert "using only facts from the master CV" in human
+    assert "Do not describe the offer" in human
+    assert "do not copy sentences from the offer" in human
+
+
+def test_cv_prompt_asks_to_prioritize_instead_of_returning_everything():
+    _, human = cv_messages()
+
+    assert "do not return everything" in human
+    assert "Choose individual bullet ids" in human
+    assert "includes all of its bullets" in human
+
+
+def test_cv_prompt_limits_projects_and_bullets_and_keeps_every_job():
+    _, human = cv_messages()
+
+    assert "at most 3 projects, with at most 3 bullets each" in human
+    assert "Keep every job of the master CV, with at most 4 bullets each" in human
 
 
 def test_invalid_schema_raises_invalid_tailor_response():
