@@ -40,6 +40,7 @@ def new_cards(cards: Sequence[JobPosting], store: SeenStore) -> NewCards:
 
 def card_exclusion(
     cards: Sequence[JobPosting],
+    *,
     criteria: Criteria,
     store: SeenStore,
     run_at: datetime,
@@ -57,7 +58,7 @@ def card_exclusion(
 
 
 def full_exclusion(
-    posting: JobPosting, criteria: Criteria, store: SeenStore, run_at: datetime
+    posting: JobPosting, *, criteria: Criteria, store: SeenStore, run_at: datetime
 ) -> Discard | None:
     """Aplica la exclusión a una oferta abierta y registra el descarte, si lo hay."""
     return _exclude(posting, criteria, store, run_at, "full")

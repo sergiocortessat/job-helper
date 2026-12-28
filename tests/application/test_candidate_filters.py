@@ -79,7 +79,7 @@ def test_card_exclusion_records_rule():
     ok = posting(job_id="1")
     bad = posting(job_id="2", title="Desarrollador PHP")
 
-    candidates, discards = card_exclusion([ok, bad], CRITERIA, store, RUN_AT)
+    candidates, discards = card_exclusion([ok, bad], criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert candidates == [ok]
     assert discards == [
@@ -99,7 +99,7 @@ def test_full_exclusion_records_rule():
     store = MemoryStore()
     bad = posting(job_id="2", description="Alemán imprescindible.")
 
-    discard = full_exclusion(bad, CRITERIA, store, RUN_AT)
+    discard = full_exclusion(bad, criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert discard is not None
     assert (discard.phase, discard.rule, discard.matched) == ("full", "languages", "alemán")
@@ -110,7 +110,12 @@ def test_full_exclusion_returns_none_and_records_nothing():
     store = MemoryStore()
 
     assert (
-        full_exclusion(posting(description="FastAPI y PostgreSQL."), CRITERIA, store, RUN_AT)
+        full_exclusion(
+            posting(description="FastAPI y PostgreSQL."),
+            criteria=CRITERIA,
+            store=store,
+            run_at=RUN_AT,
+        )
         is None
     )
     assert store.records == {}
