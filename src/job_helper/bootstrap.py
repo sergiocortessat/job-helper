@@ -42,6 +42,7 @@ from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
+from job_helper.infrastructure.model_provider import ModelProvider
 from job_helper.infrastructure.model_scorer import ModelScorer
 from job_helper.infrastructure.model_tailor import ModelTailor
 from job_helper.infrastructure.offer_state_store import (
@@ -111,6 +112,16 @@ def configure_tracing(environ: MutableMapping[str, str]) -> str | None:
         return None
     environ[_TRACING_VAR] = "false"
     return f"{_API_KEY_VAR} falta o no tiene un valor real: se desactiva {_TRACING_VAR}."
+
+
+def _warn_data_recipient(provider: ModelProvider) -> None:
+    """Avisa de que los datos salen de la máquina cuando el proveedor es remoto."""
+    if provider.data_recipient is not None:
+        warnings.warn(
+            f"Los datos salen de esta máquina: se envían a {provider.data_recipient}.",
+            UserWarning,
+            stacklevel=3,
+        )
 
 
 def _run_block_problem(info: RunBlockInfo) -> str:
@@ -270,11 +281,18 @@ def run_tailor(
     """Adapta a la oferta el CV y la carta, o solo la carta con `letter_only`, con las
     trazas apagadas.
 
-    No comprueba el entorno ni abre Chrome. `LANGSMITH_TRACING` vuelve a su valor
-    anterior al terminar, también si la generación falla.
+    Comprueba el proveedor del modelo antes de generar y no abre Chrome.
+    `LANGSMITH_TRACING` vuelve a su valor anterior al terminar, también si la generación
+    falla.
     """
     settings = load_settings(root)
     provider = create_provider(os.environ)
+    reason = provider.check()
+    if reason is not None:
+        raise ScorerUnavailableError(
+            provider.base_url, provider.model, reason, action="adaptar los documentos"
+        )
+    _warn_data_recipient(provider)
     previous_tracing = os.environ.get(_TRACING_VAR)
     os.environ[_TRACING_VAR] = "false"
     memory = _open_memory(root, settings)
@@ -329,6 +347,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
         raise RunBlockedError(blocked.signal or "unknown", already_blocked=True)
     settings = load_settings(root)
     provider = create_provider(os.environ)
+    _warn_data_recipient(provider)
     notice = configure_tracing(os.environ)
     if notice is not None:
         warnings.warn(notice, UserWarning, stacklevel=2)

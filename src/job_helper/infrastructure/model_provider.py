@@ -13,6 +13,8 @@ class ModelProvider(Protocol):
 
     model: str
     base_url: str
+    # A quién se envían los datos si el proveedor es remoto; `None` si es local.
+    data_recipient: str | None
 
     def build_structured_chat(
         self, schema: type[BaseModel], *, max_tokens: int, context_tokens: int | None = None

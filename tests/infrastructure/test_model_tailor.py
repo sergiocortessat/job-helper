@@ -283,3 +283,14 @@ def test_unclassified_error_propagates_unchanged():
         model(FakeChat(error=error)).tailor_cv(OFFER_TEXT, MASTER)
 
     assert info.value is error
+
+
+def test_master_sent_to_the_model_has_no_name_or_contact_header():
+    cv_system, cv_user = cv_messages()
+    letter_system, letter_user = letter_messages()
+    sent = "\n".join([cv_system, cv_user, letter_system, letter_user])
+
+    assert MASTER.name
+    assert MASTER.name not in sent
+    for value in MASTER.contact.values():
+        assert value not in sent

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 
+from job_helper.infrastructure.claude_provider import ClaudeProvider
 from job_helper.infrastructure.model_provider import ModelProvider
 from job_helper.infrastructure.ollama_provider import OllamaProvider
 from job_helper.shared.errors import UnknownModelProviderError
@@ -11,6 +12,7 @@ _DEFAULT_PROVIDER = "ollama"
 
 PROVIDERS: dict[str, Callable[[Mapping[str, str]], ModelProvider]] = {
     "ollama": OllamaProvider.from_env,
+    "claude": ClaudeProvider.from_env,
 }
 
 

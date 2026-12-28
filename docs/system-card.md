@@ -5,7 +5,7 @@ Fecha: 2026-12-10.
 
 ## Descripción del sistema
 
-job-helper entrega cada día una shortlist de ofertas de LinkedIn, ordenada por encaje con el perfil de la persona y con motivos comprobables en el texto de la oferta. Componentes: lectura de ofertas desde un Chrome con depuración remota (sesión iniciada a mano); descarte por criterios de `criteria.yaml`; puntuación con un modelo de Ollama local; histórico y memoria semántica en `data/`; y `tailor`, que adapta CV y carta a una oferta. Se ejecuta en la máquina de la persona, con Docker opcional para Ollama.
+job-helper entrega cada día una shortlist de ofertas de LinkedIn, ordenada por encaje con el perfil de la persona y con motivos comprobables en el texto de la oferta. Componentes: lectura de ofertas desde un Chrome con depuración remota (sesión iniciada a mano); descarte por criterios de `criteria.yaml`; puntuación con un modelo de Ollama local o, si se activa, con Claude; histórico y memoria semántica en `data/`; y `tailor`, que adapta CV y carta a una oferta. Se ejecuta en la máquina de la persona, con Docker opcional para Ollama.
 
 Fuente: docs/CONSTITUTION.md, «Objetivo» y «Alcance»; docs/COMMANDS.md («Servicios locales»); pyproject.toml.
 
@@ -23,11 +23,11 @@ Fuente: docs/CONSTITUTION.md, «Alcance» y «Principios».
 
 ## Modelos y datos
 
-- **Modelo de IA:** de terceros, servido por Ollama en local (`127.0.0.1:11434`). No hay entrenamiento ni ajuste propio, así que no hay model card ni data card.
-- **Servicios externos:** LangSmith, solo si la persona lo activa.
+- **Modelo de IA:** de terceros, servido por Ollama en local (`127.0.0.1:11434`) o, si la persona lo activa, Claude en la API de Anthropic (`claude-haiku-5-5` por defecto). No hay entrenamiento ni ajuste propio, así que no hay model card ni data card.
+- **Servicios externos:** la API de Claude y LangSmith, solo si la persona los activa.
 - **Datos de entrada:** las ofertas de LinkedIn y el perfil y los criterios de la persona.
 
-Fuente: pyproject.toml (dependencia `ollama`); docs/COMMANDS.md («Servicios locales»); docs/CONSTITUTION.md, «Datos personales»; entrevista (2026-12-10).
+Fuente: pyproject.toml (dependencias `ollama` y `anthropic`); docs/COMMANDS.md («Servicios locales»); docs/CONSTITUTION.md, «Datos personales»; entrevista (2026-12-10).
 
 > **Hueco:** no hay ficha del modelo concreto de Ollama. Hay que anotar su nombre y origen en `config/` o en el README.
 
@@ -45,7 +45,8 @@ El registro local de trazas no está declarado ni activo (`setup-compliance dete
 
 - Automatizar LinkedIn puede ir contra sus condiciones de uso. La persona lo conoce y lo asume (docs/CONSTITUTION.md, «Principios»).
 - Una señal de riesgo de LinkedIn para el día y no reintenta.
-- Puntuación de un modelo local: puede equivocarse en el encaje, y la persona decide.
+- Puntuación de un modelo (local o Claude): puede equivocarse en el encaje, y la persona decide.
+- Con `claude`, los datos salen de la máquina (ver `dpia.md`).
 - Riesgos de datos personales: ver `dpia.md`.
 - Riesgos de seguridad e IA: ver `security.md`.
 - Categoría AI Act propuesta: riesgo mínimo, con un hueco sobre el art. 50.2 (ver `ai-act.md`).

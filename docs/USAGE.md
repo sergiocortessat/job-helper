@@ -30,7 +30,7 @@ El comando de terminal devuelve siempre uno de estos códigos; cada tarea declar
 
 Tienen que estar listos:
 
-- El modelo del proveedor de `MODEL_PROVIDER` disponible. Con `ollama`, el de `OLLAMA_MODEL` descargado.
+- El modelo del proveedor de `MODEL_PROVIDER` disponible. Con `ollama`, el de `OLLAMA_MODEL` descargado; con `claude`, `ANTHROPIC_API_KEY` en `.env`, con saldo, y el modelo de `CLAUDE_MODEL` (ver [README](../README.md#usar-claude-opcional)).
 - Ollama escuchando en `OLLAMA_BASE_URL`, con `nomic-embed-text` descargado para la memoria semántica.
 - `.env` creado, y `config/profile.md` y `config/criteria.yaml` copiados de `templates/`.
 - El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano.
@@ -51,7 +51,7 @@ uv run jupyter lab notebooks/daily.ipynb
 Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
 1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos, que `MODEL_PROVIDER` es un valor admitido, que el modelo de ese proveedor está disponible y que Ollama responde y tiene el modelo de embeddings `nomic-embed-text`. Lista lo que falta o dice que todo está listo.
-2. Ejecuta el día.
+2. Ejecuta el día. Con `claude`, avisa de que los datos salen de la máquina hacia Anthropic; un fallo de clave, saldo, límite de gasto o de peticiones lo detiene con `SCORER_UNAVAILABLE`, sin pasar a Ollama.
 3. Si la celda 2 produjo un resultado, muestra el top (columna «ID» con el `job_id`, columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
 Desde la terminal:
@@ -192,6 +192,7 @@ El corte es hoy menos 365 días y no se puede cambiar con ninguna opción. Es vi
 | Registro de ejecuciones (`data/runs.jsonl`) | Las líneas con `started_at` anterior al corte. El fichero se reescribe de forma atómica; si no hay nada que borrar, no se toca. |
 | Documentos adaptados (`data/tailored/`) | Los ficheros `.tex` y `.md` cuya fecha del nombre (`AAAA-MM-DD-…`) es anterior a la del corte. Los ficheros con nombre sin fecha legible se conservan y se cuentan aparte en `unreadable`, en la columna «Conservados sin fecha legible» de la salida. |
 
+- `forget` solo borra lo local: lo enviado a Anthropic con `claude` sigue su plazo de retención, y job-helper no tiene forma de pedir su borrado.
 - `--dry-run` cuenta lo mismo que borraría sin borrar ni modificar nada. Lánzalo antes: el borrado no se deshace.
 - La salida es una tabla con una fila por almacén y la fecha de corte. Lo que no tiene fecha legible se conserva y se cuenta aparte. Solo lleva recuentos y códigos, nunca títulos, empresas ni ids de oferta.
 - Un fallo en un almacén no impide los demás: el resultado lo nombra con su código y el comando sale con `1`. Si `data/offer-state.sqlite` no se puede abrir, sale con `1` sin procesar ningún almacén, igual que `list` y `mark`.
@@ -209,7 +210,7 @@ Excepciones de salida: el `0` vale también con cero que borrar; un almacén fal
 
 ## Adaptar documentos a una oferta
 
-`tailor REF [--letter] [--letter-only] [--force]` genera un CV adaptado a una oferta guardada y, con `--letter`, una carta de presentación; con `--letter-only`, escribe solo la carta. Es voluntario y manual: no forma parte del día, no comprueba el entorno ni se conecta a Chrome ni a LinkedIn y no toca el grafo del día. `REF` es el id o la URL de la oferta, como en `mark`.
+`tailor REF [--letter] [--letter-only] [--force]` genera un CV adaptado a una oferta guardada y, con `--letter`, una carta de presentación; con `--letter-only`, escribe solo la carta. Es voluntario y manual: no forma parte del día, no se conecta a Chrome ni a LinkedIn y no toca el grafo del día. Antes de generar comprueba el proveedor del modelo y, con `claude`, avisa de que los datos salen de la máquina: envía el recorte guardado de la oferta y el contenido del CV maestro, sin nombre ni cabecera de contacto. `REF` es el id o la URL de la oferta, como en `mark`.
 
 ```bash
 uv run job-helper tailor 4012345678
@@ -245,7 +246,7 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `CONFIG_NOT_FOUND` | Copia las plantillas de `templates/` en `config/` (ver [CONFIGURATION.md](CONFIGURATION.md)). |
 | `INVALID_CRITERIA` | Corrige el campo que nombra. |
 | `UNKNOWN_MODEL_PROVIDER` | Pon en `MODEL_PROVIDER` uno de los valores que nombra el error, o quita la variable para usar `ollama`. |
-| `SCORER_UNAVAILABLE` | Con `ollama`, levanta Ollama y descarga `OLLAMA_MODEL`. |
+| `SCORER_UNAVAILABLE` | Con `ollama`, levanta Ollama y descarga `OLLAMA_MODEL`. Con `claude`, revisa la clave, `CLAUDE_MODEL`, la conexión, el saldo y los límites de la cuenta. |
 | `INVALID_SCORE` | Si pasa a menudo, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 | `BROWSER_UNAVAILABLE` | Lanza `scripts/start-chrome.sh`. |
 | `LOGIN_REQUIRED` | Inicia sesión a mano en el Chrome de `scripts/start-chrome.sh` y vuelve a lanzar el día. |

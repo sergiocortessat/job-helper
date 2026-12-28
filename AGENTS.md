@@ -22,6 +22,10 @@ Quién lanza cada comando está en [docs/COMMANDS.md](docs/COMMANDS.md). Los age
 
 Simple mode. Rama base `staging`. Una tarea cada vez en `staging`. La pull request va de `staging` a `main` sin draft y la persona la fusiona con merge commit. Antes de entregar pasan en verde los comandos que ejecutan los agentes (ver [Comandos](#comandos)).
 
+## Datos que salen de la máquina
+
+Con `MODEL_PROVIDER=claude`, la oferta, los criterios, el perfil y el contenido del CV maestro (sin nombre ni cabecera de contacto) se envían a Anthropic, que los conserva hasta 30 días (hasta 2 años si un sistema automático los marca). Detalle en [README.md](README.md#usar-claude-opcional).
+
 ## Idioma
 
 Documentación y respuestas en español. Identificadores del código y commits en inglés. Prosa declarativa y concreta.
@@ -31,7 +35,9 @@ Documentación y respuestas en español. Identificadores del código y commits e
 
 Antes de escribir código o configuración con estas librerías, consulta su documentación actual con Context7 (use context7) y respeta la versión que usa el proyecto:
 
+- anthropic
 - httpx
+- langchain-anthropic
 - langchain-ollama
 - langgraph
 - langgraph-checkpoint-sqlite

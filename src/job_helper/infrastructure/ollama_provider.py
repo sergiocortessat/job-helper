@@ -51,6 +51,8 @@ def _with_tag(name: str) -> str:
 class OllamaProvider:
     """Modelo servido por Ollama en `base_url`."""
 
+    data_recipient: str | None = None
+
     def __init__(self, base_url: str, model: str) -> None:
         self.base_url = base_url
         self.model = model

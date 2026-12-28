@@ -12,7 +12,9 @@ job-helper usa las siguientes dependencias directas. Cada una conserva su propia
 
 | Paquete | Licencia declarada |
 | --- | --- |
+| anthropic | Apache-2.0 |
 | httpx | BSD-3-Clause |
+| langchain-anthropic | MIT |
 | langchain-ollama | MIT |
 | langgraph | MIT |
 | langgraph-checkpoint-sqlite | MIT |
@@ -30,4 +32,4 @@ Las dependencias de estas dependencias (transitivas) siguen sus propias licencia
 
 ## Modelos y servicios externos
 
-job-helper no incluye modelos de IA. Ejecuta los modelos que la persona descarga en su máquina con Ollama, y cada modelo tiene sus propias condiciones de uso. LangSmith solo se usa si la persona lo activa, y entonces se rige por sus propias condiciones.
+job-helper no incluye modelos de IA. Ejecuta los modelos que la persona descarga en su máquina con Ollama, y cada modelo tiene sus propias condiciones de uso. La API de Claude, de Anthropic, y LangSmith solo se usan si la persona los activa, y entonces se rigen por sus propias condiciones.

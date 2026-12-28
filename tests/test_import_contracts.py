@@ -20,6 +20,8 @@ FORBIDDEN_LIBRARIES = {
     "langgraph",
     "mem0",
     "qdrant_client",
+    "anthropic",
+    "langchain_anthropic",
 }
 
 

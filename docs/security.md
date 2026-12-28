@@ -10,7 +10,7 @@ Fecha: 2026-12-10.
 | Perfil, criterios y CV maestro | `data/` y el perfil de `criteria.yaml` (fuera de git) | Datos personales de la persona |
 | Histórico, memoria semántica y shortlists | `data/` | Datos personales y del historial de búsqueda |
 | Documentos adaptados | `data/tailored/` | CV y cartas con datos personales |
-| Secretos (claves de LangSmith y de otros servicios) | `.env` (fuera de git) | Acceso a servicios de terceros |
+| Secretos (claves de Anthropic, LangSmith y otros servicios) | `.env` (fuera de git) | Acceso a servicios de terceros |
 | Sesión de LinkedIn | Perfil dedicado de Chrome (depuración remota, puerto 9222) | Acceso a la cuenta de la persona |
 
 Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; docs/COMMANDS.md («Servicios locales»).
@@ -35,7 +35,7 @@ Fuente: docs/CONSTITUTION.md, «Alcance»; pyproject.toml; apm.yml; entrevista (
 | Id | Amenaza | Activo | Mitigación |
 | --- | --- | --- | --- |
 | T-01 | Inyección de instrucciones: el texto de una oferta intenta cambiar la puntuación o el comportamiento del modelo | Shortlist y `criteria.yaml` | Una nota cuya cita no aparece literal en la oferta se marca y no se da por buena (docs/CONSTITUTION.md, «Principios»). Mitigación parcial: no hay verificación de que el modelo ignore instrucciones dentro de la oferta. |
-| T-02 | Fuga de datos por las respuestas o los registros: el modelo o un log expone el perfil o un secreto | `data/`, `.env` | Sin secretos en logs, errores ni mensajes (docs/CONSTITUTION.md, «Principios»). Las trazas de LangSmith están apagadas por defecto y `tailor` las apaga. |
+| T-02 | Fuga de datos por las respuestas o los registros: el modelo o un log expone el perfil o un secreto | `data/`, `.env` | Sin secretos en logs, errores ni mensajes (docs/CONSTITUTION.md, «Principios»). Las trazas de LangSmith están apagadas por defecto y `tailor` las apaga. Con `claude` (apagado por defecto), los datos salen hacia Anthropic, que los conserva hasta 30 días (hasta 2 años si los marca); el día y `tailor` lo avisan, los errores no llevan la clave y el destino de la API es fijo. |
 | T-03 | Envenenamiento de datos: una oferta o un documento manipulado llega a la memoria semántica y sesga las siguientes puntuaciones | `data/` (memoria semántica) | La memoria guarda solo ofertas aplicadas o rechazadas por la persona. No hay validación automática del contenido. |
 | T-04 | Control del navegador por otro proceso a través del puerto 9222, con la sesión de LinkedIn | Sesión de LinkedIn | Perfil dedicado de Chrome, abierto por la persona (docs/COMMANDS.md, «Servicios locales»). Falta confirmar que el puerto solo escucha en localhost. |
 | T-05 | Dependencia comprometida en una actualización | Todo el proyecto | `uv.lock` fija versiones (docs/COMMANDS.md, «Entorno»); CI con `uv sync --locked`. |
@@ -45,6 +45,8 @@ Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; docs/COMMAN
 > **Hueco:** T-01 y T-03 solo tienen mitigación parcial: no hay pruebas de resistencia a instrucciones dentro de las ofertas ni validación de la memoria. Falta confirmar la mitigación de T-04.
 
 ## Riesgo residual
+
+- Con `claude`, los datos enviados quedan fuera del control de la persona durante la retención. Las garantías de transferencia y el contrato de encargado de Anthropic no están verificados.
 
 - Automatizar LinkedIn puede ir contra sus condiciones de uso. La persona lo acepta (docs/CONSTITUTION.md, «Principios»).
 - T-01 y T-03: riesgo residual de que una oferta manipulada sesgue el top. La persona lo acepta al revisar cada nota.

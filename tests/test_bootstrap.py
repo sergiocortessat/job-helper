@@ -1138,6 +1138,15 @@ def _install_tailor_doubles(
     def must_not_call(*args, **kwargs):
         raise AssertionError("run_tailor no debe comprobar el entorno ni abrir el navegador")
 
+    real_create_provider = bootstrap.create_provider
+
+    def sin_comprobacion_de_red(environ):
+        """Crea el proveedor real del entorno y sustituye su comprobación por una sin red."""
+        provider = real_create_provider(environ)
+        provider.check = lambda: None
+        return provider
+
+    monkeypatch.setattr(bootstrap, "create_provider", sin_comprobacion_de_red)
     monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", FakeMemory)
     if not real_model:
         monkeypatch.setattr(bootstrap, "ModelTailor", FakeModel)
@@ -1425,6 +1434,7 @@ class FalseProvider:
 
     model = "falso:1"
     base_url = "http://falso.invalid"
+    data_recipient = None
 
     def __init__(self):
         self.chats: list[type] = []
@@ -1589,3 +1599,27 @@ def test_run_tailor_unknown_provider_stops_before_model(tmp_path, monkeypatch):
 def test_list_offers_works_with_unknown_provider(tmp_path, monkeypatch):
     monkeypatch.setenv("MODEL_PROVIDER", "otro")
     assert bootstrap.list_offers(tmp_path) == []
+
+
+def test_remote_provider_warns_with_its_recipient_before_the_first_call(
+    tmp_path, monkeypatch, false_provider
+):
+    state = _install_tailor_doubles(monkeypatch, tmp_path, real_model=True)
+    false_provider.data_recipient = "Destinatario de prueba"
+
+    with pytest.warns(UserWarning, match="Destinatario de prueba"):
+        bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert false_provider.calls == [CvResponse]
+    assert state["released"] == []
+
+
+def test_local_provider_emits_no_data_warning(tmp_path, monkeypatch, false_provider):
+    _install_tailor_doubles(monkeypatch, tmp_path, real_model=True)
+    false_provider.data_recipient = None
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert not [w for w in caught if "salen de esta máquina" in str(w.message)]
