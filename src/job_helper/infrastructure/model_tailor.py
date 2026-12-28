@@ -1,16 +1,13 @@
-"""Propuestas de documentos adaptados con un modelo local de Ollama (`TailorModel`)."""
+"""Propuestas de documentos adaptados con el proveedor elegido (`TailorModel`)."""
 
 from typing import Any
 
-import httpx
-import ollama
-from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
-from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
+from job_helper.infrastructure.model_provider import ModelProvider
 from job_helper.shared.errors import (
     ErrorDetail,
     InvalidTailorResponseError,
@@ -19,8 +16,8 @@ from job_helper.shared.errors import (
 
 # Tope de generación: una respuesta cortada no parsea y sale como InvalidTailorResponseError.
 _MAX_GENERATED_TOKENS = 1500
-# Ventana de contexto fija: cabe el maestro, la oferta y la respuesta, y Ollama no recorta
-# el prompt en silencio ni reserva más memoria de la necesaria.
+# Ventana de contexto fija: cabe el maestro, la oferta y la respuesta, sin que el prompt se
+# recorte en silencio ni se reserve más memoria de la necesaria.
 _CONTEXT_TOKENS = 6144
 
 _SYSTEM_PROMPT = (
@@ -56,38 +53,17 @@ class LetterResponse(BaseModel):
     ids: tuple[str, ...] = Field(default=(), description="Ids del maestro usados en los párrafos")
 
 
-def build_tailor_chats(model: str, base_url: str) -> tuple[Runnable[Any, Any], Runnable[Any, Any]]:
-    """Crea los dos chats de salida estructurada, uno por documento. No contacta con Ollama."""
+class ModelTailor:
+    """Propone el contenido del CV y de la carta con dos llamadas al modelo."""
 
-    def build(schema: type[BaseModel]) -> Runnable[Any, Any]:
-        chat = ChatOllama(
-            model=model,
-            base_url=base_url,
-            reasoning=False,
-            temperature=0,
-            num_predict=_MAX_GENERATED_TOKENS,
-            num_ctx=_CONTEXT_TOKENS,
+    def __init__(self, provider: ModelProvider) -> None:
+        self._provider = provider
+        self._cv_chat, self._letter_chat = (
+            provider.build_structured_chat(
+                schema, max_tokens=_MAX_GENERATED_TOKENS, context_tokens=_CONTEXT_TOKENS
+            )
+            for schema in (CvResponse, LetterResponse)
         )
-        return chat.with_structured_output(schema)
-
-    return build(CvResponse), build(LetterResponse)
-
-
-class OllamaTailorModel:
-    """Propone el contenido del CV y de la carta con dos llamadas a Ollama."""
-
-    def __init__(
-        self,
-        cv_chat: Runnable[Any, Any],
-        letter_chat: Runnable[Any, Any],
-        *,
-        base_url: str,
-        model: str,
-    ) -> None:
-        self._cv_chat = cv_chat
-        self._letter_chat = letter_chat
-        self._base_url = base_url
-        self._model = model
 
     def tailor_cv(self, offer_text: str, master: MasterCv) -> CvDraft:
         """Devuelve el análisis, el resumen, las habilidades y la selección de ids."""
@@ -109,23 +85,29 @@ class OllamaTailorModel:
     ) -> T:
         try:
             raw = chat.invoke(messages)
-        except OutputParserException as error:
-            raise InvalidTailorResponseError(
-                [ErrorDetail(field=None, message=str(error))]
-            ) from error
-        except ValidationError as error:
-            raise InvalidTailorResponseError.from_validation_error(error) from error
-        except (httpx.HTTPError, ollama.ResponseError, ConnectionError, OSError) as error:
-            raise ScorerUnavailableError(
-                self._base_url, self._model, str(error), action="adaptar los documentos"
-            ) from error
+        except Exception as error:
+            kind = self._provider.classify_error(error)
+            if kind == "unavailable":
+                raise ScorerUnavailableError(
+                    self._provider.base_url,
+                    self._provider.model,
+                    str(error),
+                    action="adaptar los documentos",
+                ) from error
+            if kind == "invalid_response":
+                if isinstance(error, ValidationError):
+                    raise InvalidTailorResponseError.from_validation_error(error) from error
+                raise InvalidTailorResponseError(
+                    [ErrorDetail(field=None, message=str(error))]
+                ) from error
+            raise
         try:
             return schema.model_validate(raw.model_dump() if isinstance(raw, BaseModel) else raw)
         except ValidationError as error:
             raise InvalidTailorResponseError.from_validation_error(error) from error
 
     def __repr__(self) -> str:
-        return f"OllamaTailorModel(model={self._model!r}, base_url={self._base_url!r})"
+        return f"ModelTailor(model={self._provider.model!r}, base_url={self._provider.base_url!r})"
 
 
 def _cv_prompt(offer_text: str, master: MasterCv) -> str:

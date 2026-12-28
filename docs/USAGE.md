@@ -30,7 +30,8 @@ El comando de terminal devuelve siempre uno de estos códigos; cada tarea declar
 
 Tienen que estar listos:
 
-- Ollama escuchando en `OLLAMA_BASE_URL`, con el modelo de `OLLAMA_MODEL` y `nomic-embed-text` descargados.
+- El modelo del proveedor de `MODEL_PROVIDER` disponible. Con `ollama`, el de `OLLAMA_MODEL` descargado.
+- Ollama escuchando en `OLLAMA_BASE_URL`, con `nomic-embed-text` descargado para la memoria semántica.
 - `.env` creado, y `config/profile.md` y `config/criteria.yaml` copiados de `templates/`.
 - El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano.
 
@@ -49,7 +50,7 @@ uv run jupyter lab notebooks/daily.ipynb
 
 Ejecuta las tres celdas de código de `notebooks/daily.ipynb` en orden:
 
-1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos y que Ollama responde y tiene los dos modelos (`OLLAMA_MODEL` y `nomic-embed-text`). Lista lo que falta o dice que todo está listo.
+1. Busca la raíz del proyecto y comprueba el entorno: que existen `config/profile.md` y `config/criteria.yaml`, que los criterios son válidos, que `MODEL_PROVIDER` es un valor admitido, que el modelo de ese proveedor está disponible y que Ollama responde y tiene el modelo de embeddings `nomic-embed-text`. Lista lo que falta o dice que todo está listo.
 2. Ejecuta el día.
 3. Si la celda 2 produjo un resultado, muestra el top (columna «ID» con el `job_id`, columna «Puesto» con la posición y el título, empresa, total, las 5 notas, enlace y motivos), un resumen (ofertas abiertas, ya vistas, duplicadas, límites alcanzados, candidatas sin abrir por el límite y fallos de puntuación), la sección «Posición en LinkedIn» (solo si el top no está vacío), el bloque «Avisos» si lo hay y la tabla de descartes, con la fase, la regla y el término. Si la celda 2 falló, dice que no hay resultado.
 
@@ -77,7 +78,7 @@ El resumen del notebook y del comando añade las candidatas que quedaron sin abr
 
 El modelo justifica cada nota con una cita que copia de la oferta, y la herramienta comprueba que aparece literal en ella, sin distinguir mayúsculas ni espacios. Si no aparece, el motivo de esa nota sale con « (sin cita de la oferta)», en el fichero de la shortlist y en el notebook. La marca no cambia la nota ni el total: avisa de que el motivo no se apoya en el texto de la oferta y puede ser una suposición del modelo.
 
-Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte de la nota. Si la marca sale en muchas notas, el modelo sigue mal la instrucción de citar; revisa `OLLAMA_MODEL`. La nota de salario sin cifra en la oferta no se marca.
+Qué hacer: abre la oferta en LinkedIn y comprueba tú esa parte antes de fiarte de la nota. Si la marca sale en muchas notas, el modelo sigue mal la instrucción de citar; revisa el modelo (con `ollama`, `OLLAMA_MODEL`). La nota de salario sin cifra en la oferta no se marca.
 
 ### Registro de ejecuciones
 
@@ -219,13 +220,13 @@ uv run job-helper tailor 4012345678 --letter --force --plain
 - Con `--letter-only` escribe solo la carta del día, `data/tailored/AAAA-MM-DD-<id>-cover-letter-<persona>-<empresa>.md`: el modelo calcula el borrador del CV igual, pero el comando no renderiza ni escribe ningún `.tex`, y no exige un CV previo de la oferta. Sin `--force` conserva la carta que ya exista con ese nombre y, si existe, ni llama al modelo; con `--force` la reescribe. `--letter` junto a `--letter-only` es un error de uso.
 - Hacen falta tres ficheros en `config/`, fuera de git y que el comando nunca modifica: `config/master_cv.md`, el CV maestro (cabecera con `clave: valor`, grupos de habilidades, proyectos y puestos; cada elemento recibe un id posicional como `project-1-b-2`, o el que le pongas con `<!-- id: nombre -->`); `config/cv_template.tex`, la plantilla TeX del CV; y `config/cover_letter_template.md`, la plantilla de la carta, solo con `--letter` o `--letter-only`. Si falta uno, el comando falla con `CONFIG_NOT_FOUND`. En `templates/` hay un ejemplo de los tres (ver [CONFIGURATION.md](CONFIGURATION.md#cv-maestro-y-plantillas-de-documentos)).
 - El texto de la oferta es el recorte ya guardado en la memoria semántica (título, empresa y los primeros 2000 caracteres de la descripción), leído por `job_id`. Si no hay texto guardado, falla con `OFFER_TEXT_NOT_FOUND`, sin llamar al modelo ni escribir ficheros. No calcula embeddings nuevos ni abre sesión de LinkedIn.
-- El modelo de Ollama da texto libre e ids de elementos del maestro; el código comprueba que los ids existen, rellena las plantillas y arma los documentos. Una sección del CV sin contenido (por ejemplo, sin proyectos) se omite con su título, siempre que el `\section*{...}` esté justo encima de su marcador en `cv_template.tex`. Una respuesta que no cumple el esquema, un id ajeno al maestro o un marcador sin rellenar falla con `INVALID_TAILOR_RESPONSE` y no deja ficheros a medias.
+- El modelo del proveedor elegido da texto libre e ids de elementos del maestro; el código comprueba que los ids existen, rellena las plantillas y arma los documentos. Una sección del CV sin contenido (por ejemplo, sin proyectos) se omite con su título, siempre que el `\section*{...}` esté justo encima de su marcador en `cv_template.tex`. Una respuesta que no cumple el esquema, un id ajeno al maestro o un marcador sin rellenar falla con `INVALID_TAILOR_RESPONSE` y no deja ficheros a medias.
 - Durante la generación las trazas están apagadas (`LANGSMITH_TRACING=false`) y el resultado lo avisa: nada del CV maestro, de la carta ni de la oferta sale a LangSmith. Al terminar, la variable vuelve a su valor anterior, también si la generación falla. El día conserva su comportamiento de trazas.
 - La salida lista los ficheros escritos o conservados, el día de generación y el aviso de trazas; nunca lleva contenido del maestro, de la oferta ni de los documentos.
 
 En el notebook, `notebooks/tailor.ipynb`, con `ref`, `letter`, `letter_only` y `force`: la primera celda de código lista las ofertas guardadas para ver el ID antes de rellenar `ref`; después adapta el CV y, con `letter = True`, la carta; con `letter_only = True`, escribe solo la carta, como `--letter-only`. Solo muestra las rutas de los ficheros.
 
-Excepciones de salida: el `0` vale también si los ficheros ya existían y se conservaron. Sale con `1` ante `INVALID_JOB_REF`, `OFFER_TEXT_NOT_FOUND`, `INVALID_TAILOR_RESPONSE`, `CONFIG_NOT_FOUND`, `SEMANTIC_MEMORY_UNAVAILABLE`, `SCORER_UNAVAILABLE` o `DATA_STORE_UNAVAILABLE`; con `--letter --letter-only` en la misma llamada, sale con `2`.
+Excepciones de salida: el `0` vale también si los ficheros ya existían y se conservaron. Sale con `1` ante `INVALID_JOB_REF`, `UNKNOWN_MODEL_PROVIDER`, `OFFER_TEXT_NOT_FOUND`, `INVALID_TAILOR_RESPONSE`, `CONFIG_NOT_FOUND`, `SEMANTIC_MEMORY_UNAVAILABLE`, `SCORER_UNAVAILABLE` o `DATA_STORE_UNAVAILABLE`; con `--letter --letter-only` en la misma llamada, sale con `2`.
 
 ## Bloqueo por señal de riesgo
 
@@ -243,8 +244,9 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | --- | --- |
 | `CONFIG_NOT_FOUND` | Copia las plantillas de `templates/` en `config/` (ver [CONFIGURATION.md](CONFIGURATION.md)). |
 | `INVALID_CRITERIA` | Corrige el campo que nombra. |
-| `SCORER_UNAVAILABLE` | Levanta Ollama y descarga `OLLAMA_MODEL`. |
-| `INVALID_SCORE` | Si pasa a menudo, revisa `OLLAMA_MODEL`. |
+| `UNKNOWN_MODEL_PROVIDER` | Pon en `MODEL_PROVIDER` uno de los valores que nombra el error, o quita la variable para usar `ollama`. |
+| `SCORER_UNAVAILABLE` | Con `ollama`, levanta Ollama y descarga `OLLAMA_MODEL`. |
+| `INVALID_SCORE` | Si pasa a menudo, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 | `BROWSER_UNAVAILABLE` | Lanza `scripts/start-chrome.sh`. |
 | `LOGIN_REQUIRED` | Inicia sesión a mano en el Chrome de `scripts/start-chrome.sh` y vuelve a lanzar el día. |
 | `RUN_BLOCKED` | Revisa LinkedIn a mano y borra `data/run-block` (ver «Bloqueo por señal de riesgo»). |
@@ -254,6 +256,6 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `DATA_STORE_UNAVAILABLE` | Revisa los permisos y el espacio de `data/` y vuelve a lanzar el comando. |
 | `PAGE_STRUCTURE` | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-y-sesión-de-linkedin)). |
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
-| `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa `OLLAMA_MODEL`. |
+| `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

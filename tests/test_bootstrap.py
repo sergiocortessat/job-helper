@@ -17,6 +17,9 @@ from job_helper.application.offer_results import MarkResult, ReopenResult
 from job_helper.application.tailor_result import TailorResult
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.models import JobPosting, OfferState
+from job_helper.infrastructure import provider_registry
+from job_helper.infrastructure.model_scorer import ScoreResponse
+from job_helper.infrastructure.model_tailor import CvResponse, LetterResponse
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
 from job_helper.shared.errors import (
     BrowserUnavailableError,
@@ -27,11 +30,13 @@ from job_helper.shared.errors import (
     OfferTextNotFoundError,
     RunBlockedError,
     ScorerUnavailableError,
+    UnknownModelProviderError,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 FAKE_KEY = "lsv2_clave_falsa_de_prueba"
 ENV_VARS = (
+    "MODEL_PROVIDER",
     "OLLAMA_BASE_URL",
     "OLLAMA_MODEL",
     "CHROME_CDP_URL",
@@ -134,7 +139,9 @@ def test_find_project_root_missing(tmp_path, monkeypatch):
 
 def test_check_environment(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: calls.append((url, model)))
+    monkeypatch.setattr(
+        bootstrap.ollama_provider, "check_ollama", lambda url, model: calls.append((url, model))
+    )
     root = make_project(tmp_path)
     assert bootstrap.check_environment(root) == []
     assert calls == [
@@ -149,7 +156,7 @@ def test_check_environment_reports_missing_embedding_model(tmp_path, monkeypatch
             return "el modelo no está descargado"
         return None
 
-    monkeypatch.setattr(bootstrap, "check_ollama", only_chat_model)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", only_chat_model)
     problems = bootstrap.check_environment(make_project(tmp_path))
     assert problems == [
         "No se pudo comprobar el modelo de embeddings nomic-embed-text "
@@ -163,7 +170,7 @@ def test_check_environment_reports_missing_scoring_model_text(tmp_path, monkeypa
             return "el modelo no está descargado"
         return None
 
-    monkeypatch.setattr(bootstrap, "check_ollama", only_scoring_model)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", only_scoring_model)
     problems = bootstrap.check_environment(make_project(tmp_path))
     assert len(problems) == 1
     url = "http://127.0.0.1:11434"
@@ -182,7 +189,7 @@ def test_check_environment_both_models_down_reports_scoring_first(tmp_path, monk
     def down(url, model):
         return "Ollama no responde: sin conexión"
 
-    monkeypatch.setattr(bootstrap, "check_ollama", down)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", down)
     problems = bootstrap.check_environment(make_project(tmp_path))
     assert len(problems) == 2
     assert problems[0].splitlines()[0] == (
@@ -196,7 +203,7 @@ def test_check_environment_both_models_down_reports_scoring_first(tmp_path, monk
 
 
 def test_check_environment_reports_problems(tmp_path, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     root = make_project(tmp_path, profile=False)
     (root / "config" / "criteria.yaml").write_text("no: valido\n", encoding="utf-8")
     problems = bootstrap.check_environment(root)
@@ -209,7 +216,7 @@ def test_check_environment_missing_files_and_ollama_down(tmp_path, monkeypatch):
     def down(url, model):
         return "Ollama no responde: sin conexión"
 
-    monkeypatch.setattr(bootstrap, "check_ollama", down)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", down)
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     problems = bootstrap.check_environment(tmp_path)
     assert len(problems) == 4
@@ -233,7 +240,7 @@ def _write_run_block(root: Path, content: str) -> Path:
 
 
 def test_check_environment_fails_with_run_block(tmp_path, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     root = make_project(tmp_path)
     _write_run_block(root, '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}')
     problems = bootstrap.check_environment(root)
@@ -245,7 +252,7 @@ def test_check_environment_fails_with_run_block(tmp_path, monkeypatch):
 
 
 def test_check_environment_fails_with_unreadable_run_block(tmp_path, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     root = make_project(tmp_path)
     _write_run_block(root, "{no es json")
     problems = bootstrap.check_environment(root)
@@ -256,7 +263,7 @@ def test_check_environment_fails_with_unreadable_run_block(tmp_path, monkeypatch
 
 
 def test_check_environment_passes_after_run_block_removed(tmp_path, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     root = make_project(tmp_path)
     path = _write_run_block(root, '{"signal": "captcha", "date": "2026-12-03"}')
     assert bootstrap.check_environment(root) != []
@@ -360,16 +367,18 @@ def fakes(monkeypatch):
         state["connect_args"] = (playwright, cdp_url)
         return state["page"]
 
-    def fake_chat(model, base_url):
-        state["chat_args"] = (model, base_url)
+    def fake_chat(provider, schema, **kwargs):
+        state["chat_args"] = (provider.model, provider.base_url)
         return object()
 
     monkeypatch.setattr(bootstrap, "sync_playwright", FakeSyncPlaywright(state["log"]))
     monkeypatch.setattr(bootstrap, "connect", fake_connect)
-    monkeypatch.setattr(bootstrap, "build_ollama_chat", fake_chat)
+    monkeypatch.setattr(bootstrap.OllamaProvider, "build_structured_chat", fake_chat)
     monkeypatch.setattr(bootstrap, "LinkedInJobSource", EmptySource)
     monkeypatch.setattr(
-        bootstrap, "release_ollama", lambda url, model: state["released"].append((url, model))
+        bootstrap.ollama_provider,
+        "release_ollama",
+        lambda url, model: state["released"].append((url, model)),
     )
     return state
 
@@ -438,6 +447,12 @@ def _closing_memory(monkeypatch):
 
         def remove(self, job_id):
             return True
+
+        def similar(self, *args, **kwargs):
+            return []
+
+        def add(self, *args, **kwargs):
+            return None
 
         def close(self):
             closed.append(1)
@@ -513,7 +528,7 @@ def _raising_source(error):
 
 
 def test_next_run_fails_environment_check_after_block(tmp_path, fakes, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     monkeypatch.setattr(bootstrap, "LinkedInJobSource", _raising_source(RunBlockedError("captcha")))
     root = make_project(tmp_path)
     assert bootstrap.check_environment(root) == []
@@ -534,7 +549,7 @@ def test_next_run_fails_environment_check_after_block(tmp_path, fakes, monkeypat
 
 
 def test_check_environment_passes_after_login_required(tmp_path, fakes, monkeypatch):
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
     monkeypatch.setattr(bootstrap, "LinkedInJobSource", _raising_source(LoginRequiredError()))
     root = make_project(tmp_path)
 
@@ -1063,9 +1078,17 @@ def _fake_config(root: Path) -> None:
 
 
 def _install_tailor_doubles(
-    monkeypatch, root, *, offer_text: str | None = TAILOR_OFFER_TEXT, release_error=None
+    monkeypatch,
+    root,
+    *,
+    offer_text: str | None = TAILOR_OFFER_TEXT,
+    release_error=None,
+    real_model: bool = False,
 ):
-    """Sustituye la memoria, el modelo y la liberación de Ollama por dobles en memoria."""
+    """Sustituye la memoria, el modelo y la liberación de Ollama por dobles en memoria.
+
+    Con `real_model`, deja `ModelTailor` real para que llame al chat del proveedor.
+    """
     _fake_config(root)
     state = {
         "chats": [],
@@ -1090,11 +1113,13 @@ def _install_tailor_doubles(
             self.closed += 1
 
     class FakeModel:
-        def __init__(self, cv_chat, letter_chat, *, base_url, model):
-            self.chats = (cv_chat, letter_chat)
-            self.base_url = base_url
-            self.model = model
+        def __init__(self, provider):
+            self.base_url = provider.base_url
+            self.model = provider.model
             state["models"].append(self)
+            state["chats"].append(
+                (provider.model, provider.base_url, os.environ.get("LANGSMITH_TRACING"))
+            )
 
         def tailor_cv(self, offer_text_arg, master):
             state["tracing_in_use_case"].append(os.environ.get("LANGSMITH_TRACING"))
@@ -1105,10 +1130,6 @@ def _install_tailor_doubles(
         def tailor_letter(self, offer_text_arg, master, draft):
             return LetterDraft(("Apertura", "Relevancia", "Motivación"), draft.ids)
 
-    def fake_chats(model, base_url):
-        state["chats"].append((model, base_url, os.environ.get("LANGSMITH_TRACING")))
-        return (object(), object())
-
     def fake_release(url, model):
         state["released"].append((url, model))
         if release_error is not None:
@@ -1118,11 +1139,11 @@ def _install_tailor_doubles(
         raise AssertionError("run_tailor no debe comprobar el entorno ni abrir el navegador")
 
     monkeypatch.setattr(bootstrap, "Mem0SemanticMemory", FakeMemory)
-    monkeypatch.setattr(bootstrap, "OllamaTailorModel", FakeModel)
-    monkeypatch.setattr(bootstrap, "build_tailor_chats", fake_chats)
-    monkeypatch.setattr(bootstrap, "release_ollama", fake_release)
+    if not real_model:
+        monkeypatch.setattr(bootstrap, "ModelTailor", FakeModel)
+    monkeypatch.setattr(bootstrap.ollama_provider, "release_ollama", fake_release)
     monkeypatch.setattr(bootstrap, "check_environment", must_not_call)
-    monkeypatch.setattr(bootstrap, "check_ollama", must_not_call)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", must_not_call)
     monkeypatch.setattr(bootstrap, "sync_playwright", must_not_call)
     return state
 
@@ -1361,3 +1382,210 @@ def test_run_daily_tracing_configuration_unchanged(tmp_path, fakes, monkeypatch)
 
     assert len(calls) == 1
     assert os.environ["LANGSMITH_TRACING"] == "true"
+
+
+# --- proveedor de modelos (MODEL_PROVIDER) ---
+
+
+_FALSE_ANSWERS = {
+    ScoreResponse: lambda: {
+        "stack": {"score": 7, "reason": "Pila coincidente", "evidence": "Python"},
+        "seniority": {"score": 6, "reason": "Nivel medio", "evidence": ""},
+        "workplace_location": {"score": 8, "reason": "Remoto", "evidence": "remote"},
+        "salary": {"score": None, "reason": "Sin dato", "evidence": ""},
+        "company_size": {"score": 5, "reason": "Tamaño medio", "evidence": ""},
+    },
+    CvResponse: lambda: {
+        "analysis": "Análisis falso",
+        "summary": "Resumen adaptado",
+        "skills": ["skill-backend"],
+        "ids": ["proj-alpha", "role-beta"],
+    },
+    LetterResponse: lambda: {
+        "paragraphs": ["Apertura", "Relevancia", "Motivación"],
+        "ids": ["proj-alpha", "role-beta"],
+    },
+}
+
+
+class _FalseChat:
+    """Chat de prueba: responde con un dato válido del esquema pedido y registra la llamada."""
+
+    def __init__(self, provider, schema):
+        self._provider = provider
+        self._schema = schema
+
+    def invoke(self, messages):
+        self._provider.calls.append(self._schema)
+        return _FALSE_ANSWERS[self._schema]()
+
+
+class FalseProvider:
+    """Proveedor de prueba registrado con un nombre propio; no toca la red."""
+
+    model = "falso:1"
+    base_url = "http://falso.invalid"
+
+    def __init__(self):
+        self.chats: list[type] = []
+        self.calls: list[type] = []
+        self.checks = 0
+        self.released = 0
+
+    def build_structured_chat(self, schema, *, max_tokens, context_tokens=None):
+        self.chats.append(schema)
+        return _FalseChat(self, schema)
+
+    def check(self):
+        self.checks += 1
+        return None
+
+    def release(self):
+        self.released += 1
+
+    def classify_error(self, error):
+        return None
+
+
+@pytest.fixture
+def false_provider(monkeypatch):
+    provider = FalseProvider()
+    monkeypatch.setitem(provider_registry.PROVIDERS, "falso", lambda environ: provider)
+    monkeypatch.setenv("MODEL_PROVIDER", "falso")
+    return provider
+
+
+class ScorableSource(EmptySource):
+    """Fuente con una oferta que pasa los filtros y se puede abrir."""
+
+    def search(self, search):
+        card = JobPosting(
+            job_id="2",
+            title="Backend Python",
+            company="Nubes Ficticias de Valencia S.L.",
+            location="Valencia, España",
+            workplace="remote",
+            is_repost=False,
+            url="https://example.com/jobs/2",
+        )
+        return SearchResult(cards=(card,), positions=(1,), skipped=())
+
+    def open_job(self, posting):
+        return posting.model_copy(
+            update={"description": "Descripción de la oferta", "salary_text": "50k"}
+        )
+
+
+def test_fake_provider_runs_daily(tmp_path, fakes, false_provider, monkeypatch):
+    _closing_memory(monkeypatch)
+    monkeypatch.setattr(bootstrap, "LinkedInJobSource", ScorableSource)
+    root = make_project(tmp_path)
+
+    result = bootstrap.run_daily(root)
+
+    assert isinstance(result, DailyResult)
+    assert ScoreResponse in false_provider.calls
+    assert result.score_errors == ()
+    assert [entry.job_id for entry in result.top] == ["2"]
+    assert result.top[0].scores["stack"] == 7.0
+    assert false_provider.released == 1
+    assert fakes["released"] == []
+
+
+def test_fake_provider_releases_after_daily_error(tmp_path, fakes, false_provider, monkeypatch):
+    def boom(**kwargs):
+        raise LimitReachedError("max_jobs_opened", 1)
+
+    monkeypatch.setattr(bootstrap, "run_daily_graph", boom)
+    with pytest.raises(LimitReachedError):
+        bootstrap.run_daily(make_project(tmp_path))
+    assert false_provider.released == 1
+
+
+def test_fake_provider_runs_tailor(tmp_path, monkeypatch, false_provider):
+    state = _install_tailor_doubles(monkeypatch, tmp_path, real_model=True)
+
+    result = bootstrap.run_tailor(tmp_path, "42", letter=True, now=TAILOR_NOW)
+
+    assert false_provider.calls == [CvResponse, LetterResponse]
+    assert state["released"] == []
+    assert false_provider.released == 1
+    assert result.tracing_disabled is True
+    cv = (tmp_path / result.files[0]).read_text(encoding="utf-8")
+    letter = (tmp_path / result.files[1]).read_text(encoding="utf-8")
+    assert "Resumen adaptado" in cv
+    assert "Apertura" in letter
+
+
+def test_embedding_preflight_does_not_depend_on_provider(tmp_path, false_provider, monkeypatch):
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama.invalid:11434")
+    checked = []
+    monkeypatch.setattr(
+        bootstrap.ollama_provider,
+        "check_ollama",
+        lambda url, model: checked.append((url, model)),
+    )
+
+    problems = bootstrap.check_environment(make_project(tmp_path))
+
+    assert problems == []
+    assert checked == [("http://ollama.invalid:11434", bootstrap.EMBEDDING_MODEL)]
+    assert false_provider.checks == 1
+
+
+def test_fake_provider_releases_after_tailor_error(tmp_path, monkeypatch, false_provider):
+    _install_tailor_doubles(monkeypatch, tmp_path, offer_text=None)
+
+    with pytest.raises(OfferTextNotFoundError):
+        bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+    assert false_provider.released == 1
+
+
+def test_check_environment_unknown_provider_with_ollama_down(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "otro")
+    checked = []
+
+    def down(url, model):
+        checked.append(model)
+        return "conexión rechazada"
+
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", down)
+
+    problems = bootstrap.check_environment(make_project(tmp_path))
+
+    assert checked == [bootstrap.EMBEDDING_MODEL]
+    assert len(problems) == 2
+    assert problems[0].startswith("Proveedor de modelos desconocido: 'otro'")
+    assert problems[1].startswith("No se pudo comprobar el modelo de embeddings")
+
+
+def test_run_daily_unknown_provider_stops_before_browser(tmp_path, fakes, monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "otro")
+    root = make_project(tmp_path)
+
+    with pytest.raises(UnknownModelProviderError) as caught:
+        bootstrap.run_daily(root)
+
+    assert caught.value.name == "otro"
+    assert fakes["log"] == []
+    assert fakes["connect_args"] is None
+    assert fakes["chat_args"] is None
+    assert fakes["released"] == []
+    assert not (root / "data" / "offer-state.sqlite").exists()
+
+
+def test_run_tailor_unknown_provider_stops_before_model(tmp_path, monkeypatch):
+    state = _install_tailor_doubles(monkeypatch, tmp_path)
+    monkeypatch.setenv("MODEL_PROVIDER", "otro")
+
+    with pytest.raises(UnknownModelProviderError):
+        bootstrap.run_tailor(tmp_path, "42", now=TAILOR_NOW)
+
+    assert state["chats"] == []
+    assert state["memory"] is None
+    assert state["released"] == []
+
+
+def test_list_offers_works_with_unknown_provider(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "otro")
+    assert bootstrap.list_offers(tmp_path) == []

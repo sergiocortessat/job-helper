@@ -18,6 +18,7 @@ from job_helper.shared.errors import (
     RunBlockedError,
     ScorerUnavailableError,
     SemanticMemoryError,
+    UnknownModelProviderError,
 )
 
 
@@ -312,3 +313,14 @@ def test_invalid_tailor_response_from_validation_error_one_detail_per_field():
     assert result.code == "INVALID_TAILOR_RESPONSE"
     assert [detail.field for detail in result.details] == ["summary", "ids"]
     assert all(detail.message for detail in result.details)
+
+
+def test_unknown_model_provider_error():
+    error = UnknownModelProviderError("otro", ("ollama",))
+
+    assert isinstance(error, JobHelperError)
+    assert (error.kind, error.code) == ("VALIDATION", "UNKNOWN_MODEL_PROVIDER")
+    assert "'otro'" in str(error)
+    assert "ollama" in str(error)
+    (detail,) = error.details
+    assert (detail.field, detail.value) == ("MODEL_PROVIDER", "otro")

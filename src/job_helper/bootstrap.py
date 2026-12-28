@@ -30,6 +30,7 @@ from job_helper.application.offer_results import (
 )
 from job_helper.application.tailor_result import TailorResult
 from job_helper.domain.models import OfferState
+from job_helper.infrastructure import ollama_provider
 from job_helper.infrastructure.config_files import (
     load_cover_letter_template,
     load_criteria,
@@ -41,16 +42,13 @@ from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
+from job_helper.infrastructure.model_scorer import ModelScorer
+from job_helper.infrastructure.model_tailor import ModelTailor
 from job_helper.infrastructure.offer_state_store import (
     OfferStateStoreAdapter,
 )
-from job_helper.infrastructure.ollama_scorer import (
-    OllamaScorer,
-    build_ollama_chat,
-    check_ollama,
-    release_ollama,
-)
-from job_helper.infrastructure.ollama_tailor import OllamaTailorModel, build_tailor_chats
+from job_helper.infrastructure.ollama_provider import OllamaProvider
+from job_helper.infrastructure.provider_registry import create_provider
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
@@ -60,6 +58,7 @@ from job_helper.shared.errors import (
     InvalidCriteriaError,
     RunBlockedError,
     ScorerUnavailableError,
+    UnknownModelProviderError,
 )
 
 MarkAction = Literal["applied", "rejected"]
@@ -68,8 +67,6 @@ TRACING_PLACEHOLDER = "<your-api-key>"
 _TRACING_VAR = "LANGSMITH_TRACING"
 _API_KEY_VAR = "LANGSMITH_API_KEY"
 
-_DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
-_DEFAULT_OLLAMA_MODEL = "qwen3.5:9b"
 _DEFAULT_CHROME_CDP_URL = "http://127.0.0.1:9222"
 
 _MEM0_DIR = Path("data") / "mem0"
@@ -97,9 +94,10 @@ def find_project_root(start: Path | None = None) -> Path:
 def load_settings(root: Path) -> Settings:
     """Carga `root/.env` sin pisar variables ya definidas y lee los ajustes del entorno."""
     load_dotenv(root / ".env", override=False)
+    ollama = OllamaProvider.from_env(os.environ)
     return Settings(
-        ollama_base_url=os.environ.get("OLLAMA_BASE_URL") or _DEFAULT_OLLAMA_BASE_URL,
-        ollama_model=os.environ.get("OLLAMA_MODEL") or _DEFAULT_OLLAMA_MODEL,
+        ollama_base_url=ollama.base_url,
+        ollama_model=ollama.model,
         chrome_cdp_url=os.environ.get("CHROME_CDP_URL") or _DEFAULT_CHROME_CDP_URL,
     )
 
@@ -144,16 +142,17 @@ def check_environment(root: Path) -> list[str]:
         except InvalidCriteriaError as error:
             problems.append(f"config/criteria.yaml no es válido: {error}")
     settings = load_settings(root)
-    scoring_reason = check_ollama(settings.ollama_base_url, settings.ollama_model)
-    if scoring_reason is not None:
-        problems.append(
-            str(
-                ScorerUnavailableError(
-                    settings.ollama_base_url, settings.ollama_model, scoring_reason
-                )
+    try:
+        provider = create_provider(os.environ)
+    except UnknownModelProviderError as error:
+        problems.append(str(error))
+    else:
+        scoring_reason = provider.check()
+        if scoring_reason is not None:
+            problems.append(
+                str(ScorerUnavailableError(provider.base_url, provider.model, scoring_reason))
             )
-        )
-    embedding_reason = check_ollama(settings.ollama_base_url, EMBEDDING_MODEL)
+    embedding_reason = ollama_provider.check_ollama(settings.ollama_base_url, EMBEDDING_MODEL)
     if embedding_reason is not None:
         problems.append(
             f"No se pudo comprobar el modelo de embeddings {EMBEDDING_MODEL} "
@@ -275,6 +274,7 @@ def run_tailor(
     anterior al terminar, también si la generación falla.
     """
     settings = load_settings(root)
+    provider = create_provider(os.environ)
     previous_tracing = os.environ.get(_TRACING_VAR)
     os.environ[_TRACING_VAR] = "false"
     memory = _open_memory(root, settings)
@@ -288,13 +288,7 @@ def run_tailor(
             if letter or letter_only
             else None
         )
-        cv_chat, letter_chat = build_tailor_chats(settings.ollama_model, settings.ollama_base_url)
-        model = OllamaTailorModel(
-            cv_chat,
-            letter_chat,
-            base_url=settings.ollama_base_url,
-            model=settings.ollama_model,
-        )
+        model = ModelTailor(provider)
         documents = FileTailoredDocuments(root / "data" / "tailored")
         when = now if now is not None else datetime.now().astimezone()
         result = tailor_use_case.tailor_documents(
@@ -316,7 +310,7 @@ def run_tailor(
         try:
             memory.close()
             store.close()
-            release_ollama(settings.ollama_base_url, settings.ollama_model)
+            provider.release()
         finally:
             _restore_tracing(previous_tracing)
 
@@ -334,6 +328,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
     if blocked is not None:
         raise RunBlockedError(blocked.signal or "unknown", already_blocked=True)
     settings = load_settings(root)
+    provider = create_provider(os.environ)
     notice = configure_tracing(os.environ)
     if notice is not None:
         warnings.warn(notice, UserWarning, stacklevel=2)
@@ -349,11 +344,7 @@ def run_daily(root: Path | None = None) -> DailyResult:
         raise ConfigNotFoundError(profile_path) from error
     store = open_offer_store(root)
     writer = MarkdownShortlistWriter(root / "data" / "shortlists")
-    scorer = OllamaScorer(
-        build_ollama_chat(settings.ollama_model, settings.ollama_base_url),
-        base_url=settings.ollama_base_url,
-        model=settings.ollama_model,
-    )
+    scorer = ModelScorer(provider)
     memory = _open_memory(root, settings)
     run_log = JsonlRunLog(root / "data" / "runs.jsonl")
     run_block = FileRunBlock(root / _RUN_BLOCK_FILE)
@@ -386,4 +377,4 @@ def run_daily(root: Path | None = None) -> DailyResult:
     finally:
         memory.close()
         store.close()
-        release_ollama(settings.ollama_base_url, settings.ollama_model)
+        provider.release()

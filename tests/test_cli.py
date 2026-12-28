@@ -159,7 +159,7 @@ def test_cli_stops_with_run_block(
     (tmp_path / "data" / "run-block").write_text(
         '{"signal": "captcha", "date": "2026-12-03T09:30:00+00:00"}', encoding="utf-8"
     )
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: None)
+    monkeypatch.setattr(bootstrap.ollama_provider, "check_ollama", lambda url, model: None)
 
     def must_not_run(root: Path) -> DailyResult:
         raise AssertionError("run_daily no debe llamarse")
@@ -527,7 +527,9 @@ def test_mark_real_invalid_ref_exits_one(
 
     monkeypatch.setattr(cli, "find_project_root", lambda: tmp_path)
     monkeypatch.setattr(cli, "check_environment", lambda root: pytest.fail("entorno"))
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: pytest.fail("ollama"))
+    monkeypatch.setattr(
+        bootstrap.ollama_provider, "check_ollama", lambda url, model: pytest.fail("ollama")
+    )
 
     assert cli.main(["mark", "applied", "https://example.test/nada"]) == 1
 
@@ -635,7 +637,9 @@ def test_mark_and_list_with_real_store(
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(cli, "find_project_root", lambda: tmp_path)
     monkeypatch.setattr(cli, "check_environment", lambda root: pytest.fail("entorno"))
-    monkeypatch.setattr(bootstrap, "check_ollama", lambda url, model: pytest.fail("ollama"))
+    monkeypatch.setattr(
+        bootstrap.ollama_provider, "check_ollama", lambda url, model: pytest.fail("ollama")
+    )
 
     assert cli.main(["mark", "applied", "https://www.linkedin.com/jobs/view/java-77/"]) == 0
     capsys.readouterr()

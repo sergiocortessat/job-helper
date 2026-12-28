@@ -160,7 +160,7 @@ class PageStructureError(JobHelperError):
 
 
 class ScorerUnavailableError(JobHelperError):
-    """Ollama no responde o no tiene el modelo."""
+    """El proveedor del modelo no responde o no tiene el modelo."""
 
     kind: ClassVar[str] = "UNAVAILABLE"
     code: ClassVar[str] = "SCORER_UNAVAILABLE"
@@ -173,6 +173,26 @@ class ScorerUnavailableError(JobHelperError):
             [
                 ErrorDetail(field="base_url", message=reason, value=base_url),
                 ErrorDetail(field="model", message=reason, value=model),
+            ],
+        )
+
+
+class UnknownModelProviderError(JobHelperError):
+    """`MODEL_PROVIDER` nombra un proveedor que no está registrado."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "UNKNOWN_MODEL_PROVIDER"
+
+    def __init__(self, name: str, available: tuple[str, ...]) -> None:
+        self.name = name
+        self.available = available
+        admitted = ", ".join(available)
+        super().__init__(
+            f"Proveedor de modelos desconocido: {name!r}. Valores admitidos: {admitted}",
+            [
+                ErrorDetail(
+                    field="MODEL_PROVIDER", message=f"se esperaba uno de: {admitted}", value=name
+                )
             ],
         )
 

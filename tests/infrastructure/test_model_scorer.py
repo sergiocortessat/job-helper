@@ -1,23 +1,17 @@
 from pathlib import Path
 
 import httpx
+import ollama
 import pytest
 import yaml
 from langchain_core.exceptions import OutputParserException
 from langchain_core.output_parsers import PydanticOutputParser
-from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.models import JobPosting, SubScores
-from job_helper.infrastructure import ollama_scorer
-from job_helper.infrastructure.ollama_scorer import (
-    OllamaScorer,
-    ScoreResponse,
-    build_ollama_chat,
-    check_ollama,
-    release_ollama,
-)
+from job_helper.infrastructure.model_scorer import ModelScorer, ScoreResponse
+from job_helper.infrastructure.ollama_provider import OllamaProvider
 from job_helper.shared.errors import InvalidScoreError, ScorerUnavailableError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,8 +54,21 @@ class FakeChat:
         return self.result
 
 
+class FakeProvider(OllamaProvider):
+    """Proveedor de Ollama que entrega el chat falso y anota con qué se pidió."""
+
+    def __init__(self, chat):
+        super().__init__(BASE_URL, MODEL)
+        self.chat = chat
+        self.requests = []
+
+    def build_structured_chat(self, schema, *, max_tokens, context_tokens=None):
+        self.requests.append((schema, max_tokens, context_tokens))
+        return self.chat
+
+
 def scorer(chat):
-    return OllamaScorer(chat, base_url=BASE_URL, model=MODEL)
+    return ModelScorer(FakeProvider(chat))
 
 
 def run(chat, posting=POSTING):
@@ -324,7 +331,7 @@ def test_connection_error_raises_scorer_unavailable(error):
 
 
 def test_ollama_response_error_raises_scorer_unavailable():
-    error = ollama_scorer.ollama.ResponseError("model not found", 404)
+    error = ollama.ResponseError("model not found", 404)
 
     with pytest.raises(ScorerUnavailableError) as info:
         run(FakeChat(error=error))
@@ -335,142 +342,6 @@ def test_ollama_response_error_raises_scorer_unavailable():
 def test_repr_shows_model_and_url():
     assert MODEL in repr(scorer(FakeChat()))
     assert BASE_URL in repr(scorer(FakeChat()))
-
-
-class FakeTags:
-    def __init__(self, body=None, error=None, status=200):
-        self.body = body
-        self.error = error
-        self.status = status
-        self.urls = []
-
-    def get(self, url, **kwargs):
-        self.urls.append(url)
-        if self.error is not None:
-            raise self.error
-        request = httpx.Request("GET", url)
-        return httpx.Response(self.status, json=self.body, request=request)
-
-
-def use(monkeypatch, fake):
-    monkeypatch.setattr(ollama_scorer.httpx, "get", fake.get)
-    return fake
-
-
-def test_check_ollama_passes_when_model_listed(monkeypatch):
-    fake = use(monkeypatch, FakeTags({"models": [{"name": MODEL}]}))
-
-    assert check_ollama(BASE_URL, MODEL) is None
-
-    assert fake.urls == [f"{BASE_URL}/api/tags"]
-
-
-def test_check_ollama_ignores_trailing_slash(monkeypatch):
-    fake = use(monkeypatch, FakeTags({"models": [{"name": MODEL}]}))
-
-    assert check_ollama(BASE_URL + "/", MODEL) is None
-
-    assert fake.urls == [f"{BASE_URL}/api/tags"]
-
-
-def test_check_ollama_untagged_model_means_latest(monkeypatch):
-    use(monkeypatch, FakeTags({"models": [{"name": "llama3:latest"}]}))
-
-    assert check_ollama(BASE_URL, "llama3") is None
-
-
-def test_check_ollama_untagged_listing_means_latest(monkeypatch):
-    use(monkeypatch, FakeTags({"models": [{"name": "llama3"}]}))
-
-    assert check_ollama(BASE_URL, "llama3:latest") is None
-
-
-def test_check_ollama_other_tag_is_missing(monkeypatch):
-    use(monkeypatch, FakeTags({"models": [{"name": "llama3:8b"}]}))
-
-    assert check_ollama(BASE_URL, "llama3") == "el modelo no está descargado"
-
-
-def test_check_ollama_missing_model(monkeypatch):
-    use(monkeypatch, FakeTags({"models": [{"name": "otro:1b"}]}))
-
-    assert check_ollama(BASE_URL, MODEL) == "el modelo no está descargado"
-
-
-def test_check_ollama_empty_listing(monkeypatch):
-    use(monkeypatch, FakeTags({"models": []}))
-
-    assert check_ollama(BASE_URL, MODEL) == "el modelo no está descargado"
-
-
-def test_check_ollama_connection_failure(monkeypatch):
-    use(monkeypatch, FakeTags(error=httpx.ConnectError("sin conexión")))
-
-    assert check_ollama(BASE_URL, MODEL) == "Ollama no responde: sin conexión"
-
-
-def test_check_ollama_http_error_status(monkeypatch):
-    use(monkeypatch, FakeTags({"error": "boom"}, status=500))
-
-    reason = check_ollama(BASE_URL, MODEL)
-
-    assert reason is not None
-    assert reason.startswith("Ollama no responde: ")
-
-
-@pytest.mark.parametrize("body", [["no", "es", "objeto"], {"models": [{"sin": "nombre"}]}])
-def test_check_ollama_malformed_body(monkeypatch, body):
-    use(monkeypatch, FakeTags(body))
-
-    reason = check_ollama(BASE_URL, MODEL)
-
-    assert reason is not None
-    assert reason.startswith("Ollama no responde: ")
-
-
-def test_build_ollama_chat_configures_chat_without_contacting(monkeypatch):
-    captured = {}
-
-    def no_network(*args, **kwargs):
-        raise AssertionError("build_ollama_chat no debe contactar con Ollama")
-
-    monkeypatch.setattr(ollama_scorer.httpx, "get", no_network)
-    monkeypatch.setattr(ollama_scorer.httpx, "post", no_network, raising=False)
-
-    def spy(self, schema, **kwargs):
-        captured["chat"] = self
-        captured["schema"] = schema
-        return "structured"
-
-    monkeypatch.setattr(ChatOllama, "with_structured_output", spy)
-
-    result = build_ollama_chat(MODEL, BASE_URL)
-
-    chat = captured["chat"]
-    assert result == "structured"
-    assert chat.model == MODEL
-    assert chat.base_url == BASE_URL
-    assert chat.reasoning is False
-    assert chat.temperature == 0
-    assert captured["schema"] is ScoreResponse
-
-
-def test_build_ollama_chat_returns_runnable():
-    assert hasattr(build_ollama_chat(MODEL, BASE_URL), "invoke")
-
-
-def test_build_ollama_chat_sets_num_predict(monkeypatch):
-    captured = {}
-
-    def spy(self, schema, **kwargs):
-        captured["chat"] = self
-        return "structured"
-
-    monkeypatch.setattr(ChatOllama, "with_structured_output", spy)
-
-    build_ollama_chat(MODEL, BASE_URL)
-
-    assert captured["chat"].num_predict == 1500
 
 
 def test_truncated_response_is_invalid_score():
@@ -485,24 +356,18 @@ def test_truncated_response_is_invalid_score():
     assert info.value.__cause__ is caught.value
 
 
-def test_release_ollama_unloads_with_keep_alive_zero(monkeypatch):
-    calls = []
+def test_scorer_asks_for_a_chat_with_its_schema_and_token_limit():
+    provider = FakeProvider(FakeChat())
 
-    def fake_post(url, **kwargs):
-        calls.append((url, kwargs["json"]))
-        return httpx.Response(200, request=httpx.Request("POST", url))
+    ModelScorer(provider)
 
-    monkeypatch.setattr(ollama_scorer.httpx, "post", fake_post)
-
-    release_ollama(BASE_URL + "/", MODEL)
-
-    assert calls == [(f"{BASE_URL}/api/generate", {"model": MODEL, "keep_alive": 0})]
+    assert provider.requests == [(ScoreResponse, 1500, None)]
 
 
-def test_release_ollama_ignores_unreachable_server(monkeypatch):
-    def fake_post(url, **kwargs):
-        raise httpx.ConnectError("rechazada")
+def test_unclassified_error_propagates_unchanged():
+    error = RuntimeError("fallo no previsto")
 
-    monkeypatch.setattr(ollama_scorer.httpx, "post", fake_post)
+    with pytest.raises(RuntimeError) as info:
+        run(FakeChat(error=error))
 
-    release_ollama(BASE_URL, MODEL)
+    assert info.value is error
