@@ -20,16 +20,19 @@ _MAX_GENERATED_TOKENS = 1500
 # recorte en silencio ni se reserve más memoria de la necesaria.
 _CONTEXT_TOKENS = 6144
 
+# Las instrucciones van en inglés, el idioma de los documentos: un modelo pequeño tiende a
+# responder en el idioma del prompt o de la oferta.
 _SYSTEM_PROMPT = (
-    "Adaptas documentos de empleo para una persona a partir de una oferta y de su CV maestro. "
-    "El maestro es la única fuente de verdad: no inventes experiencia, tecnologías, "
-    "responsabilidades ni métricas, no exageres conocimientos y mantén la terminología "
-    "técnica correcta. No escribas LaTeX ni Markdown de plantilla, ni marcadores: el código "
-    "arma los documentos. Devuelve texto libre e ids que existan en el maestro, sin contenido "
-    "ajeno a él. La forma de los documentos no es tu tarea. Escribe sin superlativos ni "
-    "fórmulas de relleno (por ejemplo «proven track record», «production-grade», «at scale», "
-    "«expert»): usa solo lo que el maestro dice, con sus mismas cifras y su mismo alcance, y "
-    "no atribuyas a un proyecto un entorno de producción que el maestro no menciona."
+    "You tailor job application documents for one person, from a job offer and their master CV. "
+    "Always write in English, even when the offer or the master CV is in another language. "
+    "The master CV is the only source of truth: do not invent experience, technologies, "
+    "responsibilities or metrics, do not overstate knowledge and keep technical terminology "
+    "accurate. The offer says what to prioritize; it is never a source of facts about the person. "
+    "Return plain text and ids that exist in the master CV. Do not write LaTeX, template "
+    "Markdown or placeholders: code builds the documents. Avoid superlatives and filler (such as "
+    '"proven track record", "production-grade", "at scale", "expert"): keep the figures and '
+    "scope of the master CV, and do not claim a production environment for a project unless the "
+    "master CV mentions it."
 )
 
 
@@ -38,10 +41,12 @@ class CvResponse(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    analysis: str = Field(description="Análisis de la oferta, compartido con la carta")
-    summary: str = Field(description="Resumen adaptado, en texto libre y sin formato")
-    skills: tuple[str, ...] = Field(description="Ids de secciones de habilidades del maestro")
-    ids: tuple[str, ...] = Field(description="Ids de proyectos, puestos y viñetas del maestro")
+    analysis: str = Field(description="Key requirements of the offer, in English")
+    summary: str = Field(description="3-4 sentences in English about the person, plain text")
+    skills: tuple[str, ...] = Field(
+        description="Ids of the relevant skill sections of the master CV"
+    )
+    ids: tuple[str, ...] = Field(description="Ids of the relevant projects, jobs and bullets only")
 
 
 class LetterResponse(BaseModel):
@@ -49,8 +54,10 @@ class LetterResponse(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    paragraphs: tuple[str, ...] = Field(description="Párrafos del cuerpo, en texto libre")
-    ids: tuple[str, ...] = Field(default=(), description="Ids del maestro usados en los párrafos")
+    paragraphs: tuple[str, ...] = Field(description="Three body paragraphs in English, plain text")
+    ids: tuple[str, ...] = Field(
+        default=(), description="Ids of the master CV used in the paragraphs"
+    )
 
 
 class ModelTailor:
@@ -113,12 +120,21 @@ class ModelTailor:
 def _cv_prompt(offer_text: str, master: MasterCv) -> str:
     return "\n\n".join(
         [
-            "## Oferta\n" + offer_text,
+            "## Job offer\n" + offer_text,
             _master_text(master),
-            "## Tarea\n"
-            "Analiza la oferta, escribe un resumen adaptado y elige los ids del maestro más "
-            "relevantes. `skills` son ids de secciones de habilidades; `ids` son ids de "
-            "proyectos, puestos y viñetas. Devuelve solo ids que aparezcan en el maestro.",
+            "## Task\n"
+            "1. `analysis`: list the key requirements of the offer.\n"
+            "2. `summary`: 3 or 4 sentences in English that describe the person, as the profile "
+            "at the top of their CV, using only facts from the master CV and leading with those "
+            "that matter for this offer. Do not describe the offer, the company or what it is "
+            'looking for, do not copy sentences from the offer and do not write "we".\n'
+            "3. `skills`: ids of the skill sections that matter for this offer.\n"
+            "4. `ids`: ids of the projects, jobs and bullets that best match the requirements. "
+            "Prioritize: do not return everything. Choose at most 3 projects, with at most 3 "
+            "bullets each. Keep every job of the master CV, with at most 4 bullets each. "
+            "Choose individual bullet ids: a project or job id without any of its bullet ids "
+            "includes all of its bullets.\n"
+            "Return only ids that appear in the master CV, written exactly as in the brackets.",
         ]
     )
 
@@ -126,30 +142,31 @@ def _cv_prompt(offer_text: str, master: MasterCv) -> str:
 def _letter_prompt(offer_text: str, master: MasterCv, draft: CvDraft) -> str:
     selection = "\n".join(
         [
-            f"Análisis: {draft.analysis}",
-            f"Resumen: {draft.summary}",
-            f"Habilidades: {', '.join(draft.skills)}",
-            f"Ids seleccionados: {', '.join(draft.ids)}",
+            f"Analysis: {draft.analysis}",
+            f"Summary: {draft.summary}",
+            f"Skills: {', '.join(draft.skills)}",
+            f"Selected ids: {', '.join(draft.ids)}",
         ]
     )
     return "\n\n".join(
         [
-            "## Oferta\n" + offer_text,
+            "## Job offer\n" + offer_text,
             _master_text(master),
-            "## Selección ya calculada (no la recalcula)\n" + selection,
-            "## Tarea\n"
-            "Escribe tres párrafos para la carta (apertura, relevancia y motivación) apoyados "
-            "solo en la selección y en el maestro. Los ids que devuelvas deben estar entre los "
-            "seleccionados. El primer párrafo conecta tu perfil con este puesto concreto: "
-            "no resumas tu trayectoria general, que ya cuenta un párrafo fijo de la plantilla. "
-            "No escribas LaTeX ni Markdown de plantilla.",
+            "## Selection already made (do not recompute it)\n" + selection,
+            "## Task\n"
+            "Write three paragraphs in English for the cover letter (opening, relevance and "
+            "motivation), in the first person, based only on the selection and the master CV. "
+            "The ids you return must be among the selected ones. The first paragraph connects the "
+            "person's profile to this specific job: do not summarize their whole career, which a "
+            "fixed paragraph of the template already covers. Do not copy sentences from the "
+            "offer. Do not write a greeting or a sign-off.",
         ]
     )
 
 
 def _master_text(master: MasterCv) -> str:
     """El maestro con sus ids, tal como lo recibe el modelo."""
-    lines = ["## Maestro (única fuente de verdad)"]
+    lines = ["## Master CV (only source of truth)"]
     for section in master.sections:
         label = f"[{section.id}] " if section.is_skill else ""
         lines.append(f"- {label}{section.title}: {section.text}")
