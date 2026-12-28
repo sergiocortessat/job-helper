@@ -189,7 +189,7 @@ class TailorModel(Protocol):
         """Devuelve el análisis, el resumen, las habilidades y la selección de ids.
 
         Lanza `InvalidTailorResponseError` si la respuesta no cumple el esquema y
-        `ScorerUnavailableError` si falla la llamada a Ollama.
+        `ScorerUnavailableError` si falla la llamada al modelo.
         """
         ...
 

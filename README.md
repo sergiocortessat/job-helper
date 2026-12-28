@@ -50,6 +50,7 @@ cp .env.example .env
 
 | Variable | Valor de ejemplo | Para qué |
 | --- | --- | --- |
+| `MODEL_PROVIDER` | `ollama` | Proveedor del modelo que puntúa y adapta. `ollama` es el valor por defecto y el único admitido. |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Dirección de Ollama. |
 | `OLLAMA_MODEL` | `qwen3.5:9b` | Modelo que puntúa las ofertas. |
 | `CHROME_CDP_URL` | `http://127.0.0.1:9222` | Dirección de depuración remota de Chrome. |
@@ -59,7 +60,7 @@ cp .env.example .env
 | `LANGSMITH_AGENT_ID` | `job-helper` | Agente de LangSmith al que van las trazas. Va junto con `LANGSMITH_AGENT_ENVIRONMENT`: si solo una está definida, el SDK avisa y no traza ([documentación](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
 | `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Entorno de ese agente en LangSmith. |
 
-Si una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejemplo. Una variable ya definida en el entorno del proceso manda sobre la de `.env`. `.env` no va a git.
+Si `MODEL_PROVIDER` o una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejemplo. Una variable ya definida en el entorno del proceso manda sobre la de `.env`. `.env` no va a git.
 
 > **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`. `job-helper tailor` apaga las trazas durante su ejecución y lo avisa: nada del CV maestro, la carta ni la oferta sale a LangSmith, y al terminar la variable vuelve a su valor anterior.
 
@@ -104,7 +105,8 @@ Con la puesta en marcha hecha, el día y los subcomandos se lanzan desde la term
 | Código | Qué hacer |
 | --- | --- |
 | `CONFIG_NOT_FOUND`, `INVALID_CRITERIA` | Copia las plantillas del paso 4 o corrige el campo que nombra el error. |
-| `SCORER_UNAVAILABLE` | Levanta Ollama y descarga `OLLAMA_MODEL`. |
+| `UNKNOWN_MODEL_PROVIDER` | Corrige `MODEL_PROVIDER` en `.env`. |
+| `SCORER_UNAVAILABLE` | Con `ollama`, levanta Ollama y descarga `OLLAMA_MODEL`. |
 | `BROWSER_UNAVAILABLE` | Lanza `scripts/start-chrome.sh`. |
 | `LOGIN_REQUIRED` | Inicia sesión en LinkedIn a mano en ese Chrome y vuelve a lanzar el día. |
 | `RUN_BLOCKED` | LinkedIn mostró una señal de riesgo y el día queda bloqueado. Revisa LinkedIn a mano y borra `data/run-block`. |

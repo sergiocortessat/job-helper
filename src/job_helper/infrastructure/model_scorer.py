@@ -1,19 +1,12 @@
-"""Puntuación de ofertas con un modelo local de Ollama (implementa `Scorer`)."""
+"""Puntuación de ofertas con el modelo del proveedor elegido (implementa `Scorer`)."""
 
-from typing import Any
-
-import httpx
-import ollama
-from langchain_core.exceptions import OutputParserException
-from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from job_helper.domain.criteria import Criteria
 from job_helper.domain.evidence import is_cited
 from job_helper.domain.models import SCORE_NAMES, JobPosting, SubScores
+from job_helper.infrastructure.model_provider import ModelProvider
 from job_helper.shared.errors import ErrorDetail, InvalidScoreError, ScorerUnavailableError
-
-_TAGS_TIMEOUT_SECONDS = 5.0
 
 _SYSTEM_PROMPT = (
     "Eres un reclutador técnico que puntúa ofertas de empleo para una persona concreta. "
@@ -75,56 +68,12 @@ class ScoreResponse(BaseModel):
 _MAX_GENERATED_TOKENS = 1500
 
 
-def build_ollama_chat(model: str, base_url: str) -> Any:
-    """Crea el chat de Ollama con salida estructurada. No contacta con Ollama."""
-    chat = ChatOllama(
-        model=model,
-        base_url=base_url,
-        reasoning=False,
-        temperature=0,
-        num_predict=_MAX_GENERATED_TOKENS,
-    )
-    return chat.with_structured_output(ScoreResponse)
+class ModelScorer:
+    """Puntúa una oferta con un chat de salida estructurada del proveedor."""
 
-
-def check_ollama(base_url: str, model: str) -> str | None:
-    """Devuelve el motivo si Ollama no responde o no tiene el modelo, o `None` si todo va bien."""
-    url = f"{base_url.rstrip('/')}/api/tags"
-    try:
-        response = httpx.get(url, timeout=_TAGS_TIMEOUT_SECONDS)
-        response.raise_for_status()
-        names = {_with_tag(str(item["name"])) for item in response.json().get("models", [])}
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
-        return f"Ollama no responde: {error}"
-    if _with_tag(model) not in names:
-        return "el modelo no está descargado"
-    return None
-
-
-def release_ollama(base_url: str, model: str) -> None:
-    """Pide a Ollama que saque el modelo de memoria ya (`keep_alive: 0`).
-
-    Sin esto, Ollama lo mantiene cargado unos minutos tras la última llamada. Si Ollama
-    no responde, no hace nada: el modelo se libera solo al acabar ese plazo.
-    """
-    url = f"{base_url.rstrip('/')}/api/generate"
-    try:
-        httpx.post(url, json={"model": model, "keep_alive": 0}, timeout=_TAGS_TIMEOUT_SECONDS)
-    except httpx.HTTPError:
-        return
-
-
-def _with_tag(name: str) -> str:
-    return name if ":" in name else f"{name}:latest"
-
-
-class OllamaScorer:
-    """Puntúa una oferta con un chat de salida estructurada."""
-
-    def __init__(self, chat: Any, *, base_url: str, model: str) -> None:
-        self._chat = chat
-        self._base_url = base_url
-        self._model = model
+    def __init__(self, provider: ModelProvider) -> None:
+        self._provider = provider
+        self._chat = provider.build_structured_chat(ScoreResponse, max_tokens=_MAX_GENERATED_TOKENS)
 
     def score(
         self,
@@ -139,18 +88,23 @@ class OllamaScorer:
         ]
         try:
             raw = self._chat.invoke(messages)
-        except OutputParserException as error:
-            raise InvalidScoreError(
-                posting.job_id, [ErrorDetail(field=None, message=str(error))]
-            ) from error
-        except ValidationError as error:
-            raise InvalidScoreError.from_validation_error(posting.job_id, error) from error
-        except (httpx.HTTPError, ollama.ResponseError, ConnectionError, OSError) as error:
-            raise ScorerUnavailableError(self._base_url, self._model, str(error)) from error
+        except Exception as error:
+            kind = self._provider.classify_error(error)
+            if kind == "unavailable":
+                raise ScorerUnavailableError(
+                    self._provider.base_url, self._provider.model, str(error)
+                ) from error
+            if kind == "invalid_response":
+                if isinstance(error, ValidationError):
+                    raise InvalidScoreError.from_validation_error(posting.job_id, error) from error
+                raise InvalidScoreError(
+                    posting.job_id, [ErrorDetail(field=None, message=str(error))]
+                ) from error
+            raise
         return _to_subscores(posting, raw)
 
     def __repr__(self) -> str:
-        return f"OllamaScorer(model={self._model!r}, base_url={self._base_url!r})"
+        return f"ModelScorer(model={self._provider.model!r}, base_url={self._provider.base_url!r})"
 
 
 def _to_subscores(posting: JobPosting, raw: object) -> SubScores:

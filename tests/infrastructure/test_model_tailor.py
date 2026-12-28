@@ -1,20 +1,15 @@
 from pathlib import Path
 
 import httpx
+import ollama
 import pytest
 from langchain_core.exceptions import OutputParserException
-from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import parse_master
-from job_helper.infrastructure import ollama_tailor
-from job_helper.infrastructure.ollama_tailor import (
-    CvResponse,
-    LetterResponse,
-    OllamaTailorModel,
-    build_tailor_chats,
-)
+from job_helper.infrastructure.model_tailor import CvResponse, LetterResponse, ModelTailor
+from job_helper.infrastructure.ollama_provider import OllamaProvider
 from job_helper.shared.errors import InvalidTailorResponseError, ScorerUnavailableError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -56,43 +51,29 @@ def letter_payload(**changes):
     return data
 
 
+class FakeProvider(OllamaProvider):
+    """Proveedor de Ollama que entrega un chat falso por esquema y anota las peticiones."""
+
+    def __init__(self, cv_chat, letter_chat):
+        super().__init__(BASE_URL, MODEL)
+        self.chats = {CvResponse: cv_chat, LetterResponse: letter_chat}
+        self.requests = []
+
+    def build_structured_chat(self, schema, *, max_tokens, context_tokens=None):
+        self.requests.append((schema, max_tokens, context_tokens))
+        return self.chats[schema]
+
+
 def model(cv_chat, letter_chat=None):
-    return OllamaTailorModel(cv_chat, letter_chat or FakeChat(), base_url=BASE_URL, model=MODEL)
+    return ModelTailor(FakeProvider(cv_chat, letter_chat or FakeChat()))
 
 
-def test_two_structured_calls_use_cv_and_letter_schemas(monkeypatch):
-    captured = []
+def test_two_structured_calls_use_cv_and_letter_schemas():
+    provider = FakeProvider(FakeChat(), FakeChat())
 
-    def no_network(*args, **kwargs):
-        raise AssertionError("build_tailor_chats no debe contactar con Ollama")
+    ModelTailor(provider)
 
-    monkeypatch.setattr(ollama_tailor.httpx, "get", no_network)
-    monkeypatch.setattr(ollama_tailor.httpx, "post", no_network, raising=False)
-
-    def spy(self, schema, **kwargs):
-        captured.append((self, schema))
-        return "structured"
-
-    monkeypatch.setattr(ChatOllama, "with_structured_output", spy)
-
-    chats = build_tailor_chats(MODEL, BASE_URL)
-
-    assert chats == ("structured", "structured")
-    assert [schema for _, schema in captured] == [CvResponse, LetterResponse]
-    for chat, _ in captured:
-        assert chat.model == MODEL
-        assert chat.base_url == BASE_URL
-        assert chat.reasoning is False
-        assert chat.temperature == 0
-        assert chat.num_predict == 1500
-        assert chat.num_ctx == 6144
-
-
-def test_build_tailor_chats_returns_runnables():
-    cv_chat, letter_chat = build_tailor_chats(MODEL, BASE_URL)
-
-    assert hasattr(cv_chat, "invoke")
-    assert hasattr(letter_chat, "invoke")
+    assert provider.requests == [(CvResponse, 1500, 6144), (LetterResponse, 1500, 6144)]
 
 
 def test_cv_response_ignores_extra_fields():
@@ -217,7 +198,7 @@ def test_output_parser_error_raises_invalid_tailor_response():
         httpx.ConnectError("sin conexión"),
         ConnectionError("rechazada"),
         OSError("red caída"),
-        ollama_tailor.ollama.ResponseError("model not found", 404),
+        ollama.ResponseError("model not found", 404),
     ],
 )
 def test_connection_error_raises_scorer_unavailable(error):
@@ -246,3 +227,12 @@ def test_repr_shows_model_and_url():
 
     assert MODEL in shown
     assert BASE_URL in shown
+
+
+def test_unclassified_error_propagates_unchanged():
+    error = RuntimeError("fallo no previsto")
+
+    with pytest.raises(RuntimeError) as info:
+        model(FakeChat(error=error)).tailor_cv(OFFER_TEXT, MASTER)
+
+    assert info.value is error
