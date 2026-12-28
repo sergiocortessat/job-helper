@@ -11,6 +11,7 @@ from job_helper.domain.rubric import weighted_total
 def to_ranked(
     posting: JobPosting,
     subscores: SubScores,
+    *,
     criteria: Criteria,
     store: SeenStore,
     run_at: datetime,

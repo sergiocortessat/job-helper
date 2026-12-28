@@ -131,7 +131,9 @@ def build_daily_graph(
         }
 
     def card_filter(state: DailyState) -> dict[str, Any]:
-        candidates, discards = card_exclusion(state["cards"], criteria, store, run_at)
+        candidates, discards = card_exclusion(
+            state["cards"], criteria=criteria, store=store, run_at=run_at
+        )
         return {"candidates": candidates, "discards": [*state["discards"], *discards]}
 
     def open_jobs(state: DailyState) -> dict[str, Any]:
@@ -158,7 +160,7 @@ def build_daily_graph(
                 warnings.append(RunWarning("skipped_job", _job_subject(card), missing))
                 continue
             attempts += 1
-            discard = full_exclusion(posting, criteria, store, run_at)
+            discard = full_exclusion(posting, criteria=criteria, store=store, run_at=run_at)
             if discard is None:
                 opened.append(posting)
             else:
@@ -185,7 +187,9 @@ def build_daily_graph(
             except InvalidScoreError as error:
                 failures.append(ScoreFailure(posting.job_id, posting.title, error.code))
                 continue
-            ranked.append(to_ranked(posting, subscores, criteria, store, run_at))
+            ranked.append(
+                to_ranked(posting, subscores, criteria=criteria, store=store, run_at=run_at)
+            )
             if active is None:
                 continue
             try:

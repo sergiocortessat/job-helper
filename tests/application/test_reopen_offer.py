@@ -122,7 +122,7 @@ def _scored(job_id: str, *, first_seen: datetime = SEEN_AT) -> OfferRecord:
 def test_reopen_offer():
     store = InMemoryOfferStore([_scored("4012345678")])
 
-    assert reopen_offer(store, MEMORY, "4012345678").removed is True
+    assert reopen_offer(store, MEMORY, job_id="4012345678").removed is True
 
     assert store.get("4012345678") is None
     assert store.is_seen("4012345678") is False
@@ -131,7 +131,7 @@ def test_reopen_offer():
 def test_reopen_offer_missing_returns_false():
     store = InMemoryOfferStore([_scored("1")])
 
-    assert reopen_offer(store, MEMORY, "999").removed is False
+    assert reopen_offer(store, MEMORY, job_id="999").removed is False
     assert list(store.records) == ["1"]
 
 
@@ -139,7 +139,7 @@ def test_reopen_removes_from_memory():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory({"4012345678": "applied"})
 
-    result = reopen_offer(store, memory, "4012345678")
+    result = reopen_offer(store, memory, job_id="4012345678")
 
     assert result.removed is True
     assert result.memory_ok is True
@@ -151,7 +151,7 @@ def test_reopen_missing_in_memory_is_not_an_error():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory()
 
-    result = reopen_offer(store, memory, "4012345678")
+    result = reopen_offer(store, memory, job_id="4012345678")
 
     assert result.removed is True
     assert result.memory_ok is True
@@ -162,7 +162,7 @@ def test_reopen_memory_failure_keeps_store_change():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory(fail=True)
 
-    result = reopen_offer(store, memory, "4012345678")
+    result = reopen_offer(store, memory, job_id="4012345678")
 
     assert result.removed is True
     assert result.memory_ok is False

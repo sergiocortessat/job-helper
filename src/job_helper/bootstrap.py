@@ -186,7 +186,7 @@ def mark_offer(
     store = open_offer_store(root)
     try:
         when = at if at is not None else datetime.now().astimezone()
-        return mark_offer_use_case.mark_offer(store, memory, job_id, action, when)
+        return mark_offer_use_case.mark_offer(store, memory, job_id=job_id, state=action, at=when)
     finally:
         memory.close()
         store.close()
@@ -201,7 +201,7 @@ def reopen_offer(root: Path, job_id: str) -> ReopenResult:
     memory = _open_memory(root, settings)
     store = open_offer_store(root)
     try:
-        return reopen_offer_use_case.reopen_offer(store, memory, job_id)
+        return reopen_offer_use_case.reopen_offer(store, memory, job_id=job_id)
     finally:
         memory.close()
         store.close()

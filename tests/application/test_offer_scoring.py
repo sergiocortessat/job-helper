@@ -66,7 +66,7 @@ def test_to_ranked_records_total():
     store = MemoryStore()
     job = posting(salary_text="40.000 EUR")
 
-    ranked = to_ranked(job, subscores(), CRITERIA, store, RUN_AT)
+    ranked = to_ranked(job, subscores(), criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert isinstance(ranked, RankedJob)
     assert ranked.total == pytest.approx(80.0)
@@ -79,7 +79,7 @@ def test_to_ranked_keeps_salary_without_salary_text():
     scores = subscores(salary=0, stack=10)
     job = posting(salary_text=None)
 
-    ranked = to_ranked(job, scores, CRITERIA, store, RUN_AT)
+    ranked = to_ranked(job, scores, criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert ranked.subscores.salary == 0
     expected = 10 * (40 * 10 + 20 * 8 + 20 * 8 + 12 * 0 + 8 * 8) / 100
@@ -91,7 +91,7 @@ def test_to_ranked_keeps_null_salary_out_of_total():
     store = MemoryStore()
     job = posting(salary_text=None)
 
-    ranked = to_ranked(job, subscores(salary=None), CRITERIA, store, RUN_AT)
+    ranked = to_ranked(job, subscores(salary=None), criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert ranked.subscores.salary is None
     assert ranked.total == pytest.approx(80.0)
@@ -102,8 +102,8 @@ def test_record_state_and_metadata():
     ok = posting(job_id="1", salary_text="40.000 EUR")
     bad = posting(job_id="2", title="Desarrollador PHP")
 
-    card_exclusion([bad], CRITERIA, store, RUN_AT)
-    to_ranked(ok, subscores(), CRITERIA, store, RUN_AT)
+    card_exclusion([bad], criteria=CRITERIA, store=store, run_at=RUN_AT)
+    to_ranked(ok, subscores(), criteria=CRITERIA, store=store, run_at=RUN_AT)
 
     assert store.records["2"][0] is None
     assert store.records["2"][1] == "title_keywords"

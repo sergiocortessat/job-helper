@@ -5,7 +5,7 @@ from job_helper.application.ports import OfferStateStore, SemanticMemory
 from job_helper.shared.errors import SemanticMemoryError
 
 
-def reopen_offer(store: OfferStateStore, memory: SemanticMemory, job_id: str) -> ReopenResult:
+def reopen_offer(store: OfferStateStore, memory: SemanticMemory, *, job_id: str) -> ReopenResult:
     """Borra la oferta del almacén y de la memoria para que se abra y puntúe de nuevo.
 
     `removed` es `False` si no estaba en el almacén. Un fallo de la memoria no deshace el almacén.

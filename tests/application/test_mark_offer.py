@@ -134,7 +134,7 @@ def test_in_memory_store_satisfies_the_port():
 def test_mark_offer_existing():
     store = InMemoryOfferStore([_scored("4012345678")])
 
-    result = mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT).record
+    result = mark_offer(store, MEMORY, job_id="4012345678", state="applied", at=MARKED_AT).record
 
     assert result.state == "applied"
     assert result.marked_at == MARKED_AT
@@ -148,9 +148,11 @@ def test_mark_offer_existing():
 
 def test_mark_offer_rejected_over_applied():
     store = InMemoryOfferStore([_scored("4012345678")])
-    mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT)
+    mark_offer(store, MEMORY, job_id="4012345678", state="applied", at=MARKED_AT)
 
-    result = mark_offer(store, MEMORY, "4012345678", "rejected", datetime(2026, 12, 6, 8, 0)).record
+    result = mark_offer(
+        store, MEMORY, job_id="4012345678", state="rejected", at=datetime(2026, 12, 6, 8, 0)
+    ).record
 
     assert result.state == "rejected"
     assert result.marked_at == datetime(2026, 12, 6, 8, 0)
@@ -160,7 +162,7 @@ def test_mark_offer_rejected_over_applied():
 def test_mark_offer_creates_missing():
     store = InMemoryOfferStore()
 
-    result = mark_offer(store, MEMORY, "4012345678", "applied", MARKED_AT).record
+    result = mark_offer(store, MEMORY, job_id="4012345678", state="applied", at=MARKED_AT).record
 
     assert result.job_id == "4012345678"
     assert result.state == "applied"
@@ -175,7 +177,7 @@ def test_mark_updates_memory_state():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory({"4012345678": "scored"})
 
-    result = mark_offer(store, memory, "4012345678", "applied", MARKED_AT)
+    result = mark_offer(store, memory, job_id="4012345678", state="applied", at=MARKED_AT)
 
     assert result.memory == "updated"
     assert memory.states == {"4012345678": "applied"}
@@ -186,7 +188,7 @@ def test_mark_missing_in_memory():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory()
 
-    result = mark_offer(store, memory, "4012345678", "rejected", MARKED_AT)
+    result = mark_offer(store, memory, job_id="4012345678", state="rejected", at=MARKED_AT)
 
     assert result.memory == "missing"
     assert result.record.state == "rejected"
@@ -198,7 +200,7 @@ def test_mark_memory_failure_keeps_store_change():
     store = InMemoryOfferStore([_scored("4012345678")])
     memory = _RecordingMemory(fail=True)
 
-    result = mark_offer(store, memory, "4012345678", "applied", MARKED_AT)
+    result = mark_offer(store, memory, job_id="4012345678", state="applied", at=MARKED_AT)
 
     assert result.memory == "unavailable"
     assert result.record.state == "applied"

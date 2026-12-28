@@ -11,6 +11,7 @@ from job_helper.shared.errors import SemanticMemoryError
 def mark_offer(
     store: OfferStateStore,
     memory: SemanticMemory,
+    *,
     job_id: str,
     state: OfferState,
     at: datetime,
