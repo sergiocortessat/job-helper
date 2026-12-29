@@ -1,0 +1,380 @@
+# Roadmap: job-helper v2
+
+A Python API and a Next.js web app that replace the terminal tool. This document holds the agreed decisions, the design and the deliveries. Every session that works on v2 starts here and updates [Status](#status) when it finishes.
+
+Until delivery 7, the current tool keeps working as [USAGE.md](USAGE.md) describes.
+
+## Why
+
+The current tool works, but it depends on editing files, on reading LinkedIn through a browser, and on the terminal. In v2 the person enters their data in a local web app, searches the whole market by job title, and sees each offer with a score and its reasons. At the end it is hosted at low cost.
+
+## Status
+
+| Delivery | State |
+| --- | --- |
+| 0. Documents | In review |
+| 0b. Backend folder | Pending |
+| 1a. API for my data | Pending |
+| Pause: frontend rules | Pending |
+| 1b. Web app for my data | Pending |
+| 2. Search without AI | Pending |
+| 3. Scoring | Pending |
+| 4. More of the market | Pending |
+| 5. CV and cover letter | Pending |
+| 6. LinkedIn | Pending |
+| 7. Cleanup | Pending |
+| 8. Hosting | Pending |
+| 9. Closing v2 | Pending |
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| First goal | Search and score. The tailored CV comes later. |
+| Profiles | Several from the start, each with its own filters and CV. |
+| Sources | Search by job title across the whole market. No fixed list of companies. |
+| Location | Europe is the starting value. Countries can be chosen and filtered, and the search is never limited to one or two. |
+| Models | Three tiers: light, standard and strong. Claude by default, Ollama as a secondary option in `.env`, and room for more providers. |
+| Spending | No money cap; the cost is shown. Each search has editable limits: 100 extractions and 50 scores. |
+| Database | Local Postgres 16. Neon when the app is hosted. No Docker for development. |
+| CV | Imported once from the current `.md` format, or typed in. The file only fills the form and is not kept; the reviewed fields are saved. Importing PDF and Word comes later. |
+| LinkedIn | Secondary, after the CV, with its own button and only on the local machine. |
+| Semantic memory | Removed, with Mem0 and Qdrant. |
+| Existing history | Not imported. v2 starts with an empty database. |
+| Language | Everything new is in English. The web app ships in English, ready for Spanish. Offers in both languages can be found and understood. |
+| Repository | One repository with two independent parts: `backend/` and `frontend/`. The root holds only what both share. |
+
+## What stays, changes and goes
+
+- **Stays:** the layers and `lint-imports`; `domain/exclusions.py`, `languages.py`, `workplace.py`, `evidence.py` (literal quotes) and `rubric.py`; `domain/documents/` (master CV, ids and template filling); `ModelProvider` with Claude and Ollama through LangChain; the error catalogue in `shared/errors.py`.
+- **Changes:** `criteria.yaml` and `profile.md` become a form and database rows; `model_scorer.py` scores against the profile's CV; `tailor_documents.py` reads the offer from the database.
+- **Goes in delivery 7, once the web app replaces it:** the CLI, the notebooks, LangGraph, Mem0, Qdrant, the markdown shortlists and `runs.jsonl`.
+- **Untouched:** the personal files in `config/` and `data/`. Only the person deletes them.
+
+## Architecture
+
+```text
+frontend/ (Next.js) --HTTP--> FastAPI --> use cases --> Postgres
+                                                   |--> job sources
+                                                   '--> model (Claude or Ollama)
+```
+
+- **Backend:** Python and FastAPI. It holds every business rule.
+- **Frontend:** Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query and next-intl. It shows data and collects input.
+- **Background search:** one function with six steps, in a thread of the API, with a single process and one search at a time. It saves its progress in Postgres and the web app asks for it every two seconds. If the API restarts, the search is marked as interrupted and the pending offers go into the next one. No Celery or Redis.
+- **Configuration:** keys and `DATABASE_URL` live only in `backend/.env`. Nothing important is kept on disk.
+
+### Repository layout
+
+```text
+job-helper/
+  backend/                 everything Python
+    src/job_helper/        the application, by layers
+    tests/                 same tree as src/job_helper/
+    migrations/            Alembic
+    templates/             example CV and LaTeX files
+    scripts/               start-chrome.sh
+    notebooks/             until delivery 7
+    config/  data/         personal files, never in git, until delivery 7
+    pyproject.toml  uv.lock  .python-version  alembic.ini
+    openapi.json           the contract the frontend is generated from
+    docker-compose.yml     Ollama, optional
+    .env  .env.example     backend keys and DATABASE_URL
+  frontend/                everything Next.js, created in delivery 1b
+    .env.local             the API address
+  docs/                    documents of the whole project
+  .github/                 CI for both parts
+  AGENTS.md  CLAUDE.md  README.md  CHANGELOG.md  LICENSE ...
+  Makefile                 `make dev` starts both parts
+  apm.yml  apm.lock.yaml  .delivery-workflow.yml
+  .env                     only the workflow's own variables, such as the forge token
+```
+
+**Where does a file go?**
+
+| Question | Place |
+| --- | --- |
+| Does only Python use it? | `backend/` |
+| Does only the web app use it? | `frontend/` |
+| Is it about the whole project, or does GitHub or APM need it in the root? | Root or `docs/` |
+
+- The two parts never import each other's code. They share one contract: `backend/openapi.json`. The frontend's API client is generated from it, and CI fails if either is out of date.
+- Each part installs, tests and deploys on its own: Render uses `backend/` and Vercel uses `frontend/`.
+- `docs/ARCHITECTURE.md` stays in the root `docs/`, because the skills read it there. It holds one layer map per part.
+- APM scripts run from the root, so commands name the folder: `uv --directory backend run pytest`.
+- `make dev`, from the root, starts the API and the web app together. It arrives in delivery 1b.
+- `.gitignore` names the exact personal folders (`/backend/config/`, `/backend/data/`), so it cannot hide a source folder with the same name.
+
+### Backend layers
+
+The four layers and `shared/` stay. What is new is a folder per topic inside a layer when it has several files, with the same topic names in every layer: `profiles`, `resumes`, `offers`, `search`, `scoring` and `documents`.
+
+```text
+backend/src/job_helper/
+  presentation/
+    api/
+      routes/              one file per topic
+      schemas/             request and response shapes
+      error_responses.py   error code to HTTP status
+  application/
+    profiles/  resumes/  offers/  search/  scoring/  documents/
+    ports/                 interfaces that infrastructure implements
+  domain/
+    profiles/  resumes/  offers/  search/  scoring/  documents/
+  infrastructure/
+    database/              tables, session and repositories
+    sources/               one file per job source, and linkedin/
+    models/                Claude, Ollama, tiers and prompts
+    latex/                 Tectonic
+  shared/                  text, dates, escaping and errors
+  bootstrap.py             creates and connects everything
+  main.py                  starts FastAPI
+```
+
+| Layer | What goes there | Example | Never contains |
+| --- | --- | --- | --- |
+| Presentation | Checks the shape of a request, calls one use case, builds the response | `routes/profiles.py` | Business rules, SQL |
+| Application | One use case per file; coordinates steps and the database transaction | `search/run_search.py` | SQL, HTTP, prompts |
+| Domain | Rules that would be true without a computer | `search/exclusions.py` | Input, output, frameworks |
+| Infrastructure | Everything that talks to the outside | `sources/himalayas.py` | Business rules |
+| Shared | Generic pieces with no business meaning | `text.py` | Imports from other layers |
+
+Example, saving a profile: `routes/profiles.py` checks the request, `application/profiles/save_profile.py` runs the use case, `domain/profiles/` applies the rules, and `infrastructure/database/` stores it.
+
+- Dependencies point inwards and `lint-imports` checks them. Infrastructure implements the interfaces in `application/ports/`.
+- Database tables are not domain models: the repositories translate between them.
+- Each API route is one business operation. There is no generic update route.
+- Folders by topic inside each layer, not a full module per topic: the topics share offers and profiles, and modules would add boundaries with little gain.
+- Current files move to their topic folder when a task changes them.
+
+### Frontend layers
+
+The frontend has its own map in `docs/ARCHITECTURE.md`, written in the pause before delivery 1b from the person's own rules. Two rules are fixed now: it contains no business rules, and it reaches the backend only through the generated client.
+
+`dependency-cruiser` checks the frontend's layers in CI, as `lint-imports` does for the backend. Its rules are written from that map in delivery 1b.
+
+### API technologies
+
+| Technology | Purpose | Status |
+| --- | --- | --- |
+| Python 3.12 and uv | Language and dependencies | In use |
+| FastAPI | API routes and their automatic documentation | New |
+| Pydantic | Validating input and output | In use |
+| SQLAlchemy (synchronous) and `psycopg` | Reading and writing in Postgres | New |
+| Alembic | Creating and changing tables with migrations | New |
+| `httpx` | Calling the job sources | In use |
+| LangChain | Calling Claude, Ollama and future providers in the same way | In use |
+| Tectonic | Turning the LaTeX CV into a PDF | New, delivery 5 |
+| pytest, Ruff and import-linter | Tests and quality | In use |
+
+### Database rules
+
+- The connection lives only in `DATABASE_URL`: moving to Docker or Neon does not change the code.
+- Tables are created and changed only with migrations (`backend/migrations/`), never by hand.
+- The same major version, Postgres 16, is used everywhere.
+- Rules that protect the data are also constraints in the database, such as one row per source and external id. Each constraint has a test that checks Postgres rejects bad data.
+- Development uses the `job_helper` database and tests use `job_helper_test`.
+
+| Table | What it holds |
+| --- | --- |
+| `resumes` | The structured CV as JSON, based on `MasterCv`. |
+| `search_profiles` | Name, job titles, filters, location, "what I am looking for" and CV. |
+| `offers` | One row per offer: title, company, countries, text, extracted data and status (new, saved, applied, interview, offer, rejected). |
+| `offer_sources` | Source, external id and link. An offer can have several. |
+| `evaluations` | The result of an offer for one profile: filters, score, reasons, quotes and gaps. |
+| `search_runs` | Step, counters, warnings and errors per source. |
+| `documents` | Generated CVs and cover letters. |
+| `model_calls` | Task, provider, model, tokens, estimated cost, duration and error. |
+| `settings` | Limits and active sources. |
+
+### The six search steps
+
+1. **Fetch** from every active source. If one fails, the search shows a warning and the others continue.
+2. **Prefilter** by title and remove duplicates: first by source and id, then by normalized company and title, merging their countries.
+3. **Complete the text.** If the link belongs to Greenhouse, Lever or Ashby, the text is read from their public API. Otherwise the offer is marked "incomplete description" and is not scored until the person pastes the text.
+4. **Extract** with the light tier: technologies, seniority, salary, workplace, languages, and the countries the job can be done from.
+5. **Filter** with rules and no AI. Missing data does not discard an offer; it shows a notice.
+6. **Score** with the standard tier, from 0 to 100, with reasons and checked quotes. `company_size` leaves the rubric because the new sources do not provide it.
+
+An offer that was already extracted or scored is not paid for again. If the profile or the CV changes, the score is marked as outdated and the person decides whether to repeat it.
+
+### Location
+
+A profile asks two separate questions:
+
+- **Which country do you work from?** A remote offer passes if it accepts that country, a region that includes it, or the whole world. "Remote in Germany" with no more detail is kept, with a notice to check whether they hire from the person's country.
+- **Where do you want to search?** A new profile starts with Europe selected. It can be changed to single countries, other regions or the whole world. This answer decides hybrid and on-site offers, and which countries the sources are asked for.
+
+Europe is a starting value, not a limit: a remote offer from a company outside Europe is included if it can be done from the person's country. The offer list also has a country filter that does not change the profile.
+
+### Models by tier
+
+| Tier | Tasks | Claude | Ollama |
+| --- | --- | --- | --- |
+| Light | Extract | Haiku 5.5 | `OLLAMA_MODEL` |
+| Standard | Score, cover letter | Sonnet 5.6 | `OLLAMA_MODEL` |
+| Strong | Tailored CV | Opus 5.6 | `OLLAMA_MODEL` |
+
+Each provider declares its own table in `provider_registry.py`. The rest of the code asks for a tier, never for a model. Estimate with December 2026 prices: about $1 per 50 scores with Sonnet, and $0.10 to $0.20 per CV with Opus.
+
+### Cost and tracing
+
+- **Always:** `model_calls` records every call without the text that was sent. Settings shows the summary by model and task.
+- **Optional:** LangSmith, to debug prompts. It works without LangGraph, because LangChain sends the traces. It is off by default and meant for fictional data. With real data, inputs and outputs are hidden (`LANGSMITH_HIDE_INPUTS` and `LANGSMITH_HIDE_OUTPUTS`).
+- **Never traced:** the CV and the cover letter.
+- **PostHog:** decided in delivery 8. It would add browser errors and app usage, and could replace LangSmith. If it is added, pages that show the CV are not recorded and model texts are hidden.
+- All model calls go through one place in the code, so changing the tool does not touch the use cases.
+
+## Language
+
+| What | Language |
+| --- | --- |
+| New code, comments, docstrings, tests, prompts and API messages | English |
+| Existing Spanish code | Translated when a task rewrites the file; there is no mass translation |
+| Documents | New ones in English. Existing ones are translated when a delivery rewrites them |
+| Issues and pull requests | English content. The headings and markers of the APM templates stay in Spanish |
+| APM skills and agents | Spanish, unchanged |
+| Conversations with the person | The language they write in |
+| Score reasons, CV and cover letter | English |
+| Quotes from an offer | The original language, because they are checked literally |
+
+The rule for issues and pull requests lives in `AGENTS.md` and overrides the Spanish body that the skills ask for. APM files are not edited: they are not in git and `apm install` can overwrite them. `AGENTS.md` keeps its `## Comandos` heading and gains the lines `- Lint:`, `- Formato:` and `- Tests:`; without them the workflow skips those checks, as it does today. Headings such as `## Cómo probarlo` and `### Ronda N`, and markers such as `> Estado:`, `**Agente:**` and `Depende de:`, stay exactly as they are, because the workflow's scripts and agents read them.
+
+The API returns stable codes (`remote`, `SALARY_NOT_STATED`, `SCORER_UNAVAILABLE`) and the web app translates them.
+
+### Finding offers in Spanish and other languages
+
+- `languages.py` and `workplace.py` keep their vocabulary in both languages: it is data for understanding offers, not project text. Languages are stored as codes (`es`, `en`, `de`, `pl`).
+- Job titles and terms in a profile accept both languages ("Backend Developer", "Desarrollador Backend"), and each term accepts synonyms.
+- More English markers for optional languages are added ("preferred", "bonus", "desirable").
+- Offers in German or Polish are outside that vocabulary. The extraction step returns the language of the offer and the languages it requires, and the filter uses those codes.
+- The CV importer accepts section titles in both languages.
+
+### Web app translations
+
+The web app uses next-intl:
+
+- `locales/en.json` holds every text, in nested namespaces.
+- `lib/i18n/routing.ts` sets `locales: ['en']`, `defaultLocale: 'en'` and `localePrefix: 'as-needed'`. `navigation.ts` and `request.ts` sit next to it.
+- `proxy.ts`, the plugin in `next.config.ts`, and `app/[locale]/` with a translated layout, pages, 404 and error page.
+- Components contain no visible text of their own. Internal links use `Link` from `@/lib/i18n/navigation`. Dates, numbers and amounts use next-intl's formats.
+- The language switcher appears only when there is more than one language.
+- A test checks that every file in `locales/` has the same keys.
+
+To add Spanish, create `locales/es.json` and add `'es'` to `routing.ts`.
+
+## Job sources
+
+Checked in December 2026. "Not verified" means the official documentation did not confirm it.
+
+| Source | Delivery | Key | Verified | Conditions and open points |
+| --- | --- | --- | --- | --- |
+| [Himalayas](https://himalayas.app/api) | 2 | No | Remote jobs, country filter, full text. Tried with Poland, Germany and Spain | No "Europe" region: it is asked by country. Show a visible link, keep the application link unchanged and remove expired offers |
+| [Jobicy](https://jobicy.com/jobs-rss-feed) | 2 | No | Remote jobs, Europe region, full text, AI processing allowed | Last 7 days only. Credit Jobicy with a link |
+| JSearch | 4 | Yes | A free plan exists | Not verified: quota (200 a month according to third parties), countries, full text and terms |
+| [Adzuna](https://developer.adzuna.com/docs/terms_of_service) | 4 | Yes, free | Personal job search is allowed. Returns only a snippet | Countries and limits are checked with the key. Requires its label. Showing offers behind a login needs a licence |
+| [Greenhouse](https://docs.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | 4 | No | Public reading with full text, one company at a time | Used only to complete texts. No published read limits, so requests stay low |
+| LinkedIn | 6 | Own session | Already works | Against its terms of use. The current limits, pace and block stay |
+| [InfoJobs](https://developer.infojobs.net/) | Later | Yes | Has search and detail | Not verified: whether new applications are accepted |
+| Manfred | Later | No | `robots.txt` allows it; about 15 offers | No official API or terms found |
+| Tecnoempleo | No | No | Has an RSS feed | Its `robots.txt` disallows the feed. Only with permission |
+
+With JSearch and Adzuna, each job title and country can be one request. The app shows how many it will use before a search and counts the monthly quota. Sources receive only job titles and countries, never the CV.
+
+## Deliveries
+
+Each delivery is usable on its own and is split into small tasks, one at a time in `staging`.
+
+| No. | Delivery | What you can do when it is done |
+| --- | --- | --- |
+| 0 | **Documents.** This roadmap, the constitution, and the language rules in `AGENTS.md` and `STYLE.md`. | Any session can follow the plan. |
+| 0b | **Backend folder.** Move everything Python to `backend/`, with no change in behaviour. | Use the current tool as before, from `backend/`. |
+| 1a | **API for my data.** Postgres, migrations, profiles and CV. | Save your data from FastAPI's documentation page. |
+| – | **Pause.** The person explains their folder and structure rules for the frontend, and they are written in `docs/ARCHITECTURE.md`. `frontend/` is not created before this. | |
+| 1b | **Web app for my data.** Next.js base with next-intl in English, `make dev`, layer checks, profiles, and CV (import `.md`, edit). | Stop editing YAML for v2. |
+| 2 | **Search without AI.** Himalayas and Jobicy, duplicates, prefilter, progress, and a list with country filters and statuses. | Find offers in Europe for free. |
+| 3 | **Scoring.** Model tiers, extraction, filters, score with reasons, limits, cost, and adding an offer by pasting its text. | **First version for daily use.** |
+| 4 | **More of the market.** JSearch, Adzuna, and full text from Greenhouse, Lever and Ashby. | Reach small companies and offers that are not remote. |
+| 5 | **CV and cover letter.** Import the LaTeX template, generate, review, edit, and download the `.tex` for Overleaf or the PDF that Tectonic builds from it. | Prepare an application from the web app. |
+| 6 | **LinkedIn.** Its own button on top of the current adapter, only on the local machine. | Add LinkedIn when you want it. |
+| 7 | **Cleanup.** Delete data older than one year from Settings. Then remove the CLI, notebooks, LangGraph, Mem0 and Qdrant. | Less code and less to install. |
+| 8 | **Hosting.** Login for one person, Neon, the web app on Vercel and the API on Render. | Use it from anywhere. |
+| 9 | **Closing v2.** Remove the text that only made sense during the change. | Read documents that describe only the finished app. |
+
+**Later:** the web app in Spanish, importing PDF or Word CVs, ready-to-copy answers, more providers, InfoJobs and interview preparation.
+
+### Sessions
+
+- The planning session does delivery 0 and stays open for questions and changes to the plan.
+- Each later delivery gets a new session, started by the person, that begins by reading this document.
+- Deliveries go one at a time: they share `staging` and each one needs the previous one merged.
+- Each session updates [Status](#status) and records new decisions here.
+
+### Moving the backend
+
+Delivery 0b is one pull request that only moves files and fixes paths, so it is easy to review and git keeps the history.
+
+1. Move `src/`, `tests/`, `notebooks/`, `templates/`, `scripts/`, `pyproject.toml`, `uv.lock`, `.python-version`, `docker-compose.yml` and `.env.example` with `git mv`.
+2. Fix CI, `.gitignore`, the tests that read files from the root, and the commands in the documents.
+3. The person moves `config/` and `data/` to `backend/`, and the backend variables from `.env` to `backend/.env`. Agents do not open those files.
+4. The quality commands pass from the root, and the person runs the current tool once.
+
+The new topic folders are not created here. They arrive with the code that needs them.
+
+### Closing v2
+
+While v2 is being built, several documents describe two versions at once. When it is finished, that text is noise. Delivery 9 leaves the documents describing only the finished app:
+
+| Where | What goes |
+| --- | --- |
+| `docs/CONSTITUTION.md` | The introduction about two versions, the **Today** and **v2** marks, and the table of changes. The final rules stay |
+| `docs/STYLE.md` and `AGENTS.md` | The rules about translating existing text, once no Spanish text is left to translate, and the pointer to this roadmap |
+| `README.md` | The notes about the next version and about documents still in Spanish |
+| `docs/dpia.md`, `docs/ai-act.md`, `docs/security.md` and `docs/system-card.md` | The "Review for v2" sections, only after each point is resolved in the document itself |
+| `docs/ROADMAP.md` | The whole file. Decisions that still matter move first to `ARCHITECTURE.md` or the constitution |
+
+Before that, two rules keep it small: each delivery removes the notes it makes obsolete, and new temporary text always contains the word "v2" or names its delivery. A search for `v2`, `delivery` and `roadmap` in the documents finds what is left.
+
+### Before hosting
+
+- A login is required, because the app holds the CV.
+- Adzuna is off in the cloud unless they confirm that the use is allowed.
+- Test Tectonic with the 512 MB of Render's free plan. That service sleeps after 15 minutes without traffic and takes about a minute to wake up.
+- Railway, at $5 a month, is the paid alternative and needs no code changes.
+- LinkedIn and Ollama stay on the local machine.
+
+## Changes to the constitution
+
+| Section | Today | v2 |
+| --- | --- | --- |
+| Goal | A daily top from LinkedIn | Offers from several sources, with a score and reasons that can be checked, in a web app |
+| Scope | LinkedIn, markdown and semantic memory | Sources with an API, profiles, tracking and Postgres. LinkedIn is secondary |
+| Out of scope | Remote service | A service for several people. Personal hosting arrives in delivery 8 |
+| Cost | Local and free by default | Claude by default, with visible cost. Ollama is the local option |
+| Data that leaves the machine | Only what the person turns on | Offer, profile and CV without name or contact details, to Anthropic. Job titles and countries, to the sources |
+| Processors | Anthropic and LangSmith | Anthropic. Neon, Render and Vercel only from delivery 8. LangSmith is optional and gets no real content |
+| Retention | 1 year, deleted with `forget` | 1 year, deleted from Settings |
+
+These stay the same: the person sends every application, facts are never invented, secrets stay out of logs, personal data stays out of git, and LinkedIn keeps its limits.
+
+`dpia.md`, `ai-act.md`, `security.md` and `system-card.md` are reviewed as well. Each delivery updates `ARCHITECTURE.md`, `USAGE.md`, `CONFIGURATION.md` and `COMMANDS.md`.
+
+## Key files
+
+Paths are relative to `backend/src/job_helper/` unless they start with `backend/`.
+
+- **New:** `main.py`, `presentation/api/`, `infrastructure/database/`, `infrastructure/sources/`, `application/search/run_search.py`, `backend/migrations/` and `backend/openapi.json`.
+- **Changed:** `domain/models.py`, `domain/criteria.py`, `application/ports.py`, `bootstrap.py`, `application/tailor_documents.py`; in `infrastructure/`, `model_scorer.py`, `provider_registry.py`, `claude_provider.py` and `ollama_provider.py`; `backend/pyproject.toml` and `.github/workflows/ci.yml`.
+- **`lint-imports` contracts:** SQLAlchemy only in `infrastructure/`; FastAPI only in `presentation/api/`, `bootstrap.py` and `main.py`.
+
+## Verification
+
+- **Every task:** the [quality commands](COMMANDS.md#calidad); in `frontend/`, lint, type check, layer check, tests and build. CI runs the same with a temporary Postgres.
+- **No network in tests:** each source uses saved responses and each model a fake one. Tests refuse to run against any database other than `job_helper_test`.
+- **Delivery 0:** the first issue and its pull request have English content, and the workflow scripts read them without errors.
+- **Delivery 0b:** the same tests pass before and after the move, and the pull request shows renames, not new files.
+- **Delivery 1:** import `backend/templates/master_cv.example.md`, edit it, restart, and check that it is unchanged. A temporary `es.json`, plus `'es'` in `routing.ts`, is enough to see the web app at `/es`.
+- **Delivery 2:** a search with English and Spanish terms and fictional data shows offers for Poland, Germany and all of Europe. Repeating it creates no duplicates. If one source fails, the other finishes.
+- **Delivery 3:** the limits of 100 and 50 are respected, an invented quote is flagged, repeating a search does not pay twice, and the same flow works with Ollama. The person compares 20 real offers with their own judgement before trusting the score.
+- **Delivery 5:** the PDF contains only facts from the master CV.
+- **Real data:** the person runs the real searches and the paid models, as `AGENTS.md` says.

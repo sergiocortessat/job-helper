@@ -1,19 +1,21 @@
 # job-helper
 
-Shortlist diaria de ofertas de LinkedIn, local y sin coste por defecto: lee las ofertas desde tu Google Chrome por CDP, descarta las que no cumplen tus criterios, puntúa el resto según tu perfil con un modelo de Ollama en tu máquina (o, si lo activas, con [Claude](#usar-claude-opcional)) y deja el top del día en un fichero markdown. Se lanza desde los notebooks de `notebooks/` o desde la terminal con el comando `job-helper`.
+A daily shortlist of LinkedIn offers, local and free by default. It reads the offers from your Google Chrome through CDP, discards the ones that do not meet your criteria, scores the rest against your profile with an Ollama model on your machine (or with [Claude](#use-claude-optional), if you turn it on), and saves the day's top in a markdown file. You run it from the notebooks in `notebooks/` or from the terminal with the `job-helper` command.
 
-## Requisitos
+The next version, with an API and a web app, is planned in [`docs/ROADMAP.md`](docs/ROADMAP.md). This page describes the current tool, whose output is in Spanish.
 
-- [uv](https://docs.astral.sh/uv/). El proyecto fija Python 3.12 en `.python-version`; si no lo tienes, uv lo descarga.
-- Docker con Docker Compose, para Ollama. También vale Ollama instalado de forma nativa.
-- Google Chrome instalado. El proyecto usa tu Chrome, no el Chromium de Playwright.
-- Solo para usar Claude: una clave de la API de Claude, que es de pago por uso. Ollama sigue haciendo falta para la memoria semántica.
+## Requirements
 
-La aplicación no necesita Node.
+- [uv](https://docs.astral.sh/uv/). The project pins Python 3.12 in `.python-version`; uv downloads it if you do not have it.
+- Docker with Docker Compose, for Ollama. Ollama installed natively also works.
+- Google Chrome installed. The project uses your Chrome, not Playwright's Chromium.
+- Only to use Claude: a Claude API key, which is pay per use. Ollama is still needed for the semantic memory.
 
-## Arranque
+The application does not need Node.
 
-### 1. Entorno de Python
+## Getting started
+
+### 1. Python environment
 
 ```bash
 uv sync
@@ -25,61 +27,61 @@ uv sync
 docker compose up -d
 ```
 
-Levanta `ollama/ollama:0.40.19`, publicado solo en `127.0.0.1:11434`. Los modelos se guardan en `~/.ollama`, que se monta en el contenedor.
+This starts the `ollama/ollama` version pinned in `docker-compose.yml`, published only on `127.0.0.1:11434`. The models are stored in `~/.ollama`, which is mounted in the container.
 
-Descarga el modelo `qwen3.5:9b`, el valor de `OLLAMA_MODEL` en `.env.example`, y `nomic-embed-text`, el modelo de embeddings de la memoria semántica. Sin `nomic-embed-text` el día no arranca. Con el contenedor:
+Download the model `qwen3.5:9b`, the value of `OLLAMA_MODEL` in `.env.example`, and `nomic-embed-text`, the embedding model for the semantic memory. The daily run does not start without `nomic-embed-text`. With the container:
 
 ```bash
 docker compose exec ollama ollama pull qwen3.5:9b
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 
-Con Ollama nativo, sin contenedor:
+With native Ollama, without the container:
 
 ```bash
 ollama pull qwen3.5:9b
 ollama pull nomic-embed-text
 ```
 
-En macOS, Docker no da acceso a la GPU y el modelo puede ir lento: usa Ollama nativo. Escucha en el mismo `http://127.0.0.1:11434`, así que `OLLAMA_BASE_URL` no cambia. El contenedor y Ollama nativo no pueden correr a la vez: para usar el nativo, no levantes el contenedor o páralo con `docker compose down`.
+On macOS, Docker has no access to the GPU and the model can be slow: use native Ollama. It listens on the same `http://127.0.0.1:11434`, so `OLLAMA_BASE_URL` does not change. The container and native Ollama cannot run at the same time: to use the native one, do not start the container, or stop it with `docker compose down`.
 
-### 3. Variables de entorno
+### 3. Environment variables
 
 ```bash
 cp .env.example .env
 ```
 
-| Variable | Valor de ejemplo | Para qué |
+| Variable | Example value | Purpose |
 | --- | --- | --- |
-| `MODEL_PROVIDER` | `ollama` | Proveedor del modelo que puntúa y adapta. `ollama` (por defecto, local) o `claude` (API de pago). |
-| `CLAUDE_MODEL` | `claude-haiku-5-5` | Modelo de Claude; `claude-sonnet-5-6` sirve para comparar. Solo con `claude`. |
-| `ANTHROPIC_API_KEY` | `<your-api-key>` | Clave de la API de Claude. Va solo en `.env`; el valor de ejemplo es un marcador. Solo con `claude`. |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Dirección de Ollama. |
-| `OLLAMA_MODEL` | `qwen3.5:9b` | Modelo que puntúa las ofertas. |
-| `CHROME_CDP_URL` | `http://127.0.0.1:9222` | Dirección de depuración remota de Chrome. |
-| `LANGSMITH_TRACING` | `true` | Activa las trazas de LangSmith. Con `false` no se envía nada. |
-| `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | Dirección de LangSmith, en su región EU. |
-| `LANGSMITH_API_KEY` | `<your-api-key>` | Clave de LangSmith. El valor de ejemplo es un marcador, no una clave. |
-| `LANGSMITH_AGENT_ID` | `job-helper` | Agente de LangSmith al que van las trazas. Va junto con `LANGSMITH_AGENT_ENVIRONMENT`: si solo una está definida, el SDK avisa y no traza ([documentación](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
-| `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Entorno de ese agente en LangSmith. |
+| `MODEL_PROVIDER` | `ollama` | Provider of the model that scores and tailors: `ollama` (default, local) or `claude` (paid API). |
+| `CLAUDE_MODEL` | `claude-haiku-5-5` | Claude model; `claude-sonnet-5-6` is useful to compare. Only with `claude`. |
+| `ANTHROPIC_API_KEY` | `<your-api-key>` | Claude API key. It goes only in `.env`; the example value is a placeholder. Only with `claude`. |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Address of Ollama. |
+| `OLLAMA_MODEL` | `qwen3.5:9b` | Model that scores the offers. |
+| `CHROME_CDP_URL` | `http://127.0.0.1:9222` | Address of Chrome's remote debugging. |
+| `LANGSMITH_TRACING` | `true` | Turns on LangSmith traces. With `false`, nothing is sent. |
+| `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | Address of LangSmith, in its EU region. |
+| `LANGSMITH_API_KEY` | `<your-api-key>` | LangSmith key. The example value is a placeholder, not a key. |
+| `LANGSMITH_AGENT_ID` | `job-helper` | LangSmith agent that receives the traces. It goes together with `LANGSMITH_AGENT_ENVIRONMENT`: if only one is set, the SDK shows a warning and does not trace ([documentation](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
+| `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Environment of that agent in LangSmith. |
 
-Si `MODEL_PROVIDER` o una variable de Ollama o de Chrome falta en `.env`, se usa el valor de ejemplo. Una variable ya definida en el entorno del proceso manda sobre la de `.env`. `.env` no va a git.
+If `MODEL_PROVIDER` or an Ollama or Chrome variable is missing from `.env`, the example value is used. A variable already set in the process environment takes priority over the one in `.env`. `.env` is not in git.
 
-#### Usar Claude (opcional)
+#### Use Claude (optional)
 
-Pon en `.env` `MODEL_PROVIDER=claude` y tu clave en `ANTHROPIC_API_KEY`. El mismo proveedor sirve para el día y para `tailor`. Antes de empezar, los dos comprueban que la clave está, que el modelo existe y que la API responde. Si Claude falla (clave, saldo, límite de gasto o de peticiones), sale un error y no se pasa a Ollama.
+In `.env`, set `MODEL_PROVIDER=claude` and put your key in `ANTHROPIC_API_KEY`. The same provider is used for the daily run and for `tailor`. Before starting, both check that the key is there, that the model exists and that the API responds. If Claude fails (key, balance, spending or request limit), you get an error and the run does not switch to Ollama.
 
-> **Aviso sobre los datos.** Con `claude`, tus datos salen de la máquina hacia Anthropic, y el día y `tailor` lo avisan.
+> **Data notice.** With `claude`, your data leaves the machine for Anthropic, and the daily run and `tailor` tell you so.
 >
-> - **Qué sale:** al puntuar, la oferta, tus criterios y tu perfil; con `tailor`, el recorte guardado de la oferta y el contenido del CV maestro, sin el nombre ni la cabecera de contacto. El texto de las ofertas puede incluir nombres de terceros, como reclutadores, que también salen.
-> - **Borrado:** job-helper no tiene forma de pedir a Anthropic que borre lo enviado.
-> - **Cuánto se conserva:** hasta 30 días, y hasta 2 años si un sistema automático marca el contenido, con las excepciones de la política de Anthropic.
-> - **Entrenamiento:** no se usan para entrenar salvo que envíes feedback o lo autorices expresamente.
-> - **Transferencia:** las garantías de Anthropic no están verificadas.
+> - **What is sent:** when scoring, the offer, your criteria and your profile; with `tailor`, the saved extract of the offer and the content of the master CV, without the name or contact header. The text of the offers can include names of third parties, such as recruiters, which are sent too.
+> - **Deletion:** job-helper has no way to ask Anthropic to delete what was sent.
+> - **How long it is kept:** up to 30 days, and up to 2 years if an automatic system flags the content, with the exceptions in Anthropic's policy.
+> - **Training:** it is not used for training unless you send feedback or expressly allow it.
+> - **Transfer:** Anthropic's safeguards are not verified.
 
-> **Aviso sobre las trazas.** Con `LANGSMITH_TRACING=true` y una clave real en `LANGSMITH_API_KEY`, LangChain y LangGraph envían a la nube EU de LangSmith cada ejecución, y con ella tu perfil, tus criterios y el texto de las ofertas. Si la clave falta, está vacía o es el marcador `<your-api-key>`, la ejecución desactiva las trazas y muestra un aviso que nombra la variable, sin su valor. Para no enviar nada aunque tengas clave, pon `LANGSMITH_TRACING=false` en `.env`. `job-helper tailor` apaga las trazas durante su ejecución y lo avisa: nada del CV maestro, la carta ni la oferta sale a LangSmith, y al terminar la variable vuelve a su valor anterior.
+> **Tracing notice.** With `LANGSMITH_TRACING=true` and a real key in `LANGSMITH_API_KEY`, LangChain and LangGraph send every run to LangSmith's EU cloud, and with it your profile, your criteria and the text of the offers. If the key is missing, empty or the placeholder `<your-api-key>`, the run turns tracing off and shows a warning that names the variable, without its value. To send nothing even if you have a key, set `LANGSMITH_TRACING=false` in `.env`. `job-helper tailor` turns tracing off while it runs and tells you: nothing from the master CV, the letter or the offer goes to LangSmith, and at the end the variable returns to its previous value.
 
-### 4. Perfil, criterios y documentos
+### 4. Profile, criteria and documents
 
 ```bash
 mkdir -p config
@@ -90,54 +92,57 @@ cp templates/cv_template.example.tex config/cv_template.tex
 cp templates/cover_letter_template.example.md config/cover_letter_template.md
 ```
 
-Sustituye el contenido por tu perfil y tus criterios de búsqueda. Los tres últimos ficheros solo los usa `job-helper tailor` para adaptar el CV y la carta a una oferta (ver [`docs/USAGE.md`](docs/USAGE.md#adaptar-documentos-a-una-oferta)): si no vas a usarlo, puedes saltártelos. `config/` y `data/` no van a git. Qué significa cada fichero está en [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+Replace the content with your profile and your search criteria. Only `job-helper tailor` uses the last three files, to adapt the CV and the letter to an offer (see [`docs/USAGE.md`](docs/USAGE.md#adaptar-documentos-a-una-oferta)); skip them if you will not use it. `config/` and `data/` are not in git. [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) explains each file.
 
-### 5. Chrome y sesión de LinkedIn
+### 5. Chrome and the LinkedIn session
 
 ```bash
 scripts/start-chrome.sh
 ```
 
-Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedicado, distinto de tu perfil habitual. Variables opcionales:
+This opens your Google Chrome with remote debugging on port 9222 and a dedicated profile, separate from your usual one. Optional variables:
 
-| Variable | Por defecto | Para qué |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `CHROME_BIN` | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` | Ruta del ejecutable de Chrome. Tiene que apuntar al binario, no a la carpeta `.app`. |
-| `CHROME_PROFILE_DIR` | `$HOME/.job-helper/chrome-profile` | Directorio del perfil dedicado. Se crea si no existe. |
+| `CHROME_BIN` | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` | Path of the Chrome executable. It has to point to the binary, not to the `.app` folder. |
+| `CHROME_PROFILE_DIR` | `$HOME/.job-helper/chrome-profile` | Folder of the dedicated profile. It is created if it does not exist. |
 
-En la ventana que se abre, inicia sesión en LinkedIn a mano. El proyecto nunca inicia sesión por ti ni lanza el Chromium de Playwright: se conecta a este Chrome por CDP. La sesión queda guardada en el perfil dedicado.
+In the window that opens, log in to LinkedIn by hand. The project never logs in for you or launches Playwright's Chromium: it connects to this Chrome through CDP. The session stays saved in the dedicated profile.
 
-Pon la interfaz de LinkedIn en inglés. El adaptador localiza la caja de búsqueda y lee las etiquetas de las tarjetas y del detalle por su texto en inglés. Con otro idioma, la búsqueda no encuentra su caja, y la modalidad, la seniority, el tipo de contrato y el rango de empleados quedan sin leer.
+Set LinkedIn's interface to English. The adapter finds the search box, and reads the labels of the cards and the detail, by their English text. In another language, the search does not find its box, and the workplace, seniority, contract type and employee range are not read.
 
-> **Aviso.** Automatizar LinkedIn va contra sus condiciones de uso y puede acabar en restricciones de la cuenta. El proyecto lo hace a bajo volumen, con los límites y el ritmo de `criteria.yaml` y la sesión iniciada a mano, y su uso es responsabilidad de la persona que lo ejecuta.
+> **Warning.** Automating LinkedIn goes against its terms of use and can lead to restrictions on the account. The project does it at low volume, with the limits and pace in `criteria.yaml` and a session started by hand, and the person who runs it is responsible for its use.
 
-## Lanzar el día
+## Run the daily search
 
-Con la puesta en marcha hecha, el día y los subcomandos se lanzan desde la terminal o desde los notebooks de `notebooks/`. Cómo se lanza cada tarea, qué celdas y variables edita cada notebook, los códigos de salida y qué deja cada ejecución están en [`docs/USAGE.md`](docs/USAGE.md); la lista de comandos, en [`docs/COMMANDS.md`](docs/COMMANDS.md#ejecutar).
+Once the setup is done, the daily run and the subcommands are started from the terminal or from the notebooks in `notebooks/`. [`docs/USAGE.md`](docs/USAGE.md) explains how to start each task, which cells and variables you edit in each notebook, the exit codes and what each run leaves behind. The list of commands is in [`docs/COMMANDS.md`](docs/COMMANDS.md#ejecutar).
 
-## Cuando algo falla
+## When something fails
 
-| Código | Qué hacer |
+| Code | What to do |
 | --- | --- |
-| `CONFIG_NOT_FOUND`, `INVALID_CRITERIA` | Copia las plantillas del paso 4 o corrige el campo que nombra el error. |
-| `UNKNOWN_MODEL_PROVIDER` | Corrige `MODEL_PROVIDER` en `.env`. |
-| `SCORER_UNAVAILABLE` | Con `ollama`, levanta Ollama y descarga `OLLAMA_MODEL`. Con `claude`, revisa lo que dice el error: clave, modelo, conexión, saldo o límites. |
-| `BROWSER_UNAVAILABLE` | Lanza `scripts/start-chrome.sh`. |
-| `LOGIN_REQUIRED` | Inicia sesión en LinkedIn a mano en ese Chrome y vuelve a lanzar el día. |
-| `RUN_BLOCKED` | LinkedIn mostró una señal de riesgo y el día queda bloqueado. Revisa LinkedIn a mano y borra `data/run-block`. |
-| `PAGE_STRUCTURE` | LinkedIn pudo cambiar la página. Comprueba que su interfaz está en inglés. |
+| `CONFIG_NOT_FOUND`, `INVALID_CRITERIA` | Copy the templates from step 4, or fix the field that the error names. |
+| `UNKNOWN_MODEL_PROVIDER` | Fix `MODEL_PROVIDER` in `.env`. |
+| `SCORER_UNAVAILABLE` | With `ollama`, start Ollama and download `OLLAMA_MODEL`. With `claude`, check what the error says: key, model, connection, balance or limits. |
+| `BROWSER_UNAVAILABLE` | Run `scripts/start-chrome.sh`. |
+| `LOGIN_REQUIRED` | Log in to LinkedIn by hand in that Chrome and start the daily run again. |
+| `RUN_BLOCKED` | LinkedIn showed a sign of risk and the daily run is blocked. Check LinkedIn by hand and delete `data/run-block`. |
+| `PAGE_STRUCTURE` | LinkedIn may have changed the page. Check that its interface is in English. |
 
-Todos los códigos, con su causa, están en [`docs/USAGE.md`](docs/USAGE.md#errores).
+Every code, with its cause, is in [`docs/USAGE.md`](docs/USAGE.md#errores).
 
-## Documentación
+## Documentation
 
-- [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md): objetivo, alcance, principios y datos personales.
-- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): referencia de `criteria.yaml`.
-- [`docs/USAGE.md`](docs/USAGE.md): notebooks, terminal, subcomandos, resultado y errores.
-- [`docs/COMMANDS.md`](docs/COMMANDS.md): comandos de entorno, ejecución y calidad.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas, fronteras, errores y vocabulario de operaciones.
-- [`docs/STYLE.md`](docs/STYLE.md): idioma, código, tests y documentación.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): the next version: decisions, architecture, deliveries and status.
+- [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md): goal, scope, principles and personal data.
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): reference for `criteria.yaml`.
+- [`docs/USAGE.md`](docs/USAGE.md): notebooks, terminal, subcommands, results and errors.
+- [`docs/COMMANDS.md`](docs/COMMANDS.md): environment, run and quality commands.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, boundaries, errors and operation names.
+- [`docs/STYLE.md`](docs/STYLE.md): language, code, tests and documents.
 
-## Desarrollo con agentes
+Some of these documents are still in Spanish. They are translated when v2 rewrites them.
 
-Los agentes de IA trabajan con las reglas de [`AGENTS.md`](AGENTS.md). El flujo de entrega viene de un paquete de APM (`venturars/delivery-workflow`, declarado en `apm.yml`): `apm install` deja sus skills y agentes en el repositorio, y `/delivery-workflow` lleva una tarea desde la issue hasta la pull request. El flujo de trabajo, simple mode, lo fija [AGENTS.md](AGENTS.md#cómo-se-trabaja): una tarea cada vez en `staging`. Los comandos de calidad están en [`docs/COMMANDS.md`](docs/COMMANDS.md#calidad).
+## Development with agents
+
+AI agents follow the rules in [`AGENTS.md`](AGENTS.md). The delivery workflow comes from an APM package (`venturars/delivery-workflow`, declared in `apm.yml`): `apm install` puts its skills and agents in the repository, and `/delivery-workflow` takes a task from the issue to the pull request. The way of working, simple mode, is set in [AGENTS.md](AGENTS.md#how-we-work): one task at a time in `staging`. The quality commands are in [`docs/COMMANDS.md`](docs/COMMANDS.md#calidad).

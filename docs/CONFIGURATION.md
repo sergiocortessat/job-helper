@@ -110,4 +110,4 @@ Las secciones `limits` y `pacing` gobiernan cuánto abre el adaptador de LinkedI
 | `pacing.between_actions_s` | Pausa aleatoria, en segundos, tras cada navegación y entre las acciones de la búsqueda. |
 | `pacing.long_pause` | Pausa larga, de `seconds` segundos sorteados, cada `every_n_opens` ofertas abiertas. |
 
-Mantén estos valores bajos: el proyecto automatiza LinkedIn a poco volumen y con ritmo humano a propósito (ver el aviso del [README](../README.md#5-chrome-y-sesión-de-linkedin)).
+Mantén estos valores bajos: el proyecto automatiza LinkedIn a poco volumen y con ritmo humano a propósito (ver el aviso del [README](../README.md#5-chrome-and-the-linkedin-session)).

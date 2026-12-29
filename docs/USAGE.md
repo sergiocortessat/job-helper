@@ -30,7 +30,7 @@ El comando de terminal devuelve siempre uno de estos códigos; cada tarea declar
 
 Tienen que estar listos:
 
-- El modelo del proveedor de `MODEL_PROVIDER` disponible. Con `ollama`, el de `OLLAMA_MODEL` descargado; con `claude`, `ANTHROPIC_API_KEY` en `.env`, con saldo, y el modelo de `CLAUDE_MODEL` (ver [README](../README.md#usar-claude-opcional)).
+- El modelo del proveedor de `MODEL_PROVIDER` disponible. Con `ollama`, el de `OLLAMA_MODEL` descargado; con `claude`, `ANTHROPIC_API_KEY` en `.env`, con saldo, y el modelo de `CLAUDE_MODEL` (ver [README](../README.md#use-claude-optional)).
 - Ollama escuchando en `OLLAMA_BASE_URL`, con `nomic-embed-text` descargado para la memoria semántica.
 - `.env` creado, y `config/profile.md` y `config/criteria.yaml` copiados de `templates/`.
 - El Chrome de `scripts/start-chrome.sh` abierto, con la sesión de LinkedIn iniciada a mano.
@@ -255,7 +255,7 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `INVALID_JOB_REF` | Copia el id de la columna «ID» del top o la URL de la oferta. |
 | `SEMANTIC_MEMORY_UNAVAILABLE` | Comprueba que Ollama responde y que ningún otro proceso usa `data/mem0`. |
 | `DATA_STORE_UNAVAILABLE` | Revisa los permisos y el espacio de `data/` y vuelve a lanzar el comando. |
-| `PAGE_STRUCTURE` | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-y-sesión-de-linkedin)). |
+| `PAGE_STRUCTURE` | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-and-the-linkedin-session)). |
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
 | `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 
