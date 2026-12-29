@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.42.0
+apm_version: 1.0.2
 manifest_targets:
 - claude
 - cursor
@@ -1484,7 +1484,7 @@ dependencies:
     .opencode/agents/pr-reviewer.md: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
     .opencode/agents/pr-second-reviewer.md: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
     .opencode/agents/repo-reader.md: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
-  content_hash: sha256:bc73e6485cdcb7359ec01f375f38ff7893e3c8babdbcb9310b20a1698eb8346b
+  content_hash: sha256:c91f2641db69d20bbcdd400a21bd389dade9b200dda5dbc9b9ffaa3baeec0c65
   package_targets:
   - claude
   - codex
@@ -1779,20 +1779,6 @@ dependencies:
     source: LICENSE
     hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: venturars/delivery-workflow
-  name: delivery-workflow-rules-guard-codex
-  host: github.com
-  resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
-  resolved_ref: af834f94a7cf425a52a535560c30e560696e271a
-  version: 0.0.0
-  virtual_path: rules-guard-codex
-  is_virtual: true
-  depth: 2
-  resolved_by: venturars/delivery-workflow
-  package_type: apm_package
-  content_hash: sha256:1d5b46a7c58a36375caa0038be38d0aab2eac394a02b30c0bd2965be70362bda
-  package_targets:
-  - codex
-- repo_url: venturars/delivery-workflow
   name: delivery-workflow-rules-guard-cursor
   host: github.com
   resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
@@ -1834,6 +1820,20 @@ dependencies:
   content_hash: sha256:be3bd3eb3b6768f2632406319766e2b7db2f9a66ba1d892917231ce60d21db97
   package_targets:
   - cursor
+- repo_url: venturars/delivery-workflow
+  name: delivery-workflow-rules-guard-codex
+  host: github.com
+  resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
+  resolved_ref: af834f94a7cf425a52a535560c30e560696e271a
+  version: 0.0.0
+  virtual_path: rules-guard-codex
+  is_virtual: true
+  depth: 2
+  resolved_by: venturars/delivery-workflow
+  package_type: apm_package
+  content_hash: sha256:1d5b46a7c58a36375caa0038be38d0aab2eac394a02b30c0bd2965be70362bda
+  package_targets:
+  - codex
 deployments:
 - kind: project-relative
   target: claude
@@ -9001,6 +9001,15 @@ deployments:
   content_hash: sha256:a0807e45b67f3f97c5269d325d7db9ba524b14e27d90ae1c0359b26a9a96b9b9
 - kind: uri
   target: mcp
+  value: eur-lex
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:36f5bfdf326a3dc13988339b1f9ed59feea3673b52120cbb1bc81dd5b318d3ae
+- kind: uri
+  target: mcp
   value: context7
   runtime: cursor
   scope: project
@@ -9528,6 +9537,7 @@ mcp_configs:
 mcp_target_servers:
   claude:
   - context7
+  - eur-lex
   cursor:
   - context7
   opencode:
