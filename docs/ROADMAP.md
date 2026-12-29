@@ -274,12 +274,30 @@ Checked in December 2026. "Not verified" means the official documentation did no
 | JSearch | 4 | Yes | A free plan exists | Not verified: quota (200 a month according to third parties), countries, full text and terms |
 | [Adzuna](https://developer.adzuna.com/docs/terms_of_service) | 4 | Yes, free | Personal job search is allowed. Returns only a snippet | Countries and limits are checked with the key. Requires its label. Showing offers behind a login needs a licence |
 | [Greenhouse](https://docs.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | 4 | No | Public reading with full text, one company at a time | Used only to complete texts. No published read limits, so requests stay low |
-| LinkedIn | 6 | Own session | Already works | Against its terms of use. The current limits, pace and block stay |
+| JustJoin.it | Candidate for 4 | No | Strong in Poland. Its public sitemap (`https://justjoin.it/sitemaps/active-jobs.xml`) lists about 10,900 active jobs, with the title in each link. The one page opened had full text, company, city, dates and allowed country as structured data | Not verified: its current terms, which have to be read before using it. Read only the sitemap and job pages: its `robots.txt` disallows the API. Pages are almost 1 MB, so filter by title first and open each job once |
+| [Hacker News, "Who is hiring?"](https://hn.algolia.com/api) | Candidate for 4 | No | Good for startups. One public thread a month with an open API. December 2026: 224 posts, 132 mention remote | Not verified: the API's terms and limits. Posts are free text and can hold several jobs, so the extraction step has to split them. Contact emails are not saved as separate data |
+| LinkedIn | 6 | Own session | Already works | Against its terms of use. The current limits, pace and block stay. Delivery 6 compares the current adapter with [JobSpy](#jobspy-an-option-to-compare) |
+| Indeed | Decided after JSearch, in delivery 4 | No | Works through [JobSpy](#jobspy-an-option-to-compare), with full text and a link to the company's site | JobSpy uses the private access of Indeed's mobile app. Its terms are not verified. Using it needs a second exception in the constitution |
 | [InfoJobs](https://developer.infojobs.net/) | Later | Yes | Has search and detail | Not verified: whether new applications are accepted |
 | Manfred | Later | No | `robots.txt` allows it; about 15 offers | No official API or terms found |
 | Tecnoempleo | No | No | Has an RSS feed | Its `robots.txt` disallows the feed. Only with permission |
 
 With JSearch and Adzuna, each job title and country can be one request. The app shows how many it will use before a search and counts the monthly quota. Sources receive only job titles and countries, never the CV.
+
+### JobSpy, an option to compare
+
+[JobSpy](https://github.com/speedyapply/jobspy) is a Python package that reads several job boards without a key, a login or a browser. It is not approved as a source yet. One small test on 2026-12-29 (version 1.1.82, "AI Engineer", remote only, 10 results per board) gave:
+
+| | LinkedIn, European Union | Indeed, Poland |
+| --- | --- | --- |
+| Full text | 10 of 10 | 10 of 10 |
+| Link to the company's site | 0 of 10 | 10 of 10 |
+| Remote filter | Not reliable: at least 4 were on-site or hybrid | Better: at least 4 say "100% remote" in the text |
+| Age | 1 from August | 2 from March 2025 |
+
+- **LinkedIn, delivery 6:** compare it with the current adapter. It needs no Chrome or account, but LinkedIn forbids it too and can block the connection.
+- **Indeed, delivery 4:** try JSearch first. If it does not bring enough offers, the person decides whether to accept Indeed through JobSpy.
+- **If it is used:** only on the local machine, with low volume and a date limit (`hours_old`). The workplace comes from the extraction step, not from JobSpy's `is_remote`. Its `emails` column is not saved.
 
 ## Deliveries
 
@@ -294,9 +312,9 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 | 1b | **Web app for my data.** Next.js base with next-intl in English, `make dev`, layer checks, profiles, and CV (import `.md`, edit). | Stop editing YAML for v2. |
 | 2 | **Search without AI.** Himalayas and Jobicy, duplicates, prefilter, progress, and a list with country filters and statuses. | Find offers in Europe for free. |
 | 3 | **Scoring.** Model tiers, extraction, filters, score with reasons, limits, cost, and adding an offer by pasting its text. | **First version for daily use.** |
-| 4 | **More of the market.** JSearch, Adzuna, and full text from Greenhouse, Lever and Ashby. | Reach small companies and offers that are not remote. |
+| 4 | **More of the market.** JSearch, Adzuna, and full text from Greenhouse, Lever and Ashby. JustJoin.it and Hacker News if their terms allow it. Then decide on Indeed. | Reach small companies and offers that are not remote. |
 | 5 | **CV and cover letter.** Import the LaTeX template, generate, review, edit, and download the `.tex` for Overleaf or the PDF that Tectonic builds from it. | Prepare an application from the web app. |
-| 6 | **LinkedIn.** Its own button on top of the current adapter, only on the local machine. | Add LinkedIn when you want it. |
+| 6 | **LinkedIn.** Its own button, only on the local machine. Compare the current adapter with JobSpy and keep one. | Add LinkedIn when you want it. |
 | 7 | **Cleanup.** Delete data older than one year from Settings. Then remove the CLI, notebooks, LangGraph, Mem0 and Qdrant. | Less code and less to install. |
 | 8 | **Hosting.** Login for one person, Neon, the web app on Vercel and the API on Render. | Use it from anywhere. |
 | 9 | **Closing v2.** Remove the text that only made sense during the change. | Read documents that describe only the finished app. |
