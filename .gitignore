@@ -17,9 +17,12 @@ opencode.json
 .vscode/
 
 # Configuración personal y datos generados
-config/
+/backend/config/
+/backend/data/
+# Antes de mover los ficheros personales a backend/
+/config/
+/data/
 docs/profile/
-data/
 .repo-map/
 
 # Entorno virtual de uv

@@ -1,6 +1,6 @@
 # Uso
 
-Cómo se lanza el día y qué hace cada comando, qué deja la ejecución en disco y qué hacer cuando algo falla. La puesta en marcha está en el [README](../README.md), la configuración en [CONFIGURATION.md](CONFIGURATION.md) y la lista corta de comandos en [COMMANDS.md](COMMANDS.md).
+Cómo se lanza el día y qué hace cada comando, qué deja la ejecución en disco y qué hacer cuando algo falla. La puesta en marcha está en el [README](../README.md), la configuración en [CONFIGURATION.md](CONFIGURATION.md) y la lista corta de comandos en [COMMANDS.md](COMMANDS.md). Los comandos se lanzan desde `backend/`, y las rutas de este documento parten de esa carpeta.
 
 ## Dos interfaces
 
@@ -14,7 +14,7 @@ El día y cada subcomando se lanzan desde el notebook o desde la terminal. Los d
 | Entorno con problemas | El comando termina sin lanzar el día ni conectarse a Chrome ni a LinkedIn. | La celda de comprobación solo lista los problemas; ejecutar queda en tu mano. |
 | Código de salida | `0`, `1` o `2`. | No hay. |
 
-La salida del comando va a la salida estándar; el uso ante un argumento desconocido, las trazas y los avisos de Python, como el de LangSmith cuando falta la clave, van a la salida de error. `uv run job-helper --help` muestra la ayuda. Terminal y notebooks buscan la raíz del proyecto hacia arriba, hasta el primer `pyproject.toml`: lánzalos desde la carpeta del proyecto o una de sus subcarpetas.
+La salida del comando va a la salida estándar; el uso ante un argumento desconocido, las trazas y los avisos de Python, como el de LangSmith cuando falta la clave, van a la salida de error. `uv run job-helper --help` muestra la ayuda. Terminal y notebooks buscan la raíz del proyecto hacia arriba, hasta el primer `pyproject.toml`: lánzalos desde `backend/` o una de sus subcarpetas.
 
 Los notebooks de subcomando se abren como el del día (`uv run jupyter lab notebooks/<nombre>.ipynb`) y tienen una celda de título y tres de código, que se ejecutan en orden; qué variables tienen y en qué celda se editan lo dice la sección de cada tarea.
 

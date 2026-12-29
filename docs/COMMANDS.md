@@ -1,6 +1,6 @@
 # Comandos
 
-Los comandos del proyecto se lanzan desde la raíz del repositorio. La puesta en marcha paso a paso está en el [README](../README.md).
+Los comandos del proyecto se lanzan desde `backend/`, y las rutas de este documento parten de esa carpeta. Desde la raíz del repositorio también valen los de `uv` si se escriben como `uv --directory backend run pytest`; es la forma que usan los agentes. La puesta en marcha paso a paso está en el [README](../README.md).
 
 ## Entorno
 
@@ -69,4 +69,4 @@ uv run ruff check --fix .
 
 ## Integración continua
 
-`.github/workflows/ci.yml` ejecuta los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio.
+`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio.

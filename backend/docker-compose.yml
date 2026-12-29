@@ -1,3 +1,6 @@
+# Fixed so the container keeps its name whatever folder this file is in.
+name: job-helper
+
 services:
   ollama:
     image: ollama/ollama:0.40.21

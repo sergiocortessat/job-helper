@@ -1,6 +1,6 @@
 # Style
 
-The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says where each file goes and how business operations are named.
+The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says where each file goes and how business operations are named. The code rules are for Python, and their paths start at `backend/`.
 
 ## Language
 

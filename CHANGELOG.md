@@ -11,5 +11,6 @@
 
 ### Cambiado
 
+- Todo lo de Python pasa a `backend/`: los comandos se lanzan desde ahí, y `config/`, `data/` y el `.env` de la aplicación se mueven a mano.
 - La imagen de Ollama de `docker-compose.yml` se fija a `0.40.21`.
 - El paquete APM `venturars/delivery-workflow` se actualiza a 4.5.0 y el CLI de APM a 0.41.0.

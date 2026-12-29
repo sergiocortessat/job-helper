@@ -15,6 +15,12 @@ The application does not need Node.
 
 ## Getting started
 
+All the Python code is in `backend/`. Run every command on this page from that folder; the paths also start there.
+
+```bash
+cd backend
+```
+
 ### 1. Python environment
 
 ```bash
@@ -65,7 +71,7 @@ cp .env.example .env
 | `LANGSMITH_AGENT_ID` | `job-helper` | LangSmith agent that receives the traces. It goes together with `LANGSMITH_AGENT_ENVIRONMENT`: if only one is set, the SDK shows a warning and does not trace ([documentation](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
 | `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Environment of that agent in LangSmith. |
 
-If `MODEL_PROVIDER` or an Ollama or Chrome variable is missing from `.env`, the example value is used. A variable already set in the process environment takes priority over the one in `.env`. `.env` is not in git.
+If `MODEL_PROVIDER` or an Ollama or Chrome variable is missing from `.env`, the example value is used. A variable already set in the process environment takes priority over the one in `.env`. `.env` is not in git. The repository root can have another `.env`, used only by the delivery workflow for its own variables.
 
 #### Use Claude (optional)
 

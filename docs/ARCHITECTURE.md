@@ -2,6 +2,8 @@
 
 Estas rutas son la única referencia válida para ubicar archivos. La plantilla se adapta al proyecto, nunca al revés.
 
+Todo lo de Python está en `backend/`, y las rutas de este documento parten de esa carpeta, salvo `docs/` y `.github/`, que están en la raíz del repositorio. La estructura de la próxima versión está en [ROADMAP.md](ROADMAP.md#repository-layout).
+
 El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquete es `job_helper` y se organiza solo por capas, sin módulos. Los notebooks (uno por el día y uno por cada subcomando) y el comando `job-helper` son las dos interfaces de uso; Playwright (por CDP contra el Chrome real), Ollama (vía LangChain), la orquestación del día con LangGraph, la memoria semántica (Mem0 con Qdrant en fichero y embeddings de Ollama) y los ficheros de `config/` y `data/` son detalles de infraestructura.
 
 ```text
@@ -137,7 +139,7 @@ Una sola forma en todo el paquete (R-ERR-05).
 ## Verificación de fronteras
 
 - Herramienta: import-linter, como dependencia de desarrollo en `pyproject.toml`, con los contratos en la sección `[tool.importlinter]`.
-- Comando: `uv run lint-imports`
+- Comando: `uv --directory backend run lint-imports`
 
 Contratos:
 

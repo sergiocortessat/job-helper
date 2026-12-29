@@ -2,7 +2,7 @@
 
 A Python API and a Next.js web app that replace the terminal tool. This document holds the agreed decisions, the design and the deliveries. Every session that works on v2 starts here and updates [Status](#status) when it finishes.
 
-Until delivery 7, the current tool keeps working as [USAGE.md](USAGE.md) describes.
+Until delivery 7, the current tool keeps working from `backend/`, as [USAGE.md](USAGE.md) describes.
 
 ## Why
 
@@ -12,8 +12,8 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 
 | Delivery | State |
 | --- | --- |
-| 0. Documents | In review |
-| 0b. Backend folder | Pending |
+| 0. Documents | Done |
+| 0b. Backend folder | In review |
 | 1a. API for my data | Pending |
 | Pause: frontend rules | Pending |
 | 1b. Web app for my data | Pending |
@@ -76,7 +76,7 @@ job-helper/
     scripts/               start-chrome.sh
     notebooks/             until delivery 7
     config/  data/         personal files, never in git, until delivery 7
-    pyproject.toml  uv.lock  .python-version  alembic.ini
+    pyproject.toml  uv.lock  .python-version  alembic.ini  README.md
     openapi.json           the contract the frontend is generated from
     docker-compose.yml     Ollama, optional
     .env  .env.example     backend keys and DATABASE_URL
