@@ -6,7 +6,7 @@ Gracias por querer aportar a job-helper. Este documento dice cómo proponer un c
 
 - Lee [docs/CONSTITUTION.md](docs/CONSTITUTION.md) para saber qué entra y qué queda fuera. Un cambio que amplíe el alcance (varias personas, servicios remotos, postular en nombre de alguien) no se acepta sin antes discutirlo.
 - Lee [docs/STYLE.md](docs/STYLE.md) para el idioma, el código y los tests.
-- Prepara el entorno según [docs/COMMANDS.md](docs/COMMANDS.md#entorno): `uv sync`.
+- Prepara el entorno según [docs/COMMANDS.md](docs/COMMANDS.md#entorno): `uv sync`, desde `backend/`.
 
 ## Ramas y pull requests
 
@@ -16,7 +16,7 @@ Gracias por querer aportar a job-helper. Este documento dice cómo proponer un c
 
 ## Antes de entregar
 
-Los cuatro comandos de calidad tienen que terminar en verde. La integración continua los vuelve a lanzar en cada pull request.
+Los cuatro comandos de calidad, lanzados desde `backend/`, tienen que terminar en verde. La integración continua los vuelve a lanzar en cada pull request.
 
 ```bash
 uv run ruff check .

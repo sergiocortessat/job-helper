@@ -1,6 +1,6 @@
 # Configuración
 
-Referencia de los ficheros que la persona edita: `config/profile.md`, `config/criteria.yaml` y los tres que lee `tailor`. La puesta en marcha está en el [README](../README.md) y el uso diario en [USAGE.md](USAGE.md).
+Referencia de los ficheros que la persona edita: `config/profile.md`, `config/criteria.yaml` y los tres que lee `tailor`. Las rutas y los comandos de este documento parten de `backend/`. La puesta en marcha está en el [README](../README.md) y el uso diario en [USAGE.md](USAGE.md).
 
 ## Perfil y criterios
 

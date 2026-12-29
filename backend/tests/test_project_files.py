@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = ROOT.parent
 
 PERSONAL_PATHS = [
     ".env",
@@ -115,7 +116,7 @@ def test_env_example_keys():
 
 def test_readme_documents_default_model():
     model = read_env_example()["OLLAMA_MODEL"]
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
 
     assert f"`{model}`" in readme
     assert "llama3.2" not in readme
@@ -131,7 +132,7 @@ ONE_HOME_RULE = (
 
 
 def style_documentation_section() -> str:
-    text = (ROOT / "docs" / "STYLE.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "docs" / "STYLE.md").read_text(encoding="utf-8")
     start = re.search(r"^## Documentation$", text, flags=re.MULTILINE)
     assert start is not None, "missing '## Documentation' in docs/STYLE.md"
     rest = text[start.end() :]

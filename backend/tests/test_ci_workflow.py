@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOW = ROOT.parent / ".github" / "workflows" / "ci.yml"
 
 QUALITY_COMMANDS = [
     "uv sync --locked",
@@ -48,12 +48,13 @@ def test_runs_quality_steps_from_lockfile():
     assert len(setup_uv) == 1
 
     # Python sale de .python-version: o la acción lo lee de forma explícita,
-    # o no fija versión y uv usa el .python-version de la raíz.
+    # o no fija versión y uv usa el .python-version de `backend/`.
     inputs = setup_uv[0].get("with") or {}
     assert "python-version" not in inputs
     assert inputs.get("python-version-file", ".python-version") == ".python-version"
     assert (ROOT / ".python-version").is_file()
 
+    assert job["defaults"]["run"]["working-directory"] == ROOT.name
     runs = [step["run"].strip() for step in steps if "run" in step]
     assert runs == QUALITY_COMMANDS
     assert steps.index(setup_uv[0]) < next(i for i, step in enumerate(steps) if "run" in step)

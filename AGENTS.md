@@ -17,12 +17,12 @@ Goal, scope and principles: [docs/CONSTITUTION.md](docs/CONSTITUTION.md). The ne
 
 ## Comandos
 
-- Instalar: `uv sync`
-- Lint: `uv run ruff check .`
-- Formato: `uv run ruff format --check .`
-- Tests: `uv run pytest`
+- Instalar: `uv --directory backend sync`
+- Lint: `uv --directory backend run ruff check .`
+- Formato: `uv --directory backend run ruff format --check .`
+- Tests: `uv --directory backend run pytest`
 
-The boundaries command is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#verificación-de-fronteras). [docs/COMMANDS.md](docs/COMMANDS.md) says who runs each command. Agents run only the [environment](docs/COMMANDS.md#entorno) and [quality](docs/COMMANDS.md#calidad) ones; the person runs the daily search, the notebooks and the subcommands ([run](docs/COMMANDS.md#ejecutar)).
+These lines run from the repository root. All the Python code is in `backend/`. The boundaries command is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#verificación-de-fronteras). [docs/COMMANDS.md](docs/COMMANDS.md) says who runs each command. Agents run only the [environment](docs/COMMANDS.md#entorno) and [quality](docs/COMMANDS.md#calidad) ones; the person runs the daily search, the notebooks and the subcommands ([run](docs/COMMANDS.md#ejecutar)).
 
 ## How we work
 
