@@ -39,10 +39,13 @@ Fuente: docs/CONSTITUTION.md, «Scope»; pyproject.toml; apm.yml; entrevista (20
 | T-03 | Envenenamiento de datos: una oferta o un documento manipulado llega a la memoria semántica y sesga las siguientes puntuaciones | `data/` (memoria semántica) | La memoria guarda solo ofertas aplicadas o rechazadas por la persona. No hay validación automática del contenido. |
 | T-04 | Control del navegador por otro proceso a través del puerto 9222, con la sesión de LinkedIn | Sesión de LinkedIn | Perfil dedicado de Chrome, abierto por la persona (docs/COMMANDS.md, «Servicios locales»). Falta confirmar que el puerto solo escucha en localhost. |
 | T-05 | Dependencia comprometida en una actualización | Todo el proyecto | `uv.lock` fija versiones (docs/COMMANDS.md, «Entorno»); CI con `uv sync --locked`. |
+| T-06 | Another website calls the local API from the person's browser | CV and profiles in the database | The API listens only on `127.0.0.1`. It rejects any request whose `Origin` is not its own address, and any unknown host name. Partial mitigation: there is no login, so another program on the same machine can still call it. |
 
 Fuente: docs/CONSTITUTION.md, «Principles» y «Datos personales»; docs/COMMANDS.md («Entorno», «Servicios locales», «Integración continua»); entrevista (2026-12-10).
 
 > **Hueco:** T-01 y T-03 solo tienen mitigación parcial: no hay pruebas de resistencia a instrucciones dentro de las ofertas ni validación de la memoria. Falta confirmar la mitigación de T-04.
+
+> **Gap:** the API's `/docs` page loads its scripts from a public server (`cdn.jsdelivr.net`). A manipulated script could read what the API returns. Use fictional data on that page until the scripts are served locally.
 
 ## Riesgo residual
 
@@ -62,7 +65,7 @@ This threat model describes the current tool. Each row has to be added to the ta
 | Delivery | New asset or threat | Planned mitigation |
 | --- | --- | --- |
 | 1a | The database holds the CV and profiles | It listens only on the local machine; its address and password stay in `backend/.env` |
-| 1a | Another website calls the local API from the browser | The API listens only on `127.0.0.1` and accepts requests only from the web app's address |
+| 1b | The web app calls the API from its own address | That address is added to the allowed origins (T-06) |
 | 2 | Offer descriptions arrive as HTML from outside | They are cleaned before being stored or shown |
 | 3 | An offer contains instructions for the model (T-01) | Offer text is passed as data, quotes are checked, and the person reviews the result |
 | 3 and 4 | A key for Claude or a job source leaks | Keys stay in `backend/.env` and are never returned by the API or written in logs |

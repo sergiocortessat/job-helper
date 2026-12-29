@@ -5,7 +5,9 @@ description = "Shortlist diaria de ofertas de LinkedIn, local y sin coste por de
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "anthropic>=2.25.0",
+    "fastapi>=0.170.2",
     "httpx>=0.29.0",
     "langchain-anthropic>=1.9.3",
     "langchain-ollama>=1.2.0",
@@ -14,10 +16,13 @@ dependencies = [
     "mem0ai>=2.2.1",
     "ollama>=0.6.3",
     "playwright>=1.65.2",
+    "psycopg[binary]>=3.3.11",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
     "rich>=15.0.0",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
@@ -85,6 +90,41 @@ type = "forbidden"
 # deja que presentation use application, que sí importa domain: solo se prohíbe el import directo.
 source_modules = ["*.presentation"]
 forbidden_modules = ["job_helper.domain"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "SQLAlchemy, Alembic and psycopg only in infrastructure"
+type = "forbidden"
+source_modules = [
+    "*.domain",
+    "*.application",
+    "*.presentation",
+    "*.shared",
+    "*.bootstrap",
+    "*.main",
+    "*.cli",
+]
+forbidden_modules = ["sqlalchemy", "alembic", "psycopg"]
+# bootstrap.py uses infrastructure, which does import them: only the direct import is forbidden.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "FastAPI only in presentation/api, bootstrap and main"
+type = "forbidden"
+source_modules = [
+    "*.domain",
+    "*.application",
+    "*.infrastructure",
+    "*.presentation",
+    "*.shared",
+    "*.cli",
+]
+forbidden_modules = ["fastapi", "starlette", "uvicorn"]
+ignore_imports = [
+    "job_helper.presentation.api.** -> fastapi",
+    "job_helper.presentation.api.** -> starlette",
+]
+unmatched_ignore_imports_alerting = "none"
 allow_indirect_imports = true
 
 [dependency-groups]

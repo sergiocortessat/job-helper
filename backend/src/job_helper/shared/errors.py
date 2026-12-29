@@ -290,3 +290,26 @@ class InvalidTailorResponseError(JobHelperError):
     def from_validation_error(cls, error: ValidationError) -> "InvalidTailorResponseError":
         """Crea un detalle por cada error de Pydantic, con el campo como ruta con puntos."""
         return cls(_details_from(error))
+
+
+class DatabaseNotConfiguredError(JobHelperError):
+    """`DATABASE_URL` is missing or is not a Postgres address."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "DATABASE_NOT_CONFIGURED"
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            f"The database is not configured: {reason}",
+            [ErrorDetail(field="DATABASE_URL", message=reason)],
+        )
+
+
+class DatabaseUnavailableError(JobHelperError):
+    """Postgres does not answer. The message never carries the address or the password."""
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "DATABASE_UNAVAILABLE"
+
+    def __init__(self) -> None:
+        super().__init__("The database does not answer. Check that Postgres is running.")

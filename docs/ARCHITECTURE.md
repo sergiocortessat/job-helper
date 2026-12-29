@@ -15,6 +15,7 @@ src/job_helper/
   presentation/    helpers finos de los notebooks y del comando: shortlist_view, job_ref, tailor_view
   bootstrap.py     raíz de composición
   cli.py           comando de terminal (fuera de las capas)
+  main.py          starts the v2 API (outside the layers)
   __main__.py      entrada de `python -m job_helper`
 notebooks/       daily.ipynb y un notebook por subcomando: mark, list, similar, forget, tailor
 tests/
@@ -33,6 +34,21 @@ tests/
 | Pruebas | `tests/` | Árbol paralelo al de `src/job_helper/`. |
 
 Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de configuración), `docker-compose.yml` (Ollama).
+
+### API and database (v2)
+
+| File | What it does |
+| --- | --- |
+| `main.py` | Builds the API and serves it on `127.0.0.1:8000`. Outside the layers, like `cli.py`. |
+| `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. |
+| `presentation/api/services.py` | `ApiServices`: the use cases a route can call. `bootstrap.create_api_services` fills it. |
+| `presentation/api/routes/`, `presentation/api/schemas/` | One file per topic: the routes, and the shapes of requests and responses. |
+| `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
+| `presentation/api/origin_guard.py` | Rejects browser requests that come from another website. |
+| `application/check_health.py` | Use case of the health route, through the `DatabaseProbe` port. |
+| `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
+| `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
+| `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
 
 ### Adaptador de LinkedIn
 
@@ -128,6 +144,10 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `DataStoreError` | `UNAVAILABLE` | `DATA_STORE_UNAVAILABLE` | Los almacenes de `data/` cuando `forget_before` falla, y `tailored_files` cuando `write` o `forget_before` falla con `store="tailored"`. No detiene el día: `forget_old_data` lo captura por almacén; `tailor` sale con 1 sin dejar ficheros a medias. |
 | `OfferTextNotFoundError` | `NOT_FOUND` | `OFFER_TEXT_NOT_FOUND` | `tailor_documents` cuando `load_text` da `None` o texto vacío; no se llama al modelo ni se escriben ficheros. El detalle `job_id` nombra la oferta. |
 | `InvalidTailorResponseError` | `UNEXPECTED` | `INVALID_TAILOR_RESPONSE` | El caso de uso ante ids ajenos al maestro o marcadores sin rellenar, y `ModelTailor` ante una respuesta que no cumple el esquema. No se escribe ningún fichero; la causa va encadenada. |
+| `DatabaseNotConfiguredError` | `VALIDATION` | `DATABASE_NOT_CONFIGURED` | `load_database_url` when `DATABASE_URL` is missing, and `create_database_engine` when it is not a Postgres address. The API does not start. |
+| `DatabaseUnavailableError` | `UNAVAILABLE` | `DATABASE_UNAVAILABLE` | `PostgresProbe` when Postgres does not answer. The API answers 503. |
+
+The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent.
 
 Qué hacer ante cada código está en [USAGE.md](USAGE.md#errores).
 
@@ -146,10 +166,12 @@ Contratos:
 1. **Capas** (`layers`): `presentation | infrastructure` > `application` > `domain` > `shared`. Presentación e infraestructura son independientes entre sí.
 2. **Librerías externas** (`forbidden`): `playwright`, `anthropic`, `langchain`, `langchain_anthropic`, `langchain_core`, `langchain_ollama`, `langgraph`, `mem0` y `qdrant_client` no se importan desde `domain`, `application`, `presentation` ni `shared`. `bootstrap.py` queda fuera de la prohibición.
 3. **Presentación sin dominio** (`forbidden`): `presentation` no importa `job_helper.domain`; con `allow_indirect_imports = true`, puede usar `application`, que sí lo importa.
+4. **Database** (`forbidden`): `sqlalchemy`, `alembic` and `psycopg` are imported only from `infrastructure`. The migrations are outside the package.
+5. **API** (`forbidden`): `fastapi`, `starlette` and `uvicorn` are imported only from `presentation/api/`, `bootstrap.py` and `main.py`.
 
-Los orígenes de los contratos 2 y 3 llevan comodín (`*.domain`, `*.presentation`...) porque import-linter falla si un origen literal no existe todavía.
+Los orígenes de los contratos 2 a 5 llevan comodín (`*.domain`, `*.presentation`...) porque import-linter falla si un origen literal no existe todavía.
 
-**R-EST-06 (DEF)** `.github/workflows/ci.yml` ejecuta `uv run lint-imports`, con el resto de comandos de calidad, en cada push y cada pull request. Los tres contratos comprueban:
+**R-EST-06 (DEF)** `.github/workflows/ci.yml` ejecuta `uv run lint-imports`, con el resto de comandos de calidad, en cada push y cada pull request. Los contratos comprueban:
 
 - R-GEN-04: las dependencias entre capas van solo hacia dentro.
 - R-DOM-01: `domain` no importa las capas exteriores ni las librerías del contrato `forbidden`. Pydantic queda permitido (ver R-DOM-01 en «Excepciones y decisiones»).

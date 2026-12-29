@@ -60,6 +60,16 @@ def test_runs_quality_steps_from_lockfile():
     assert steps.index(setup_uv[0]) < next(i for i, step in enumerate(steps) if "run" in step)
 
 
+def test_postgres_is_the_test_database_of_the_agreed_version():
+    job = single_job(load_workflow())
+    postgres = job["services"]["postgres"]
+
+    assert re.fullmatch(r"postgres:16\.\d+", postgres["image"])
+    assert postgres["env"]["POSTGRES_DB"] == "job_helper_test"
+    assert job["env"]["TEST_DATABASE_URL"].endswith("/job_helper_test")
+    assert "DATABASE_URL" not in job["env"]
+
+
 def test_actions_pinned_and_no_secrets():
     workflow = load_workflow()
     uses = [step["uses"] for step in single_job(workflow)["steps"] if "uses" in step]

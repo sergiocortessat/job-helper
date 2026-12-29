@@ -13,8 +13,8 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Delivery | State |
 | --- | --- |
 | 0. Documents | Done |
-| 0b. Backend folder | In review |
-| 1a. API for my data | Pending |
+| 0b. Backend folder | Done |
+| 1a. API for my data | In progress: database and API base |
 | Pause: frontend rules | Pending |
 | 1b. Web app for my data | Pending |
 | 2. Search without AI | Pending |

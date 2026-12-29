@@ -248,3 +248,11 @@ class RunBlock(Protocol):
     def block(self, signal: str, at: datetime) -> None:
         """Marca el bloqueo con la señal de riesgo y la hora."""
         ...
+
+
+class DatabaseProbe(Protocol):
+    """Says whether the database answers."""
+
+    def check(self) -> None:
+        """Raise `DatabaseUnavailableError` if it does not."""
+        ...

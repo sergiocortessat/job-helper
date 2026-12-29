@@ -8,12 +8,14 @@ from collections.abc import Callable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 
+from job_helper.application import check_health as check_health_use_case
 from job_helper.application import find_similar_offers as find_similar_offers_use_case
 from job_helper.application import forget_old_data as forget_use_case
 from job_helper.application import list_offers as list_offers_use_case
@@ -39,6 +41,7 @@ from job_helper.infrastructure.config_files import (
     load_profile,
 )
 from job_helper.infrastructure.daily_graph import run_daily_graph
+from job_helper.infrastructure.database.connection import PostgresProbe, create_database_engine
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
@@ -54,8 +57,10 @@ from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBl
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
+from job_helper.presentation.api.services import ApiServices
 from job_helper.shared.errors import (
     ConfigNotFoundError,
+    DatabaseNotConfiguredError,
     InvalidCriteriaError,
     RunBlockedError,
     ScorerUnavailableError,
@@ -100,6 +105,23 @@ def load_settings(root: Path) -> Settings:
         ollama_base_url=ollama.base_url,
         ollama_model=ollama.model,
         chrome_cdp_url=os.environ.get("CHROME_CDP_URL") or _DEFAULT_CHROME_CDP_URL,
+    )
+
+
+def load_database_url(root: Path) -> str:
+    """Read `DATABASE_URL` from the environment or `root/.env`. Only the API needs it."""
+    load_dotenv(root / ".env", override=False)
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    if not database_url:
+        raise DatabaseNotConfiguredError("add it to backend/.env")
+    return database_url
+
+
+def create_api_services(database_url: str) -> ApiServices:
+    """Connect the use cases of the API with Postgres."""
+    engine = create_database_engine(database_url)
+    return ApiServices(
+        check_health=partial(check_health_use_case.check_health, PostgresProbe(engine)),
     )
 
 
