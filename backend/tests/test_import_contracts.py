@@ -53,6 +53,15 @@ def presentation_contract() -> dict:
     return contract
 
 
+def contract_forbidding(library: str) -> dict:
+    (contract,) = [
+        c
+        for c in importlinter_config()["contracts"]
+        if c["type"] == "forbidden" and library in c["forbidden_modules"]
+    ]
+    return contract
+
+
 def toml_value(value: object) -> str:
     # Las cadenas, booleanos y listas de cadenas de TOML coinciden con su forma JSON.
     return json.dumps(value)
@@ -83,12 +92,11 @@ def python_files() -> list[Path]:
     return sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")])
 
 
-def test_three_contracts_configured():
+def test_contracts_configured():
     config = importlinter_config()
     assert config["root_package"] == "job_helper"
     assert config["include_external_packages"] is True
-    assert len(config["contracts"]) == 3
-    assert sorted(c["type"] for c in config["contracts"]) == ["forbidden", "forbidden", "layers"]
+    assert sorted(c["type"] for c in config["contracts"]) == ["forbidden"] * 4 + ["layers"]
 
     layers = layers_contract()
     assert layers["containers"] == ["job_helper"]
@@ -106,9 +114,19 @@ def test_three_contracts_configured():
     assert presentation["forbidden_modules"] == ["job_helper.domain"]
     assert presentation["allow_indirect_imports"] is True
 
+    database = contract_forbidding("sqlalchemy")
+    assert set(database["forbidden_modules"]) == {"sqlalchemy", "alembic", "psycopg"}
+    assert "*.infrastructure" not in database["source_modules"]
+    assert {"*.bootstrap", "*.main"} <= set(database["source_modules"])
+
+    api = contract_forbidding("fastapi")
+    assert set(api["forbidden_modules"]) == {"fastapi", "starlette", "uvicorn"}
+    assert {"*.presentation", "*.infrastructure"} <= set(api["source_modules"])
+    assert not {"*.bootstrap", "*.main"} & set(api["source_modules"])
+
     result = run_lint_imports(ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "3 kept, 0 broken" in result.stdout
+    assert "5 kept, 0 broken" in result.stdout
 
 
 def test_violations_break_contracts(tmp_path):
@@ -124,8 +142,12 @@ def test_violations_break_contracts(tmp_path):
     (package / "shared" / "helpers.py").write_text("import job_helper.domain\n", encoding="utf-8")
     (package / "application" / "service.py").write_text("import playwright\n", encoding="utf-8")
     (package / "presentation" / "view.py").write_text(
-        "import job_helper.domain\n", encoding="utf-8"
+        "import job_helper.domain\nimport fastapi\n", encoding="utf-8"
     )
+    (package / "presentation" / "api").mkdir()
+    (package / "presentation" / "api" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "presentation" / "api" / "app.py").write_text("import fastapi\n", encoding="utf-8")
+    (package / "bootstrap.py").write_text("import sqlalchemy\n", encoding="utf-8")
     write_importlinter_toml(tmp_path / "pyproject.toml", importlinter_config())
 
     env = {**os.environ, "PYTHONPATH": str(tmp_path)}
@@ -133,12 +155,15 @@ def test_violations_break_contracts(tmp_path):
 
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
-    assert "0 kept, 3 broken" in output
+    assert "0 kept, 5 broken" in output
     for contract in importlinter_config()["contracts"]:
         assert f"{contract['name']} BROKEN" in output
     assert "job_helper.shared.helpers -> job_helper.domain" in output
     assert "job_helper.domain.model -> job_helper.infrastructure" in output
     assert "job_helper.presentation.view -> job_helper.domain" in output
+    assert "job_helper.presentation.view -> fastapi" in output
+    assert "job_helper.presentation.api.app -> fastapi" not in output
+    assert "job_helper.bootstrap -> sqlalchemy" in output
 
 
 def test_forbidden_contract_lists_libraries():

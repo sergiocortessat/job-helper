@@ -24,6 +24,34 @@ scripts/start-chrome.sh
 
 Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedicado. La sesión de LinkedIn se inicia a mano en esa ventana.
 
+## API and database (v2)
+
+The API needs Postgres 16. With Homebrew:
+
+```bash
+brew services start postgresql@16
+```
+
+Create the two databases once. `job_helper` holds your data; `job_helper_test` is emptied each time the tests run.
+
+```bash
+$(brew --prefix postgresql@16)/bin/createdb job_helper
+$(brew --prefix postgresql@16)/bin/createdb job_helper_test
+```
+
+Add this line to `.env`:
+
+```text
+DATABASE_URL=postgresql://localhost/job_helper
+```
+
+| Command | What it does |
+| --- | --- |
+| `uv run alembic upgrade head` | Creates or updates the tables in the `DATABASE_URL` database. Run it after pulling a change that adds a migration. |
+| `uv run python -m job_helper.main` | Starts the API at `http://127.0.0.1:8000`. Its documentation page is `/docs`. Stop it with Ctrl+C. |
+
+The person runs both, because they use the real database. An agent that needs to try them uses a temporary database.
+
 ## Ejecutar
 
 El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace; `notebooks/forget.ipynb` solo borra con `confirmar = True`.
@@ -57,6 +85,8 @@ uv run lint-imports
 
 Los cuatro tienen que terminar en verde antes de dar un cambio por bueno. `lint-imports` comprueba las fronteras entre capas que describe [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras). Los tests usan páginas falsas y no abren navegador ni red.
 
+`pytest` needs Postgres running and the `job_helper_test` database. It empties that database and refuses any other. `TEST_DATABASE_URL` changes its address, not its name; `DATABASE_URL` is never read by the tests.
+
 Para corregir el formato y las importaciones en lugar de solo comprobarlo:
 
 ```bash
@@ -69,4 +99,4 @@ uv run ruff check --fix .
 
 ## Integración continua
 
-`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio.
+`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio. It starts a temporary Postgres 16 for the tests.

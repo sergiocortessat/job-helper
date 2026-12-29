@@ -4,6 +4,7 @@
 
 ### Añadido
 
+- Base of the v2 API: Postgres connection, Alembic migrations and FastAPI with a health route, only on `127.0.0.1`.
 - Flujo del día con shortlist y subcomandos `mark`, `list`, `similar` y `forget`.
 - Subcomando `tailor` para adaptar el CV y la carta a una oferta guardada, con modo de solo carta (`--letter`).
 - Plantillas de ejemplo para los documentos adaptados.

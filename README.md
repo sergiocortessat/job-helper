@@ -70,6 +70,9 @@ cp .env.example .env
 | `LANGSMITH_API_KEY` | `<your-api-key>` | LangSmith key. The example value is a placeholder, not a key. |
 | `LANGSMITH_AGENT_ID` | `job-helper` | LangSmith agent that receives the traces. It goes together with `LANGSMITH_AGENT_ENVIRONMENT`: if only one is set, the SDK shows a warning and does not trace ([documentation](https://docs.langchain.com/langsmith/log-traces-to-agent)). |
 | `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Environment of that agent in LangSmith. |
+| `DATABASE_URL` | `postgresql://localhost/job_helper` | Postgres database of the v2 API. The daily search does not use it. |
+
+The v2 API needs Postgres 16. Its setup is in [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2).
 
 If `MODEL_PROVIDER` or an Ollama or Chrome variable is missing from `.env`, the example value is used. A variable already set in the process environment takes priority over the one in `.env`. `.env` is not in git. The repository root can have another `.env`, used only by the delivery workflow for its own variables.
 

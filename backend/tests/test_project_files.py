@@ -112,6 +112,7 @@ def test_env_example_keys():
     assert values.get("OLLAMA_BASE_URL")
     assert values["OLLAMA_MODEL"] == "qwen3.5:9b"
     assert values["CHROME_CDP_URL"] == "http://127.0.0.1:9222"
+    assert values["DATABASE_URL"] == "postgresql://localhost/job_helper"
 
 
 def test_readme_documents_default_model():

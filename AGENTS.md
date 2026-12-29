@@ -49,7 +49,9 @@ Write plain, concrete sentences.
 
 Antes de escribir código o configuración con estas librerías, consulta su documentación actual con Context7 (use context7) y respeta la versión que usa el proyecto:
 
+- alembic
 - anthropic
+- fastapi
 - httpx
 - langchain-anthropic
 - langchain-ollama
@@ -58,10 +60,13 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - mem0ai
 - ollama
 - playwright
+- psycopg
 - pydantic
 - python-dotenv
 - pyyaml
 - rich
+- sqlalchemy
+- uvicorn
 
 Context7 envía el nombre de la librería y la pregunta a un servicio de terceros: no incluyas secretos, datos personales ni código privado en una consulta.
 <!-- /delivery-workflow:context7 -->
