@@ -18,7 +18,7 @@ Fuente: docs/CONSTITUTION.md, sección «Datos personales».
 
 El tratamiento lee ofertas de LinkedIn desde el Chrome de la persona, descarta según criterios, puntúa según su perfil con un modelo de Ollama local (o con Claude, en la API de Anthropic, si la persona lo activa) y guarda el histórico, una memoria semántica de ofertas aplicadas y rechazadas, las shortlists y los documentos adaptados en `data/` (incluido `data/tailored/`). La finalidad es ayudar a la persona a elegir ofertas en su búsqueda de empleo.
 
-Fuente: docs/CONSTITUTION.md, «Objetivo», «Alcance» y «Datos personales»; docs/USAGE.md y docs/COMMANDS.md.
+Fuente: docs/CONSTITUTION.md, «Goal», «Scope» y «Datos personales»; docs/USAGE.md y docs/COMMANDS.md.
 
 > **Hueco:** no hay inventario de los campos personales concretos que guarda el histórico. Hace falta revisar `src/` para listarlos.
 
@@ -29,7 +29,7 @@ Fuente: docs/CONSTITUTION.md, «Objetivo», «Alcance» y «Datos personales»; 
 - **Conservación:** `data/` se conserva un año. El borrado pasado ese plazo es manual, con `job-helper forget`; no hay borrado automático.
 - **Destinatarios:** ninguno por defecto. Con `MODEL_PROVIDER=claude`, Anthropic recibe la oferta, los criterios y el perfil al puntuar y, con `tailor`, el recorte de la oferta y el contenido del CV maestro sin nombre ni cabecera de contacto. Conserva entradas y salidas hasta 30 días (hasta 2 años si un sistema automático las marca, con las excepciones de su política), sin entrenar con ellas salvo feedback o autorización expresa. La persona responsable acepta esa retención. El texto de las ofertas puede incluir datos de terceros (reclutadores o equipos de contratación), que también salen. El proyecto no tiene vía para pedir a Anthropic el borrado. Con LangSmith activo, LangSmith recibe el perfil, los criterios y el texto de las ofertas de cada ejecución, en su región EU. Es un encargado y sus garantías de transferencia no están verificadas. `tailor` apaga las trazas durante su ejecución.
 
-Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios».
+Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principles».
 
 > **Hueco:** las garantías de transferencia de LangSmith no están verificadas. Hay que comprobarlas antes de activarlo.
 
@@ -47,7 +47,7 @@ Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios».
 | Ranking de ofertas según el perfil que la persona no puede impugnar ni comprender | Baja | Baja | DP-08, RGPD 22 |
 | Sin registro de accesos o incidentes sobre `data/` | Media | Media | DP-12, RGPD 33 |
 
-Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios»; data-protection-guideline (checklist v0.1.0).
+Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principles»; data-protection-guideline (checklist v0.1.0).
 
 > **Hueco:** la probabilidad y la gravedad son estimaciones de la entrevista (2026-12-10), no un análisis cuantificado. La revisión jurídica está pendiente.
 
@@ -63,7 +63,7 @@ Fuente: docs/CONSTITUTION.md, «Datos personales» y «Principios»; data-protec
 | Decisiones sobre la búsqueda | La decisión de postular la toma la persona | Declarada en docs/CONSTITUTION.md |
 | Incidentes | Sin registro de accesos | Sin medida |
 
-Fuente: docs/CONSTITUTION.md, «Principios» y «Datos personales»; entrevista (2026-12-10).
+Fuente: docs/CONSTITUTION.md, «Principles» y «Datos personales»; entrevista (2026-12-10).
 
 > **Hueco:** faltan medidas para registrar accesos o incidentes sobre `data/` (DP-12), y para cifrar `data/` en reposo.
 
@@ -83,5 +83,19 @@ Fuente: salida de `setup-compliance detect` (`traceMonitoring`, 2026-12-10).
 Revisar esta evaluación si cambia el tratamiento: si se activa LangSmith o Claude, si cambia la política de retención de Anthropic, si se añade un campo personal nuevo, si se comparte el proyecto con otras personas o si cambia el plazo de conservación. La revisión la hace la persona responsable.
 
 Fuente: entrevista (2026-12-10).
+
+## Review for v2
+
+This assessment describes the current tool. The changes below come with v2 ([ROADMAP.md](ROADMAP.md)), and each one has to be assessed here **before** its delivery is used with real data.
+
+| Delivery | What changes | What to assess |
+| --- | --- | --- |
+| 1a | Profiles and the CV move to a local Postgres database | List of personal fields, access to the database, backups |
+| 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
+| 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
+| 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |
+| 8 | The app and the database are hosted (Neon, Render and Vercel) | Processors, region of the data, login, encryption and incident records |
+
+> **Gap:** the local trace check above is out of date. On 2026-12-29 the development machine has a local Phoenix store (`.phoenix/data`) for the coding agents' sessions. Its content and retention have not been reviewed.
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

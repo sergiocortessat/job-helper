@@ -1,34 +1,48 @@
 # job-helper
 
-Guía para trabajar en este repositorio: documentos, comandos de verificación, flujo de trabajo e idioma.
+Guide for working in this repository: documents, commands, workflow and language.
 
-Objetivo, alcance y principios: [docs/CONSTITUTION.md](docs/CONSTITUTION.md).
+Goal, scope and principles: [docs/CONSTITUTION.md](docs/CONSTITUTION.md). The next version and its current state: [docs/ROADMAP.md](docs/ROADMAP.md). Read the roadmap before any v2 task and update its status at the end.
 
 ## Documentos
 
-- [README.md](README.md): qué es, requisitos y uso local.
-- [docs/CONSTITUTION.md](docs/CONSTITUTION.md): objetivo, alcance, principios y datos personales.
-- [docs/CONFIGURATION.md](docs/CONFIGURATION.md): referencia de `criteria.yaml`.
-- [docs/USAGE.md](docs/USAGE.md): notebooks, terminal, subcomandos, resultado y errores.
-- [docs/COMMANDS.md](docs/COMMANDS.md): comandos de entorno, ejecución y calidad.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, fronteras, errores y vocabulario de operaciones.
-- [docs/STYLE.md](docs/STYLE.md): idioma, código, tests y documentación.
+- [README.md](README.md): what it is, requirements and local use.
+- [docs/ROADMAP.md](docs/ROADMAP.md): v2 decisions, architecture, deliveries and status.
+- [docs/CONSTITUTION.md](docs/CONSTITUTION.md): goal, scope, principles and personal data.
+- [docs/CONFIGURATION.md](docs/CONFIGURATION.md): reference for `criteria.yaml`.
+- [docs/USAGE.md](docs/USAGE.md): notebooks, terminal, subcommands, results and errors.
+- [docs/COMMANDS.md](docs/COMMANDS.md): environment, run and quality commands.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, boundaries, errors and operation names.
+- [docs/STYLE.md](docs/STYLE.md): language, code, tests and documents.
 
 ## Comandos
 
-Quién lanza cada comando está en [docs/COMMANDS.md](docs/COMMANDS.md). Los agentes ejecutan solo los de [entorno](docs/COMMANDS.md#entorno) y [calidad](docs/COMMANDS.md#calidad); el día, los notebooks y los subcomandos los lanza la persona ([ejecutar](docs/COMMANDS.md#ejecutar)).
+- Instalar: `uv sync`
+- Lint: `uv run ruff check .`
+- Formato: `uv run ruff format --check .`
+- Tests: `uv run pytest`
 
-## Cómo se trabaja
+The boundaries command is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#verificación-de-fronteras). [docs/COMMANDS.md](docs/COMMANDS.md) says who runs each command. Agents run only the [environment](docs/COMMANDS.md#entorno) and [quality](docs/COMMANDS.md#calidad) ones; the person runs the daily search, the notebooks and the subcommands ([run](docs/COMMANDS.md#ejecutar)).
 
-Simple mode. Rama base `staging`. Una tarea cada vez en `staging`. La pull request va de `staging` a `main` sin draft y la persona la fusiona con merge commit. Antes de entregar pasan en verde los comandos que ejecutan los agentes (ver [Comandos](#comandos)).
+## How we work
 
-## Datos que salen de la máquina
+Simple mode. Base branch `staging`. One task at a time in `staging`. The pull request goes from `staging` to `main`, not as a draft, and the person merges it with a merge commit. Before handing over, every command that agents run must pass (see [Comandos](#comandos)).
 
-Con `MODEL_PROVIDER=claude`, la oferta, los criterios, el perfil y el contenido del CV maestro (sin nombre ni cabecera de contacto) se envían a Anthropic, que los conserva hasta 30 días (hasta 2 años si un sistema automático los marca). Detalle en [README.md](README.md#usar-claude-opcional).
+## Data that leaves the machine
 
-## Idioma
+With `MODEL_PROVIDER=claude`, the offer, the criteria, the profile and the content of the master CV (without the name or contact header) are sent to Anthropic, which keeps them for up to 30 days (up to 2 years if an automatic system flags them). Details in [README.md](README.md#use-claude-optional).
 
-Documentación y respuestas en español. Identificadores del código y commits en inglés. Prosa declarativa y concreta.
+## Language
+
+English is the language of the project. These rules override what the installed skills say about writing in Spanish.
+
+- **English:** new code, comments, docstrings, tests, prompts, messages, documents, commits, and the title and content of issues, specs and pull requests.
+- **Keep in Spanish, exactly as they are:** the headings and markers of the workflow templates, such as `## Qué hay que hacer`, `## Cómo probarlo`, `### Ronda N`, `> Estado:`, `**Agente:**` and `Depende de:`; the headings `## Documentos` and `## Comandos` of this file, and the labels `Instalar`, `Lint`, `Formato` and `Tests`; and in the constitution, the heading `## Datos personales` and the labels `Rol en el tratamiento`, `Interesados`, `Categorías especiales` and `Estado de la DPIA`. The workflow's scripts and agents look for those exact words.
+- **Existing Spanish text** is translated when a task rewrites it. There is no mass translation.
+- **Vocabulary for understanding offers** stays in every language it covers (`languages.py`, `workplace.py`).
+- **Replies to the person:** the language they write in.
+
+Write plain, concrete sentences.
 
 <!-- delivery-workflow:context7 -->
 ## Context7

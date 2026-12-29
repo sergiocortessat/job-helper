@@ -8,7 +8,7 @@ Reglamento (UE) 2024/1689, CELEX 32024R1689. Fecha: 2026-12-10.
 - **Descripción:** job-helper ordena y puntúa ofertas de LinkedIn según el perfil de la persona que lo usa, con un modelo de Ollama que corre en su máquina o, si la persona lo activa, con Claude, un modelo de Anthropic en la nube. Además genera textos adaptados (CV y carta, con `tailor`) que la persona revisa antes de enviarlos. No decide si la persona postula ni habla con reclutadores en su nombre.
 - **Rol de la persona responsable:** responsable del despliegue, y también quien usa el sistema para su propia búsqueda de empleo. El modelo lo proporciona un tercero (Ollama o Anthropic); no hay entrenamiento propio.
 
-Fuente: docs/CONSTITUTION.md («Objetivo» y «Alcance»); pyproject.toml (dependencias `ollama` y `anthropic`); entrevista (2026-12-10).
+Fuente: docs/CONSTITUTION.md («Goal» y «Scope»); pyproject.toml (dependencias `ollama` y `anthropic`); entrevista (2026-12-10).
 
 > **Hueco:** si el proyecto llegara a ofrecerse a terceros, o a un empleador, el rol y la clasificación cambian y hay que volver a clasificar.
 
@@ -32,7 +32,7 @@ Fuente: entrevista (2026-12-10), con las respuestas recomendadas a las preguntas
 | 4 | Excepciones | No aplica, porque el paso 3 no dio alto riesgo. | art. 6.3 y 6.4 |
 | 5 | Transparencia | Se evalúa; ver el hueco de la categoría propuesta sobre el art. 50.2 para el texto de `tailor`. | art. 50 |
 
-Fuente: entrevista (2026-12-10), respuestas 1 a 5; docs/CONSTITUTION.md, «Alcance».
+Fuente: entrevista (2026-12-10), respuestas 1 a 5; docs/CONSTITUTION.md, «Scope».
 
 ## Obligaciones asociadas
 
@@ -45,5 +45,12 @@ Fuente: Reglamento (UE) 2024/1689, art. 4, art. 50 y anexo III.
 Volver a clasificar si cambia alguno de estos puntos: el sistema empieza a seleccionar o evaluar candidatos para un empleador; se ofrece a terceros; se entrena o ajusta un modelo propio; o el sistema pasa a tomar decisiones sobre personas sin revisión humana.
 
 Fuente: entrevista (2026-12-10).
+
+## Review for v2
+
+The proposed category does not change with this plan: v2 still scores offers for the person who uses it and does not evaluate candidates for an employer. Two points have to be checked again:
+
+- **Delivery 3:** Claude becomes the default model, so the description of the system above has to be updated.
+- **Delivery 8:** the app is hosted for the same single person. Offering it to anyone else changes the role and requires a new classification.
 
 Documento orientativo: no certifica cumplimiento ni es asesoramiento jurídico.

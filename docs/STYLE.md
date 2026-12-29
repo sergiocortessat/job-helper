@@ -1,31 +1,34 @@
-# Estilo
+# Style
 
-Las reglas de estilo del código y de la documentación. Dónde va cada archivo y cómo se llaman las operaciones del negocio lo fija [ARCHITECTURE.md](ARCHITECTURE.md).
+The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says where each file goes and how business operations are named.
 
-## Idioma
+## Language
 
-- Los identificadores del código van en inglés: funciones, clases, variables, claves y nombres de archivo (`run_daily`, `SemanticMemory`, `job_id`, `mark_offer.py`).
-- El texto que lee una persona va en español: documentación, mensajes del programa y mensajes de error.
-- Los mensajes de commit van en inglés, con el formato de conventional commits.
+- Everything new is in English: identifiers, file names, comments, docstrings, tests, prompts, messages, documents, issues and pull requests. The exceptions are in [AGENTS.md](../AGENTS.md#language).
+- Existing Spanish text is translated when a task rewrites the file. A small edit does not require it.
+- A file that is only moved is not translated.
+- A file that a later delivery deletes is not translated.
+- A prompt is translated only in a task that compares its results before and after.
+- Commit messages are in English and follow conventional commits.
 
-## Código
+## Code
 
 - Python 3.12.
-- Líneas de hasta 100 caracteres. `uv run ruff format .` da el formato.
-- Ruff comprueba las reglas `E`, `F`, `I`, `UP` y `B`; la configuración está en `pyproject.toml`.
-- Archivos en `snake_case`, según PEP 8.
-- Un caso de uso por archivo. Los casos de uso son funciones que reciben sus dependencias por parámetro.
-- Una sola forma de entregar los fallos: excepciones del catálogo de `shared/errors.py`. Quien traduce un fallo externo encadena la causa con `raise ... from error`.
-- Ningún secreto en logs, errores ni mensajes.
+- Lines of up to 100 characters. `uv run ruff format .` sets the format.
+- Ruff checks the rules `E`, `F`, `I`, `UP` and `B`; the configuration is in `pyproject.toml`.
+- Files in `snake_case`, following PEP 8.
+- One use case per file. Use cases are functions that receive their dependencies as parameters.
+- One way to report failures: exceptions from the catalogue in `shared/errors.py`. Code that translates an external failure keeps the cause with `raise ... from error`.
+- No secrets in logs, errors or messages.
 
 ## Tests
 
-- Los tests de `tests/` siguen el árbol de `src/job_helper/`.
-- No abren navegador ni red: usan páginas y clientes falsos.
-- Cada regla nueva lleva su test, también del código de error que lanza.
+- The tests in `tests/` follow the tree of `src/job_helper/`.
+- They open no browser and use no network: pages and clients are fakes.
+- Every new rule has its test, and so does the error code it raises.
 
-## Documentación
+## Documentation
 
-- Prosa directa: empieza por lo que el texto afirma y evita las muletillas.
-- Un hecho vive en un solo sitio; lo demás enlaza. Contratos (códigos de salida, campos, columnas, errores) en tablas; contexto de una a dos frases por sección. Un comando o subcomando se explica una vez: la otra interface es una línea que nombra su notebook o su comando.
-- `README.md`, `docs/` y `AGENTS.md` no citan issues ni pull requests.
+- Direct prose: start with what the text states and avoid filler.
+- A fact lives in one place; everything else links to it. Contracts (exit codes, fields, columns, errors) go in tables; context takes one or two sentences per section. A command or subcommand is explained once: the other interface is one line that names its notebook or its command.
+- `README.md`, `docs/` and `AGENTS.md` do not mention issues or pull requests.

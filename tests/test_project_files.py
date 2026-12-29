@@ -122,18 +122,18 @@ def test_readme_documents_default_model():
 
 
 ONE_HOME_RULE = (
-    "Un hecho vive en un solo sitio; lo demás enlaza. "
-    "Contratos (códigos de salida, campos, columnas, errores) en tablas; "
-    "contexto de una a dos frases por sección. "
-    "Un comando o subcomando se explica una vez: la otra interface es una línea "
-    "que nombra su notebook o su comando."
+    "A fact lives in one place; everything else links to it. "
+    "Contracts (exit codes, fields, columns, errors) go in tables; "
+    "context takes one or two sentences per section. "
+    "A command or subcommand is explained once: the other interface is one line "
+    "that names its notebook or its command."
 )
 
 
 def style_documentation_section() -> str:
     text = (ROOT / "docs" / "STYLE.md").read_text(encoding="utf-8")
-    start = re.search(r"^## Documentación$", text, flags=re.MULTILINE)
-    assert start is not None, "falta «## Documentación» en docs/STYLE.md"
+    start = re.search(r"^## Documentation$", text, flags=re.MULTILINE)
+    assert start is not None, "missing '## Documentation' in docs/STYLE.md"
     rest = text[start.end() :]
     end = re.search(r"^## ", rest, flags=re.MULTILINE)
     return rest if end is None else rest[: end.start()]
