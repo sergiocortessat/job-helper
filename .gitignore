@@ -9,6 +9,7 @@ apm_modules/
 .claude/
 .opencode/
 opencode.json
+.codex/
 .mcp.json
 
 
