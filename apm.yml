@@ -11,7 +11,7 @@ targets:
   - opencode
 dependencies:
   apm:
-    - venturars/delivery-workflow#4.8.1
+    - venturars/almanzara#4.8.1
   mcp: []
 includes: auto
 scripts: {}
