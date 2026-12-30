@@ -26,17 +26,17 @@ Abre tu Google Chrome con depuración remota en el puerto 9222 y un perfil dedic
 
 ## API and database (v2)
 
-The API needs Postgres 16. With Homebrew:
+The API needs Postgres 17. With Homebrew:
 
 ```bash
-brew services start postgresql@16
+brew services start postgresql@17
 ```
 
 Create the two databases once. `job_helper` holds your data; `job_helper_test` is emptied each time the tests run.
 
 ```bash
-$(brew --prefix postgresql@16)/bin/createdb job_helper
-$(brew --prefix postgresql@16)/bin/createdb job_helper_test
+$(brew --prefix postgresql@17)/bin/createdb job_helper
+$(brew --prefix postgresql@17)/bin/createdb job_helper_test
 ```
 
 Add this line to `.env`:
@@ -53,8 +53,8 @@ DATABASE_URL=postgresql://localhost/job_helper
 To make a backup, or to restore it into an empty database:
 
 ```bash
-$(brew --prefix postgresql@16)/bin/pg_dump --format=custom --file=job_helper.dump job_helper
-$(brew --prefix postgresql@16)/bin/pg_restore --dbname=job_helper job_helper.dump
+$(brew --prefix postgresql@17)/bin/pg_dump --format=custom --file=job_helper.dump job_helper
+$(brew --prefix postgresql@17)/bin/pg_restore --dbname=job_helper job_helper.dump
 ```
 
 The backup holds the whole CV. Keep it out of the repository and delete it when it is no longer needed.
@@ -108,4 +108,4 @@ uv run ruff check --fix .
 
 ## Integración continua
 
-`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio. It starts a temporary Postgres 16 for the tests.
+`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio. It starts a temporary Postgres 17 for the tests.
