@@ -9019,6 +9019,15 @@ deployments:
   content_hash: sha256:8aabbf194f4fef286c5d4e5873f46ecc7c2ecc851c52e78b940fb288962e4327
 - kind: uri
   target: mcp
+  value: eur-lex
+  runtime: cursor
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:36f5bfdf326a3dc13988339b1f9ed59feea3673b52120cbb1bc81dd5b318d3ae
+- kind: uri
+  target: mcp
   value: context7
   runtime: opencode
   scope: project
@@ -9540,6 +9549,7 @@ mcp_target_servers:
   - eur-lex
   cursor:
   - context7
+  - eur-lex
   opencode:
   - context7
   - eur-lex
