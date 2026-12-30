@@ -84,13 +84,30 @@ Revisar esta evaluación si cambia el tratamiento: si se activa LangSmith o Clau
 
 Fuente: entrevista (2026-12-10).
 
+## CV in the database (v2)
+
+The API saves the CV in the table `resumes` of a local Postgres database. It is sent to nobody. The command-line tool still reads the CV from its file.
+
+| Data | Fields | Why it is needed |
+| --- | --- | --- |
+| Identity and contact | Full name, and the contact fields the person writes: title, email, phone, location and links | The header of the CV and the cover letter |
+| Career | Sections and skills, projects, and jobs with period, company, place and bullets | Scoring offers and preparing the tailored CV |
+| Record | Name of the CV, version, and creation and edit dates | Telling CVs apart and not losing an edit |
+
+- **Imported file:** it is read in memory or in a temporary file that is deleted at the end of the request. Only the fields the person reviews are saved.
+- **Access:** any program of the local machine, because there is no login and Postgres does not ask for a password ([security.md](security.md)). The disk of the development machine is encrypted with FileVault (checked on 2026-12-29).
+- **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV and has to be deleted by hand.
+- **Edits:** the previous version of the CV is not kept.
+
+> **Gap:** the API cannot delete a CV yet, and the one-year limit does not cover the database until delivery 7. Until then, the person deletes it with a database command.
+
 ## Review for v2
 
 This assessment describes the current tool. The changes below come with v2 ([ROADMAP.md](ROADMAP.md)), and each one has to be assessed here **before** its delivery is used with real data.
 
 | Delivery | What changes | What to assess |
 | --- | --- | --- |
-| 1a | Profiles and the CV move to a local Postgres database | List of personal fields, access to the database, backups |
+| 1a | Search profiles move to a local Postgres database | List of personal fields |
 | 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
 | 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
 | 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |

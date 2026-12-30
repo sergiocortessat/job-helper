@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Protocol
+from uuid import UUID
 
 from job_helper.application.daily_result import DailyResult, SearchResult
 from job_helper.application.forget_result import ForgetCount
@@ -12,6 +13,7 @@ from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
+from job_helper.domain.resumes.resume import Resume
 
 
 class SeenStore(Protocol):
@@ -255,4 +257,24 @@ class DatabaseProbe(Protocol):
 
     def check(self) -> None:
         """Raise `DatabaseUnavailableError` if it does not."""
+        ...
+
+
+class ResumeStore(Protocol):
+    """Saved CVs. Each call is one transaction."""
+
+    def add(self, resume: Resume) -> None:
+        """Save a new CV, or raise `ResumeNameTakenError`."""
+        ...
+
+    def load(self, resume_id: UUID) -> Resume | None:
+        """Return the CV, or `None` if it does not exist."""
+        ...
+
+    def list(self) -> list[Resume]:
+        """Return every CV, by name."""
+        ...
+
+    def replace(self, resume: Resume, *, expected_version: int) -> bool:
+        """Save the CV if the stored version is still `expected_version`; say if it was."""
         ...

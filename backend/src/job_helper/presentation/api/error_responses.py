@@ -14,6 +14,7 @@ from job_helper.shared.errors import JobHelperError
 _STATUS_BY_KIND = {
     "VALIDATION": HTTPStatus.UNPROCESSABLE_ENTITY,
     "NOT_FOUND": HTTPStatus.NOT_FOUND,
+    "CONFLICT": HTTPStatus.CONFLICT,
     "UNAVAILABLE": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 

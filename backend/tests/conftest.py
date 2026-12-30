@@ -11,6 +11,7 @@ from database_guard import TEST_DATABASE, read_test_database_url, require_test_d
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
 
+from job_helper.infrastructure.database.base import Base
 from job_helper.infrastructure.database.connection import create_database_engine
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -48,3 +49,12 @@ def engine(database_url: str, alembic_config: Config) -> Iterator[Engine]:
         del alembic_config.attributes["connection"]
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def empty_database(engine: Engine) -> Engine:
+    """The test database without rows."""
+    names = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {names} CASCADE"))
+    return engine

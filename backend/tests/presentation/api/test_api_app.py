@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,7 +11,9 @@ OWN_ORIGIN = "http://127.0.0.1:8000"
 
 
 def client(check_health=lambda: None) -> TestClient:
-    app = create_app(ApiServices(check_health=check_health), allowed_origins=[OWN_ORIGIN])
+    app = create_app(
+        ApiServices(check_health=check_health, resumes=None), allowed_origins=[OWN_ORIGIN]
+    )
 
     @app.get("/numbers/{number}")
     def read_number(number: int) -> int:
@@ -84,3 +88,16 @@ def test_accepts_its_own_documentation_page():
 
 def test_rejects_an_unknown_host_name():
     assert client().get("/health", headers={"Host": "example.com"}).status_code == 400
+
+
+def test_documentation_page_loads_nothing_from_outside():
+    api = client()
+    page = api.get("/docs").text
+    addresses = re.findall(r"""(?:src|href)="([^"]+)\"""", page)
+
+    assert len(addresses) == 3
+    for address in addresses:
+        assert address.startswith("/"), address
+        assert api.get(address).status_code == 200
+    assert "https://" not in page
+    assert api.get("/redoc").status_code == 404
