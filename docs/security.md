@@ -10,6 +10,7 @@ Fecha: 2026-12-10.
 | Perfil, criterios y CV maestro | `data/` y el perfil de `criteria.yaml` (fuera de git) | Datos personales de la persona |
 | Histórico, memoria semántica y shortlists | `data/` | Datos personales y del historial de búsqueda |
 | Documentos adaptados | `data/tailored/` | CV y cartas con datos personales |
+| CV in the database (v2) | Postgres on the local machine, database `job_helper` | Personal data |
 | Secretos (claves de Anthropic, LangSmith y otros servicios) | `.env` (fuera de git) | Acceso a servicios de terceros |
 | Sesión de LinkedIn | Perfil dedicado de Chrome (depuración remota, puerto 9222) | Acceso a la cuenta de la persona |
 
@@ -40,12 +41,14 @@ Fuente: docs/CONSTITUTION.md, «Scope»; pyproject.toml; apm.yml; entrevista (20
 | T-04 | Control del navegador por otro proceso a través del puerto 9222, con la sesión de LinkedIn | Sesión de LinkedIn | Perfil dedicado de Chrome, abierto por la persona (docs/COMMANDS.md, «Servicios locales»). Falta confirmar que el puerto solo escucha en localhost. |
 | T-05 | Dependencia comprometida en una actualización | Todo el proyecto | `uv.lock` fija versiones (docs/COMMANDS.md, «Entorno»); CI con `uv sync --locked`. |
 | T-06 | Another website calls the local API from the person's browser | CV and profiles in the database | The API listens only on `127.0.0.1`. It rejects any request whose `Origin` is not its own address, and any unknown host name. Partial mitigation: there is no login, so another program on the same machine can still call it. |
+| T-07 | Someone reads the CV in the database, a log or a backup | CV and profiles in the database | Postgres listens only on the local machine, and its address stays in `backend/.env`. API errors and logs name the rule that failed, never the values. There are no automatic backups. Partial mitigation: see the gap about the password. Postgres can write a rejected row in its own log. |
+| T-08 | A script loaded by the API's `/docs` page reads the CV | CV and profiles in the database | The page loads every script from the local machine, from the `fastapi-offline` package that `uv.lock` pins. A test checks that it has no outside address. |
 
 Fuente: docs/CONSTITUTION.md, «Principles» y «Datos personales»; docs/COMMANDS.md («Entorno», «Servicios locales», «Integración continua»); entrevista (2026-12-10).
 
 > **Hueco:** T-01 y T-03 solo tienen mitigación parcial: no hay pruebas de resistencia a instrucciones dentro de las ofertas ni validación de la memoria. Falta confirmar la mitigación de T-04.
 
-> **Gap:** the API's `/docs` page loads its scripts from a public server (`cdn.jsdelivr.net`). A manipulated script could read what the API returns. Use fictional data on that page until the scripts are served locally.
+> **Gap:** Postgres installed with Homebrew accepts any local program without a password (`trust`, checked on 2026-12-29). A password would protect the CV from other users of the machine, not from programs of the same user, which can read `backend/.env`. Before hosting, the database needs its own user and password.
 
 ## Riesgo residual
 
@@ -64,7 +67,6 @@ This threat model describes the current tool. Each row has to be added to the ta
 
 | Delivery | New asset or threat | Planned mitigation |
 | --- | --- | --- |
-| 1a | The database holds the CV and profiles | It listens only on the local machine; its address and password stay in `backend/.env` |
 | 1b | The web app calls the API from its own address | That address is added to the allowed origins (T-06) |
 | 2 | Offer descriptions arrive as HTML from outside | They are cleaned before being stored or shown |
 | 3 | An offer contains instructions for the model (T-01) | Offer text is passed as data, quotes are checked, and the person reviews the result |

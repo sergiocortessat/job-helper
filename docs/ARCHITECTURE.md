@@ -46,9 +46,21 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
 | `presentation/api/origin_guard.py` | Rejects browser requests that come from another website. |
 | `application/check_health.py` | Use case of the health route, through the `DatabaseProbe` port. |
+| `application/resumes/` | Use cases of the CV: preview an import, save, list, load and revise. `resume_content.py` has the shapes they receive and return. |
+| `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
+| `infrastructure/database/transaction.py` | One transaction, with its failures translated to the error catalogue. |
+| `infrastructure/database/resumes.py` | Table `resumes` and `PostgresResumeStore`, which implements `ResumeStore`. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
+
+**Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
+
+- The first save fixes the ids of the import. They are never calculated again from the position.
+- An edited or moved item keeps its id. A new item is sent without one and gets a random one.
+- An id that is repeated, or that the saved CV does not have, is rejected.
+
+**Edits.** `revise` receives the whole CV and the version it started from. The `UPDATE` compares the version again, so of two edits at the same time only one is saved. A missing or unknown field is an error, because what is left out is deleted.
 
 ### Adaptador de LinkedIn
 
@@ -121,6 +133,7 @@ Funciones que reciben sus dependencias como parámetros. El estilo es único en 
 Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Sin nombres genéricos de CRUD ni verbos del protocolo cuando el negocio tiene un término propio. Un término nuevo se fija en el plan de la tarea (R-EST-10).
 
 - Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`, `load_text`); verbos de la oferta: `mark`, `reopen`, `list`, `parse`; verbos de la memoria: `add`, `similar`, `similar_to`, `set_state`, `remove`; verbo de adaptar los documentos: `tailor` (`tailor_documents`, `tailor_cv`, `tailor_letter`, `run_tailor`, `tailor_markdown`); verbo del borrado por antigüedad: `forget`.
+- Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `list` and `load`.
 
 ## Errores de dominio
 
@@ -145,13 +158,19 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `OfferTextNotFoundError` | `NOT_FOUND` | `OFFER_TEXT_NOT_FOUND` | `tailor_documents` cuando `load_text` da `None` o texto vacío; no se llama al modelo ni se escriben ficheros. El detalle `job_id` nombra la oferta. |
 | `InvalidTailorResponseError` | `UNEXPECTED` | `INVALID_TAILOR_RESPONSE` | El caso de uso ante ids ajenos al maestro o marcadores sin rellenar, y `ModelTailor` ante una respuesta que no cumple el esquema. No se escribe ningún fichero; la causa va encadenada. |
 | `DatabaseNotConfiguredError` | `VALIDATION` | `DATABASE_NOT_CONFIGURED` | `load_database_url` when `DATABASE_URL` is missing, and `create_database_engine` when it is not a Postgres address. The API does not start. |
-| `DatabaseUnavailableError` | `UNAVAILABLE` | `DATABASE_UNAVAILABLE` | `PostgresProbe` when Postgres does not answer. The API answers 503. |
+| `DatabaseUnavailableError` | `UNAVAILABLE` | `DATABASE_UNAVAILABLE` | `PostgresProbe` and `transaction` when Postgres does not answer. The API answers 503. |
+| `DatabaseRejectedDataError` | `UNEXPECTED` | `DATABASE_REJECTED_DATA` | `transaction` when a constraint stops a write that the code had accepted. It names the constraint, never the row. |
+| `InvalidResumeFileError` | `VALIDATION` | `INVALID_RESUME_FILE` | `preview_resume_import` when the file is larger than 1 MB, is not UTF-8 text, repeats an id or has no content. |
+| `InvalidResumeError` | `VALIDATION` | `INVALID_RESUME` | The rules of `domain/resumes/items.py`: empty texts, and repeated or unknown ids. Each detail names its place, such as `roles.0.bullets.1.id`. |
+| `ResumeNotFoundError` | `NOT_FOUND` | `RESUME_NOT_FOUND` | `load_resume` and `revise_resume`. |
+| `ResumeNameTakenError` | `CONFLICT` | `RESUME_NAME_TAKEN` | `PostgresResumeStore` when another CV has that name, whatever the capitals. |
+| `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version. |
 
-The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent.
+The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent.
 
 Qué hacer ante cada código está en [USAGE.md](USAGE.md#errores).
 
-- `kind` además de VALIDATION y NOT_FOUND (usado por `ConfigNotFoundError` y `OfferTextNotFoundError`): `UNAVAILABLE`, `UNAUTHENTICATED`, `LIMIT` y `UNEXPECTED`.
+- `kind` además de VALIDATION y NOT_FOUND (usado por `ConfigNotFoundError` y `OfferTextNotFoundError`): `UNAVAILABLE`, `UNAUTHENTICATED`, `LIMIT`, `CONFLICT` y `UNEXPECTED`.
 - Qué se hace fuera del dominio (protocolo, logs, trazabilidad): los notebooks y el comando `job-helper` muestran el código, el mensaje y los detalles con `error_markdown`, sin traza ni secretos ni datos de sesión. El comando sale después con 1; `mark`, `list`, `similar`, `forget` y `tailor` hacen lo mismo con sus errores.
 
 Una sola forma en todo el paquete (R-ERR-05).
@@ -167,7 +186,7 @@ Contratos:
 2. **Librerías externas** (`forbidden`): `playwright`, `anthropic`, `langchain`, `langchain_anthropic`, `langchain_core`, `langchain_ollama`, `langgraph`, `mem0` y `qdrant_client` no se importan desde `domain`, `application`, `presentation` ni `shared`. `bootstrap.py` queda fuera de la prohibición.
 3. **Presentación sin dominio** (`forbidden`): `presentation` no importa `job_helper.domain`; con `allow_indirect_imports = true`, puede usar `application`, que sí lo importa.
 4. **Database** (`forbidden`): `sqlalchemy`, `alembic` and `psycopg` are imported only from `infrastructure`. The migrations are outside the package.
-5. **API** (`forbidden`): `fastapi`, `starlette` and `uvicorn` are imported only from `presentation/api/`, `bootstrap.py` and `main.py`.
+5. **API** (`forbidden`): `fastapi`, `fastapi_offline`, `starlette` and `uvicorn` are imported only from `presentation/api/`, `bootstrap.py` and `main.py`.
 
 Los orígenes de los contratos 2 a 5 llevan comodín (`*.domain`, `*.presentation`...) porque import-linter falla si un origen literal no existe todavía.
 
@@ -192,6 +211,9 @@ R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»).
 | 2026-12-02 | R-FLU-01, R-APL-05 | El caso de uso del día lo orquesta un grafo de LangGraph en `infrastructure/daily_graph.py`, no la capa de aplicación. Las reglas siguen en `application/` (`candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome`) y el grafo solo encadena los pasos y recibe sus dependencias por los puertos. | LangGraph no puede entrar en `application/` (contrato `forbidden` de import-linter). |
 | 2026-12-09 | R-APL-02 | Los casos de uso no reciben un comando inmutable ni un objeto de entrada: reciben parámetros sueltos. Donde hay `*`, delante van las dependencias o el dato que se procesa y detrás el resto, que se pasa por nombre (por ejemplo, `mark_offer(store, memory, *, job_id, state, at)`). `list_offers`, `new_cards` y `similar_marked_offers` no lo usan. | Es lo más simple en Python para un proyecto de una persona, y el nombre en cada dato hace legible la llamada sin repetir el objeto. |
 | 2026-12-09 | R-PAR-09 | Los casos de uso no siguen RORO: usan el estilo híbrido descrito en R-APL-02. | Igual que R-APL-02. |
-| 2026-12-09 | R-EST-07 | `domain/documents/` es la única subcarpeta de `domain/`. | `documents` tenía cinco responsabilidades y 440 líneas; una carpeta evita cinco ficheros sueltos más en `domain/`. |
+| 2026-12-09 | R-EST-07 | `domain/documents/` es la única subcarpeta de `domain/` de la herramienta actual. | `documents` tenía cinco responsabilidades y 440 líneas; una carpeta evita cinco ficheros sueltos más en `domain/`. |
 | 2026-12-09 | R-ERR-17 | No hay una fábrica única de errores: cada error es una clase de `shared/errors.py` con su `kind` y su `code`. | Con quince errores, una fábrica añade indirección sin ganancia de lectura. |
 | 2026-12-09 | R-ERR-02 | Los `code` son identificadores como `INVALID_CRITERIA`, no `etiqueta.razón`. | Cada clase de error ya identifica su etiqueta; el código plano es estable y suficiente para un proyecto de una persona. |
+| 2026-12-29 | R-EST-07 | The v2 code uses a folder per topic inside each layer (`domain/resumes/`, `application/resumes/`). | Decided in [ROADMAP.md](ROADMAP.md#backend-layers). |
+| 2026-12-29 | R-APL-05 | Each call to a store is its own transaction, opened in infrastructure. | Every use case writes once. `revise` compares the version inside that write, so reading before does not need the same transaction. |
+| 2026-12-29 | R-ERR-03 | `DatabaseRejectedDataError` and `DatabaseNotConfiguredError` do not keep their cause. | Postgres writes the rejected row in its message, and an address can hold a password: the cause would take them to the log. |

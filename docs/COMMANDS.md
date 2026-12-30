@@ -50,7 +50,16 @@ DATABASE_URL=postgresql://localhost/job_helper
 | `uv run alembic upgrade head` | Creates or updates the tables in the `DATABASE_URL` database. Run it after pulling a change that adds a migration. |
 | `uv run python -m job_helper.main` | Starts the API at `http://127.0.0.1:8000`. Its documentation page is `/docs`. Stop it with Ctrl+C. |
 
-The person runs both, because they use the real database. An agent that needs to try them uses a temporary database.
+To make a backup, or to restore it into an empty database:
+
+```bash
+$(brew --prefix postgresql@16)/bin/pg_dump --format=custom --file=job_helper.dump job_helper
+$(brew --prefix postgresql@16)/bin/pg_restore --dbname=job_helper job_helper.dump
+```
+
+The backup holds the whole CV. Keep it out of the repository and delete it when it is no longer needed.
+
+The person runs these commands, because they use the real database. An agent that needs to try them uses a temporary database.
 
 ## Ejecutar
 

@@ -7,10 +7,11 @@ import warnings
 from collections.abc import Callable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
@@ -30,6 +31,11 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.resumes import list_resumes as list_resumes_use_case
+from job_helper.application.resumes import load_resume as load_resume_use_case
+from job_helper.application.resumes import preview_resume_import as preview_import_use_case
+from job_helper.application.resumes import revise_resume as revise_resume_use_case
+from job_helper.application.resumes import save_resume as save_resume_use_case
 from job_helper.application.tailor_result import TailorResult
 from job_helper.domain.models import OfferState
 from job_helper.infrastructure import ollama_provider
@@ -42,6 +48,7 @@ from job_helper.infrastructure.config_files import (
 )
 from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.database.connection import PostgresProbe, create_database_engine
+from job_helper.infrastructure.database.resumes import PostgresResumeStore
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
@@ -57,7 +64,7 @@ from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBl
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
-from job_helper.presentation.api.services import ApiServices
+from job_helper.presentation.api.services import ApiServices, ResumeServices
 from job_helper.shared.errors import (
     ConfigNotFoundError,
     DatabaseNotConfiguredError,
@@ -122,7 +129,28 @@ def create_api_services(database_url: str) -> ApiServices:
     engine = create_database_engine(database_url)
     return ApiServices(
         check_health=partial(check_health_use_case.check_health, PostgresProbe(engine)),
+        resumes=_create_resume_services(PostgresResumeStore(engine)),
     )
+
+
+def _create_resume_services(store: PostgresResumeStore) -> ResumeServices:
+    return ResumeServices(
+        preview_import=preview_import_use_case.preview_resume_import,
+        save=partial(
+            save_resume_use_case.save_resume, store, resume_id=uuid4, item_id=_item_id, now=_now
+        ),
+        list=partial(list_resumes_use_case.list_resumes, store),
+        load=partial(load_resume_use_case.load_resume, store),
+        revise=partial(revise_resume_use_case.revise_resume, store, item_id=_item_id, now=_now),
+    )
+
+
+def _item_id(kind: str) -> str:
+    return f"{kind}-{uuid4().hex[:12]}"
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def configure_tracing(environ: MutableMapping[str, str]) -> str | None:

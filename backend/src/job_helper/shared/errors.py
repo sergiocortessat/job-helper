@@ -313,3 +313,79 @@ class DatabaseUnavailableError(JobHelperError):
 
     def __init__(self) -> None:
         super().__init__("The database does not answer. Check that Postgres is running.")
+
+
+class DatabaseRejectedDataError(JobHelperError):
+    """A rule of the database stopped a write that the code had accepted.
+
+    It names the constraint and never the row, because the row holds personal data.
+    """
+
+    kind: ClassVar[str] = "UNEXPECTED"
+    code: ClassVar[str] = "DATABASE_REJECTED_DATA"
+
+    def __init__(self, constraint: str | None) -> None:
+        self.constraint = constraint
+        super().__init__(
+            "The database rejected the data.",
+            [ErrorDetail(field=constraint, message="this rule was not met")],
+        )
+
+
+class InvalidResumeFileError(JobHelperError):
+    """The file to import is not a CV in the expected format."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "INVALID_RESUME_FILE"
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            f"The file could not be read as a CV: {reason}",
+            [ErrorDetail(field="file", message=reason)],
+        )
+
+
+class InvalidResumeError(JobHelperError):
+    """The CV has empty texts, or ids that are repeated or unknown."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "INVALID_RESUME"
+
+    def __init__(self, details: list[ErrorDetail]) -> None:
+        super().__init__("The CV is not valid.", details)
+
+
+class ResumeNotFoundError(JobHelperError):
+    """There is no saved CV with that id."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "RESUME_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("There is no saved CV with that id.")
+
+
+class ResumeNameTakenError(JobHelperError):
+    """Another saved CV has the same name."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "RESUME_NAME_TAKEN"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Another CV already has that name.",
+            [ErrorDetail(field="name", message="choose a different name")],
+        )
+
+
+class ResumeChangedError(JobHelperError):
+    """The CV was edited after the version this edit started from."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "RESUME_CHANGED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The CV changed since you opened it. Read it again and repeat your edit.",
+            [ErrorDetail(field="version", message="it is not the current version")],
+        )

@@ -120,7 +120,12 @@ def test_contracts_configured():
     assert {"*.bootstrap", "*.main"} <= set(database["source_modules"])
 
     api = contract_forbidding("fastapi")
-    assert set(api["forbidden_modules"]) == {"fastapi", "starlette", "uvicorn"}
+    assert set(api["forbidden_modules"]) == {
+        "fastapi",
+        "fastapi_offline",
+        "starlette",
+        "uvicorn",
+    }
     assert {"*.presentation", "*.infrastructure"} <= set(api["source_modules"])
     assert not {"*.bootstrap", "*.main"} & set(api["source_modules"])
 

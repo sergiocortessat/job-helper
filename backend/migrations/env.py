@@ -5,6 +5,7 @@ from pathlib import Path
 from alembic import context
 from sqlalchemy import Connection
 
+# bootstrap also imports every table, so Alembic can compare them with the database.
 from job_helper.bootstrap import load_database_url
 from job_helper.infrastructure.database.base import Base
 from job_helper.infrastructure.database.connection import create_database_engine

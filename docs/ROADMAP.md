@@ -14,7 +14,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | --- | --- |
 | 0. Documents | Done |
 | 0b. Backend folder | Done |
-| 1a. API for my data | In progress: database and API base |
+| 1a. API for my data | In progress: the CV |
 | Pause: frontend rules | Pending |
 | 1b. Web app for my data | Pending |
 | 2. Search without AI | Pending |
