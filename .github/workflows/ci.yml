@@ -11,7 +11,7 @@ jobs:
     # Temporary database, only reachable from this job: it needs no password.
     services:
       postgres:
-        image: postgres:16.14
+        image: postgres:17.12
         env:
           POSTGRES_DB: job_helper_test
           POSTGRES_HOST_AUTH_METHOD: trust

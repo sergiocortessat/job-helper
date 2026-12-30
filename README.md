@@ -72,7 +72,7 @@ cp .env.example .env
 | `LANGSMITH_AGENT_ENVIRONMENT` | `local` | Environment of that agent in LangSmith. |
 | `DATABASE_URL` | `postgresql://localhost/job_helper` | Postgres database of the v2 API. The daily search does not use it. |
 
-The v2 API needs Postgres 16. Its setup is in [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2).
+The v2 API needs Postgres 17. Its setup is in [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2).
 
 If `MODEL_PROVIDER` or an Ollama or Chrome variable is missing from `.env`, the example value is used. A variable already set in the process environment takes priority over the one in `.env`. `.env` is not in git. The repository root can have another `.env`, used only by the delivery workflow for its own variables.
 

@@ -36,7 +36,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Location | Europe is the starting value. Countries can be chosen and filtered, and the search is never limited to one or two. |
 | Models | Three tiers: light, standard and strong. Claude by default, Ollama as a secondary option in `.env`, and room for more providers. |
 | Spending | No money cap; the cost is shown. Each search has editable limits: 100 extractions and 50 scores. |
-| Database | Local Postgres 16. Neon when the app is hosted. No Docker for development. |
+| Database | Local Postgres 17. Neon when the app is hosted: create the Neon project with Postgres 17, because Neon uses 18 by default. 17 is also available on Supabase. No Docker for development. |
 | CV | Imported once from the current `.md` format, or typed in. The file only fills the form and is not kept; the reviewed fields are saved. Importing PDF and Word comes later. |
 | LinkedIn | Secondary, after the CV, with its own button and only on the local machine. |
 | Semantic memory | Removed, with Mem0 and Qdrant. |
@@ -171,7 +171,7 @@ The frontend has its own map in `docs/ARCHITECTURE.md`, written in the pause bef
 
 - The connection lives only in `DATABASE_URL`: moving to Docker or Neon does not change the code.
 - Tables are created and changed only with migrations (`backend/migrations/`), never by hand.
-- The same major version, Postgres 16, is used everywhere.
+- The same major version, Postgres 17, is used everywhere.
 - Rules that protect the data are also constraints in the database, such as one row per source and external id. Each constraint has a test that checks Postgres rejects bad data.
 - Development uses the `job_helper` database and tests use `job_helper_test`.
 
