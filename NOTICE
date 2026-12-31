@@ -36,6 +36,7 @@ The web app, in `frontend/`, uses these direct dependencies. The licences are th
 | @tanstack/react-query | MIT |
 | class-variance-authority | Apache-2.0 |
 | cn | MIT |
+| lucide-react | ISC |
 | next | MIT |
 | next-intl | MIT |
 | react | MIT |
@@ -44,6 +45,15 @@ The web app, in `frontend/`, uses these direct dependencies. The licences are th
 | tw-animate-css | MIT |
 
 Its development dependencies: @axe-core/playwright (MPL-2.0), @biomejs/biome (MIT OR Apache-2.0), @hey-api/openapi-ts (MIT), @playwright/test (Apache-2.0), @tailwindcss/turbopack (MIT), @testing-library/dom (MIT), @testing-library/jest-dom (MIT), @testing-library/react (MIT), @testing-library/user-event (MIT), @types/node (MIT), @types/react (MIT), @types/react-dom (MIT), dependency-cruiser (MIT), jsdom (MIT), tailwindcss (MIT), typescript (Apache-2.0), vitest (MIT).
+
+lucide-react is Copyright (c) 2026 Lucide Icons and Contributors. Its licence file also gives the MIT licence, Copyright (c) 2013-present Cole Bemis, for the icons taken from Feather.
+
+The web app uses two fonts under the SIL Open Font License 1.1. They are not in this repository: building the web app downloads them from Google Fonts. The copyright lines are those of the `OFL.txt` files in the [google/fonts](https://github.com/google/fonts/tree/main/ofl) repository.
+
+| Font | Copyright |
+| --- | --- |
+| Inter | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) |
+| Space Grotesk | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |
 
 Las dependencias de estas dependencias (transitivas) siguen sus propias licencias y no se listan aquí.
 

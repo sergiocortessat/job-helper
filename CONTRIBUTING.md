@@ -29,7 +29,7 @@ The details, and how to fix the format and the imports, are in [docs/COMMANDS.md
 
 ## Qué esperamos en un cambio
 
-- One test for each new rule, and for the error code it raises. The backend tests open no browser and use no network. The end-to-end tests of the web app open a browser and use only this machine.
+- One test for each new rule, and for the error code it raises. The backend tests open no browser and use no network. The end-to-end tests of the web app open a browser that calls only this machine. Building the web app for them downloads its fonts.
 - Las capas y sus fronteras de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) se respetan; `make boundaries` lo comprueba.
 - Documentación actualizada si el cambio mueve un comando, un contrato o un fichero que ya describe `docs/`.
 - Ningún secreto, dato personal ni perfil real en el código, los tests, los ejemplos o los mensajes.

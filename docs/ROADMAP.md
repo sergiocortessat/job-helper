@@ -16,7 +16,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 0b. Backend folder | Done |
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
-| 1b. Web app for my data | In progress: task 1 of [4](#tasks-of-delivery-1b) in review |
+| 1b. Web app for my data | In progress: task 1 of [4](#tasks-of-delivery-1b) done, task 2 in review |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
@@ -330,8 +330,8 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 
 ### Tasks of delivery 1b
 
-1. **Project and tools.** The Next.js project, the generated client, the checks, CI, `make dev`, and a page that says whether the API answers.
-2. **Look and first page.** Colours, fonts, header, phone menu, light and dark, and the list of saved CVs.
+1. **Project and tools.** The Next.js project, the generated client, the checks, CI, `make dev`, and a page that says whether the API answers. Done.
+2. **Look and first page.** Colours, fonts, header, phone menu, light and dark, and the list of saved CVs. In review.
 3. **CVs.** Import the `.md` file, review, edit and save.
 4. **Profiles.** List, create and edit.
 

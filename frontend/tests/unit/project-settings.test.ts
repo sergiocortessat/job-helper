@@ -49,12 +49,12 @@ describe("web app settings", () => {
     expect(routeHandlers).toEqual([]);
   });
 
-  it("loads no font from next/font", () => {
-    const offenders = sourceFiles(sourceFolders).filter((path) =>
+  it("loads fonts only in the root layout", () => {
+    const fontLoaders = sourceFiles(sourceFolders).filter((path) =>
       readFileSync(path, "utf8").includes("next/font"),
     );
 
-    expect(offenders).toEqual([]);
+    expect(fontLoaders).toEqual([join(root, "app/[locale]/layout.tsx")]);
   });
 
   it("type checks in strict mode", () => {

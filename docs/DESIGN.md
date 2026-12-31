@@ -1,14 +1,14 @@
 # Design
 
-How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app exists, but it does not have this look yet: the colours, fonts, header and pages arrive during delivery 1b of the [roadmap](ROADMAP.md#deliveries). Sizes are in px.
+How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app has these colours and fonts, the header, the menu and the CVs page. The other pages arrive with the [deliveries](ROADMAP.md#deliveries). Sizes are in px.
 
 ## What was drawn and checked
 
 - **Drawings:** [the canvas](https://claude.ai/artifact/B68P8jGHt6iy8US6ruCWMp), page "Combined", version 1. Only its owner can open it; this document is enough without it.
 - **Drawn, in light:** Jobs on desktop and on the phone, an open offer on the phone, and Profiles on desktop. All data in the drawings is fictional.
-- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone.
-- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures.
-- **Not tested yet:** keyboard, zoom, reflow and screen readers. They are to be tested in the real app, page by page. Check every screen in dark when it is built.
+- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs page](#cvs) was approved from pictures on 2026-12-31, and the canvas has no drawing of it.
+- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs and "Page not found" pages, and test the keyboard, reflow at 320 and dark on the CVs page.
+- **Not tested yet:** a screen reader, zoom, Safari, Firefox and a real phone. Test each new page in the real app, and check it in dark.
 
 ## Colours
 
@@ -29,16 +29,19 @@ Each colour has a role. The values are CSS variables in one file, `frontend/app/
 | Match: highlight, strong score, reason number | `#ffe45c` / `#15151a` | `#ffe45c` / `#15151a` |
 | Main action and selected option, below the header | `#15151a` / `#ffffff` | `#f6f5f0` / `#15151a` |
 | Warning, and what is missing | `#8f3a00` | `#f6b777` |
+| Error | `#b3261e` | `#ffb4ab` |
 | Row hover | `#e8e8e2` | `#2e2e37` |
 | Chip (a typed value) | `#efefeb` | `#2e2e37` |
 
 - Below the header, yellow means only "this matches you". For that reason a selected option, which is a ticked choice in a form such as Remote, is black in light and off-white in dark.
-- The header is yellow in light and not in dark.
+- An error always has text, not only the error colour.
+- Light or dark follows the system setting. There is no switch.
+- The header is yellow in light and not in dark. In dark, a divider line separates it from the page.
 - A control in the header, such as the Profile selector, has the surface colour as its background and the header's control border.
 
 ## Type
 
-Free fonts, loaded with `next/font`.
+Free fonts, loaded with `next/font`: it downloads them when the web app is built, and the web app serves the files itself. Source Serif 4 is not loaded until there is offer text to show.
 
 | Font | Weight | Used for |
 | --- | --- | --- |
@@ -75,12 +78,16 @@ Nothing is smaller than 13. Form fields are at least 16, because iOS zooms in be
 
 ## Header and menu
 
-The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a page title that says something. The menu shows only the pages that exist. On the phone it goes to the bottom, with an icon and a label.
+The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a page title that says something. The menu shows only the pages that exist and marks the current one. "Page not found" and "Something went wrong" have the same header.
+
+- **Desktop, from 1024:** the menu is in the header, and the current page is a fully round tab.
+- **Phone, below 1024:** the menu is fixed at the bottom, on the surface colour with a divider on top, with an icon and a label. It stays clear of the safe area of the phone and hides no content or focused element.
 
 | Page | Title | Also in the header | Main action |
 | --- | --- | --- | --- |
 | Jobs | A sentence with the result: "6 new offers, 2 of them strong" | The Profile selector, and tabs with counts (New, Saved, Applied, Interview, All) | Search now, in the header |
 | Profiles | A sentence that sums up the search: "Backend and Python developer roles, remote or hybrid, anywhere in Europe" | One tab per profile, and "New profile" | Save profile, in the bar at the bottom |
+| CVs | The number of saved CVs: "2 saved CVs" | Nothing | None; "Try again" after an error |
 
 On Jobs there is one main action in the header and one in the open offer: Search now and Save.
 
@@ -110,6 +117,20 @@ On Jobs there is one main action in the header and one in the open offer: Search
 ## Profiles
 
 One surface, with sections divided by lines. It has two columns on desktop. On the phone the sections collapse, and a closed one shows a summary line. With unsaved changes, a bar at the bottom says "You have unsaved changes" and has Discard and Save profile.
+
+## CVs
+
+One surface with the saved CVs, in the order of their names, separated by thin lines. A row has the name and the date of its last change ("Updated 30 December 2026"), in the time zone of the browser. The date is on the right on desktop and under the name on the phone. Rows are not links.
+
+The title is "No saved CVs yet" when there are none, and "Your CVs" while loading and after an error.
+
+| State | Inside the surface |
+| --- | --- |
+| Loading | "Loading your CVs…" and two grey bars that do not move |
+| Empty | "There is nothing here yet" and "The CVs you save appear in this list.", with no button |
+| Error | A heading in the error colour, a text and "Try again". The API does not answer (also after 10 seconds with no answer), the database does not answer, or another error |
+
+A screen reader is told the loading, result, empty and error texts. "Try again" keeps the focus while it runs, and after it works the focus moves to the page title.
 
 ## Every page
 
@@ -142,5 +163,4 @@ The level is WCAG 2.2 AA.
 | --- | --- |
 | Score limits of Strong, Good and Fair; they come from the backend | Delivery 3 |
 | The status behind "Not for me" | Before delivery 2 |
-| Error colour, under the contrast rules of [Accessibility](#accessibility) | Delivery 1b |
-| CVs and Settings screens | Not set |
+| The Settings screen, and the screens to import and edit a CV | Not set |

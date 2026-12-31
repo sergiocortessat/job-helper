@@ -249,12 +249,12 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | --- | --- |
 | `app/[locale]/` | The root layout and thin pages that only put sections together |
 | `features/<name>/` | One feature, self-contained |
-| `app/globals.css` | The colour variables. They still have the starting values of shadcn/ui; the ones of [DESIGN.md](DESIGN.md#colours) replace them during delivery 1b |
+| `app/globals.css` | The colour, text size and radius variables of [DESIGN.md](DESIGN.md#colours), light and dark. Colours are written only here |
 | `components/ui/` | shadcn/ui components |
-| `components/layout/` | The header, the menus and the page frame |
+| `components/layout/` | The page frame, with its header and title, and the main menu |
 | `components/shared/` | App components used by two or more features |
 | `hooks/`, `providers/` | Shared hooks and providers |
-| `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API |
+| `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API and a 10-second limit; and `errors.ts`, which tells what went wrong in a call |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/utils.ts` | Helpers |
 | `locales/` | The visible texts |
