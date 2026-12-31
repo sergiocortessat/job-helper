@@ -1,0 +1,26 @@
+{
+  "Metadata": {
+    "title": "job-helper",
+    "description": "Find job offers that match your profile"
+  },
+  "HomePage": {
+    "title": "job-helper"
+  },
+  "NotFoundPage": {
+    "title": "Page not found",
+    "home": "Go to the home page"
+  },
+  "ErrorPage": {
+    "title": "Something went wrong",
+    "retry": "Try again"
+  },
+  "Health": {
+    "title": "Connection",
+    "loading": "Checking the connection…",
+    "working": "The API and its database answer.",
+    "databaseDown": "The API answers, but the database does not.",
+    "apiDown": "The API does not answer.",
+    "unknownError": "The API answered with an unexpected error.",
+    "checkAgain": "Check again"
+  }
+}

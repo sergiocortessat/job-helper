@@ -2,7 +2,7 @@
 
 A daily shortlist of LinkedIn offers, local and free by default. It reads the offers from your Google Chrome through CDP, discards the ones that do not meet your criteria, scores the rest against your profile with an Ollama model on your machine (or with [Claude](#use-claude-optional), if you turn it on), and saves the day's top in a markdown file. You run it from the notebooks in `notebooks/` or from the terminal with the `job-helper` command.
 
-The next version, with an API and a web app, is planned in [`docs/ROADMAP.md`](docs/ROADMAP.md). This page describes the current tool, whose output is in Spanish.
+The next version, with an API and a web app, is being built: see [`docs/ROADMAP.md`](docs/ROADMAP.md) for the plan and [Web app](#web-app-next-version) to start what exists today. The rest of this page describes the current tool, whose output is in Spanish.
 
 ## Requirements
 
@@ -11,11 +11,25 @@ The next version, with an API and a web app, is planned in [`docs/ROADMAP.md`](d
 - Google Chrome installed. The project uses your Chrome, not Playwright's Chromium.
 - Only to use Claude: a Claude API key, which is pay per use. Ollama is still needed for the semantic memory.
 
-The application does not need Node.
+The current tool does not need Node. The [web app](#web-app-next-version) does.
+
+## Web app (next version)
+
+Today it has one page, which says whether the API and its database answer. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
+
+```bash
+make install
+```
+
+```bash
+make dev
+```
+
+Open `http://localhost:3100`. Ctrl+C stops the API and the web app. `make install` also downloads the Chromium that the tests of the web app use; the current tool still uses your own Chrome.
 
 ## Getting started
 
-All the Python code is in `backend/`. Run every command on this page from that folder; the paths also start there.
+All the Python code is in `backend/`. Run every command from here to the end of this page from that folder; the paths also start there.
 
 ```bash
 cd backend

@@ -2,7 +2,9 @@
 
 Estas rutas son la única referencia válida para ubicar archivos. La plantilla se adapta al proyecto, nunca al revés.
 
-Todo lo de Python está en `backend/`, y las rutas de este documento parten de esa carpeta, salvo `docs/` y `.github/`, que están en la raíz del repositorio. La estructura de la próxima versión está en [ROADMAP.md](ROADMAP.md#repository-layout).
+All the Python code is in `backend/`, and the paths in this document start there, except `docs/`, `.github/`, `Makefile` and `scripts/dev.mjs`, which are in the root of the repository. The structure of the next version is in [ROADMAP.md](ROADMAP.md#repository-layout).
+
+`Makefile` holds the commands for both parts, and `scripts/dev.mjs` is what `make dev` runs: it starts the API and the web app, and stops both when either one ends.
 
 The web app has its own map, with paths from `frontend/`: see [Frontend](#frontend).
 
@@ -43,11 +45,11 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | --- | --- |
 | `main.py` | Builds the API and serves it on `127.0.0.1:8000`. With `--write-openapi` it writes the contract file instead. Outside the layers, like `cli.py`. |
 | `openapi.json` | The contract of the API. Only that command writes it, and `tests/test_openapi_file.py` fails when it differs from the application. |
-| `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. |
+| `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. The checks run in this order: host name, origin, CORS. |
 | `presentation/api/services.py` | `ApiServices`: the use cases a route can call. `bootstrap.create_api_services` fills it. |
 | `presentation/api/routes/`, `presentation/api/schemas/` | One file per topic: the routes, and the shapes of requests and responses. `schemas/text.py` has the free text type that the CV and the search profiles share. |
 | `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
-| `presentation/api/origin_guard.py` | Rejects browser requests that come from another website. |
+| `presentation/api/origin_guard.py` | Rejects browser requests that do not come from the API's own address or the web app's. |
 | `application/check_health.py` | Use case of the health route, through the `DatabaseProbe` port. |
 | `application/resumes/` | Use cases of the CV: preview an import, save, list, load and revise. `resume_content.py` has the shapes they receive and return. |
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
@@ -179,7 +181,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
 | `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version. |
 
-The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent.
+The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent. The web app can read every error answered to its own address, `INTERNAL_ERROR` included.
 
 Qué hacer ante cada código está en [USAGE.md](USAGE.md#errores).
 
@@ -190,10 +192,10 @@ Una sola forma en todo el paquete (R-ERR-05).
 
 ## Verificación de fronteras
 
-- Herramienta: import-linter, como dependencia de desarrollo en `pyproject.toml`, con los contratos en la sección `[tool.importlinter]`.
-- Comando: `uv --directory backend run lint-imports`
+- Tools: import-linter for the backend, with its contracts in `[tool.importlinter]` of `pyproject.toml`, and `dependency-cruiser` for the web app, with its rules in `frontend/.dependency-cruiser.cjs`.
+- Comando: `make boundaries`
 
-Contratos:
+The rules of the web app are in [Imports](#imports). The contracts of the backend:
 
 1. **Capas** (`layers`): `presentation | infrastructure` > `application` > `domain` > `shared`. Presentación e infraestructura son independientes entre sí.
 2. **Librerías externas** (`forbidden`): `playwright`, `anthropic`, `langchain`, `langchain_anthropic`, `langchain_core`, `langchain_ollama`, `langgraph`, `mem0` y `qdrant_client` no se importan desde `domain`, `application`, `presentation` ni `shared`. `bootstrap.py` queda fuera de la prohibición.
@@ -233,11 +235,11 @@ R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»).
 
 ## Frontend
 
-The map of the web app. Paths in this section start at `frontend/`, and there is no `src/`. `frontend/` does not exist yet: it arrives in delivery 1b, together with the generated client and `dependency-cruiser`. How it looks is in [DESIGN.md](DESIGN.md), and its code rules are in [STYLE.md](STYLE.md#typescript).
+The map of the web app. Paths in this section start at `frontend/`, and there is no `src/`. How it looks is in [DESIGN.md](DESIGN.md), and its code rules are in [STYLE.md](STYLE.md#typescript).
 
 ### Presentation only
 
-The web app shows data and collects input. It has no business rules and no `domain/` or `infrastructure/` folders, and it reaches the backend only through the client generated from `backend/openapi.json`.
+The web app shows data and collects input. It has no business rules and no `domain/` or `infrastructure/` folders, and it reaches the backend only through the client generated from `backend/openapi.json`. The browser calls the API directly: the web app never forwards a request to it ([security.md](security.md), T-06).
 
 The four layers of the backend do not apply here. The rules, the use cases and the data stores are all in the backend, so the same layers in the web app would be empty or would repeat those rules. All of the web app is the presentation of that system.
 
@@ -247,12 +249,12 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | --- | --- |
 | `app/[locale]/` | The root layout and thin pages that only put sections together |
 | `features/<name>/` | One feature, self-contained |
-| `app/globals.css` | The colour variables of [DESIGN.md](DESIGN.md#colours) |
+| `app/globals.css` | The colour variables. They still have the starting values of shadcn/ui; the ones of [DESIGN.md](DESIGN.md#colours) replace them during delivery 1b |
 | `components/ui/` | shadcn/ui components |
 | `components/layout/` | The header, the menus and the page frame |
 | `components/shared/` | App components used by two or more features |
 | `hooks/`, `providers/` | Shared hooks and providers |
-| `lib/api/` | The generated client |
+| `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/utils.ts` | Helpers |
 | `locales/` | The visible texts |
@@ -289,8 +291,9 @@ app  ->  features  ->  components, hooks, providers, lib
 - `app` imports a feature only through its `index.ts`.
 - Nothing imports backwards.
 - A feature does not import another feature. Code that both need moves to `components/shared/`, `hooks/` or `lib/`.
+- No import goes in a circle, points to a file that does not exist, or leaves `frontend/`.
 
-`dependency-cruiser` will check these rules in CI from delivery 1b. Its command is added here then.
+`dependency-cruiser` checks these rules, also in CI. The command is in [Verificación de fronteras](#verificación-de-fronteras).
 
 ### State and forms
 

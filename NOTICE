@@ -28,6 +28,23 @@ job-helper usa las siguientes dependencias directas. Cada una conserva su propia
 
 Dependencias de desarrollo: import-linter (BSD-2-Clause), jupyter (BSD), pytest (MIT) y ruff (MIT).
 
+The web app, in `frontend/`, uses these direct dependencies. The licences are the ones declared in the packages that `frontend/pnpm-lock.yaml` pins.
+
+| Package | Declared licence |
+| --- | --- |
+| @base-ui/react | MIT |
+| @tanstack/react-query | MIT |
+| class-variance-authority | Apache-2.0 |
+| cn | MIT |
+| next | MIT |
+| next-intl | MIT |
+| react | MIT |
+| react-dom | MIT |
+| shadcn | MIT |
+| tw-animate-css | MIT |
+
+Its development dependencies: @axe-core/playwright (MPL-2.0), @biomejs/biome (MIT OR Apache-2.0), @hey-api/openapi-ts (MIT), @playwright/test (Apache-2.0), @tailwindcss/turbopack (MIT), @testing-library/dom (MIT), @testing-library/jest-dom (MIT), @testing-library/react (MIT), @testing-library/user-event (MIT), @types/node (MIT), @types/react (MIT), @types/react-dom (MIT), dependency-cruiser (MIT), jsdom (MIT), tailwindcss (MIT), typescript (Apache-2.0), vitest (MIT).
+
 Las dependencias de estas dependencias (transitivas) siguen sus propias licencias y no se listan aquí.
 
 ## Modelos y servicios externos

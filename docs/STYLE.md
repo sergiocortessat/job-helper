@@ -29,7 +29,7 @@ The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says 
 
 ## TypeScript
 
-For the web app, with paths from `frontend/`. It arrives in delivery 1b, with these tools.
+For the web app, with paths from `frontend/`.
 
 - Files in kebab-case.
 - TypeScript in strict mode.

@@ -1,6 +1,7 @@
 """Translate errors to HTTP. No response repeats the data that was sent."""
 
 from collections.abc import Iterable
+from functools import partial
 from http import HTTPStatus
 
 from fastapi import FastAPI, Request
@@ -27,12 +28,12 @@ def error_response(
     return JSONResponse(status_code=status, content=body.model_dump())
 
 
-def register_error_handlers(app: FastAPI) -> None:
+def register_error_handlers(app: FastAPI, *, web_origins: frozenset[str]) -> None:
     """Connect each kind of failure with its response."""
     app.add_exception_handler(JobHelperError, _job_helper_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(HTTPException, _http_error)
-    app.add_exception_handler(Exception, _internal_error)
+    app.add_exception_handler(Exception, partial(_internal_error, web_origins))
 
 
 def _job_helper_error(_request: Request, error: JobHelperError) -> JSONResponse:
@@ -59,7 +60,16 @@ def _http_error(_request: Request, error: HTTPException) -> JSONResponse:
     return response
 
 
-def _internal_error(_request: Request, _error: Exception) -> JSONResponse:
-    return error_response(
+def _internal_error(
+    web_origins: frozenset[str], request: Request, _error: Exception
+) -> JSONResponse:
+    response = error_response(
         HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Something failed inside the API."
     )
+    # This answer is sent outside the CORS middleware, so the permission is added here.
+    # Without it the browser hides the error code from the web app.
+    origin = request.headers.get("origin")
+    if origin in web_origins:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+    return response

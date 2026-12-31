@@ -15,8 +15,8 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 0. Documents | Done |
 | 0b. Backend folder | Done |
 | 1a. API for my data | Done |
-| Pause: frontend rules | In review |
-| 1b. Web app for my data | Pending |
+| Pause: frontend rules | Done |
+| 1b. Web app for my data | In progress: task 1 of [4](#tasks-of-delivery-1b) in review |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
@@ -46,6 +46,9 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Frontend structure | Presentation only, one folder per feature ([ARCHITECTURE.md](ARCHITECTURE.md#frontend)). |
 | Design | Yellow header, and cards only where needed ([DESIGN.md](DESIGN.md)). |
 | Frontend package manager | pnpm. |
+| Web app and API | The browser calls the API directly, from `http://localhost:3100`. The API accepts that one address. The web app never forwards requests, for the reason in [security.md](security.md) (T-06). |
+| API client | Generated with Hey API. TypeScript stays at 6 until Hey API supports 7. |
+| End-to-end tests | In a real browser, against the real API and their own database, `job_helper_e2e`. |
 
 ## What stays, changes and goes
 
@@ -83,12 +86,13 @@ job-helper/
     openapi.json           the contract the frontend is generated from
     docker-compose.yml     Ollama, optional
     .env  .env.example     backend keys and DATABASE_URL
-  frontend/                everything Next.js, created in delivery 1b
-    .env.local             the API address
+  frontend/                everything Next.js
+    .env.local             the API address, only if it is not the usual one
   docs/                    documents of the whole project
   .github/                 CI for both parts
   AGENTS.md  CLAUDE.md  README.md  CHANGELOG.md  LICENSE ...
-  Makefile                 `make dev` starts both parts
+  Makefile                 `make dev` starts both parts, and each check covers both
+  scripts/                 dev.mjs, which `make dev` runs
   apm.yml  apm.lock.yaml  .delivery-workflow.yml
   .env                     only the workflow's own variables, such as the forge token
 ```
@@ -105,7 +109,7 @@ job-helper/
 - Each part installs, tests and deploys on its own: Render uses `backend/` and Vercel uses `frontend/`.
 - `docs/ARCHITECTURE.md` stays in the root `docs/`, because the skills read it there. It holds one map per part: layers for the backend, structure and import rules for the frontend.
 - APM scripts run from the root, so commands name the folder: `uv --directory backend run pytest`.
-- `make dev`, from the root, starts the API and the web app together. It arrives in delivery 1b.
+- `make dev`, from the root, starts the API and the web app together.
 - `.gitignore` names the exact personal folders (`/backend/config/`, `/backend/data/`), so it cannot hide a source folder with the same name.
 
 ### Backend layers
@@ -154,7 +158,7 @@ Example, saving a profile: `routes/profiles.py` checks the request, `application
 
 The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, import rule, state and forms. Its look and behaviour are in [DESIGN.md](DESIGN.md), and its code rules in [STYLE.md](STYLE.md#typescript).
 
-`dependency-cruiser` will check the frontend's imports in CI from delivery 1b, as `lint-imports` does for the backend.
+`dependency-cruiser` checks the frontend's imports in CI, as `lint-imports` does for the backend.
 
 ### API technologies
 
@@ -176,7 +180,7 @@ The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, imp
 - Tables are created and changed only with migrations (`backend/migrations/`), never by hand.
 - The same major version, Postgres 17, is used everywhere.
 - Rules that protect the data are also constraints in the database, such as one row per source and external id. Each constraint has a test that checks Postgres rejects bad data.
-- Development uses the `job_helper` database and tests use `job_helper_test`.
+- Development uses the `job_helper` database, the backend tests use `job_helper_test` and the end-to-end tests use `job_helper_e2e`.
 
 | Table | What it holds |
 | --- | --- |
@@ -324,6 +328,13 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 
 **Later:** the web app in Spanish, importing PDF or Word CVs, ready-to-copy answers, more providers, InfoJobs and interview preparation.
 
+### Tasks of delivery 1b
+
+1. **Project and tools.** The Next.js project, the generated client, the checks, CI, `make dev`, and a page that says whether the API answers.
+2. **Look and first page.** Colours, fonts, header, phone menu, light and dark, and the list of saved CVs.
+3. **CVs.** Import the `.md` file, review, edit and save.
+4. **Profiles.** List, create and edit.
+
 ### Sessions
 
 - The planning session does delivery 0 and stays open for questions and changes to the plan.
@@ -391,7 +402,7 @@ Paths are relative to `backend/src/job_helper/` unless they start with `backend/
 ## Verification
 
 - **Every task:** the [quality commands](COMMANDS.md#calidad); in `frontend/`, lint, type check, import-rule check, tests and build. CI runs the same with a temporary Postgres.
-- **No network in tests:** each source uses saved responses and each model a fake one. Tests refuse to run against any database other than `job_helper_test`.
+- **No network in tests:** each source uses saved responses and each model a fake one. The backend tests refuse any database other than `job_helper_test`, and the end-to-end tests any other than `job_helper_e2e`.
 - **Delivery 0:** the first issue and its pull request have English content, and the workflow scripts read them without errors.
 - **Delivery 0b:** the same tests pass before and after the move, and the pull request shows renames, not new files.
 - **Delivery 1:** import `backend/templates/master_cv.example.md`, edit it, restart, and check that it is unchanged. A temporary `es.json`, plus `'es'` in `routing.ts`, is enough to see the web app at `/es`.

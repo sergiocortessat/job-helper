@@ -9,6 +9,8 @@
 - Search profiles in the v2 API: save, list, read and edit, each with its job titles, filters, places and saved CV. It needs the new database migration.
 - `backend/openapi.json`, the contract of the v2 API, written by `python -m job_helper.main --write-openapi` and checked by a test.
 - The `/docs` page of the API loads its scripts from this machine.
+- First version of the web app in `frontend/`: one page that says whether the API and its database answer. The API accepts requests from its address, `http://localhost:3100`.
+- `Makefile` in the root: `make dev` starts the API and the web app, and each check covers both. Continuous integration also checks the web app.
 - Flujo del día con shortlist y subcomandos `mark`, `list`, `similar` y `forget`.
 - Subcomando `tailor` para adaptar el CV y la carta a una oferta guardada, con modo de solo carta (`--letter`).
 - Plantillas de ejemplo para los documentos adaptados.

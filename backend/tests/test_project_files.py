@@ -271,3 +271,31 @@ def test_cli_entry_and_rich_dependency():
     ]
     assert len(rich) == 1
     assert re.fullmatch(r"rich\s*>=\s*15\.0\.0(\s*,.*)?", rich[0])
+
+
+FRONTEND_IGNORED_PATHS = [
+    "frontend/node_modules/any-package/index.js",
+    "frontend/.next/cache/x",
+    "frontend/.env.local",
+    "frontend/next-env.d.ts",
+    "frontend/tsconfig.tsbuildinfo",
+    "frontend/playwright-report/index.html",
+    "frontend/test-results/report.json",
+]
+
+FRONTEND_SHARED_PATHS = [
+    "frontend/.env.example",
+    "frontend/package.json",
+    "frontend/pnpm-lock.yaml",
+    "frontend/pnpm-workspace.yaml",
+]
+
+
+@pytest.mark.parametrize("path", FRONTEND_IGNORED_PATHS)
+def test_frontend_build_and_local_files_are_ignored(path):
+    assert is_ignored(str(REPO_ROOT / path))
+
+
+@pytest.mark.parametrize("path", FRONTEND_SHARED_PATHS)
+def test_frontend_config_and_lock_file_are_not_ignored(path):
+    assert not is_ignored(str(REPO_ROOT / path))

@@ -1,14 +1,16 @@
 # Comandos
 
-Los comandos del proyecto se lanzan desde `backend/`, y las rutas de este documento parten de esa carpeta. Desde la raíz del repositorio también valen los de `uv` si se escriben como `uv --directory backend run pytest`; es la forma que usan los agentes. La puesta en marcha paso a paso está en el [README](../README.md).
+The `make` commands run from the root of the repository and cover the backend and the web app. The rest run from `backend/`, and the paths in this document start there. From the root, a `uv` command also works as `uv --directory backend run pytest`. The step-by-step setup is in the [README](../README.md).
 
 ## Entorno
 
 ```bash
-uv sync
+make install
 ```
 
-Crea `.venv` con las dependencias del proyecto y las de desarrollo, e instala el paquete `job_helper`. `uv.lock` fija las versiones.
+Installs both parts, with the versions pinned in `uv.lock` and `frontend/pnpm-lock.yaml`, and downloads the Chromium of the end-to-end tests. It needs uv, Node 24 and pnpm 12. For the backend alone, `uv sync` is enough: it creates `.venv` and installs the `job_helper` package.
+
+Agents may run it.
 
 ## Servicios locales
 
@@ -32,11 +34,12 @@ The API needs Postgres 17. With Homebrew:
 brew services start postgresql@17
 ```
 
-Create the two databases once. `job_helper` holds your data; `job_helper_test` is emptied each time the tests run.
+Create the three databases once. `job_helper` holds your data. `job_helper_test` is emptied each time the backend tests run, and `job_helper_e2e` each time the end-to-end tests of the web app run.
 
 ```bash
 $(brew --prefix postgresql@17)/bin/createdb job_helper
 $(brew --prefix postgresql@17)/bin/createdb job_helper_test
+$(brew --prefix postgresql@17)/bin/createdb job_helper_e2e
 ```
 
 Add this line to `.env`:
@@ -49,6 +52,7 @@ DATABASE_URL=postgresql://localhost/job_helper
 | --- | --- |
 | `uv run alembic upgrade head` | Creates or updates the tables in the `DATABASE_URL` database. Run it after pulling a change that adds a migration. |
 | `uv run python -m job_helper.main` | Starts the API at `http://127.0.0.1:8000`. Its documentation page is `/docs`. Stop it with Ctrl+C. |
+| `make dev`, from the root | Starts that same API and the web app, at `http://localhost:3100`. Ctrl+C stops both. If one of them ends, the other stops too and a message says which one failed. |
 
 To make a backup, or to restore it into an empty database:
 
@@ -85,26 +89,35 @@ El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los 
 
 ## Calidad
 
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-uv run lint-imports
-```
+From the root:
 
-Los cuatro tienen que terminar en verde antes de dar un cambio por bueno. `lint-imports` comprueba las fronteras entre capas que describe [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras). Los tests usan páginas falsas y no abren navegador ni red.
+| Command | Backend | Web app |
+| --- | --- | --- |
+| `make lint` | Ruff | Biome and the TypeScript types |
+| `make format` | Ruff, without rewriting | Biome, without rewriting |
+| `make boundaries` | `lint-imports` | `dependency-cruiser` |
+| `make test` | pytest | Vitest, and Playwright in a real browser |
+
+The four have to pass before a change is good, and agents run them. Each one fails if either part fails. To check one part alone, add `-backend` or `-frontend`, as in `make test-frontend`. The boundaries are described in [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras).
+
+The backend tests use fake pages, and open no browser and no network. The end-to-end tests start their own API on port 8100 and their own web app on port 3101, so `make dev` can stay open. They stop with an error if one of those ports is busy. They empty `job_helper_e2e` and refuse any other database; `E2E_DATABASE_URL` changes its address, not its name.
 
 `pytest` needs Postgres running and the `job_helper_test` database. It empties that database and refuses any other. `TEST_DATABASE_URL` changes its address, not its name; `DATABASE_URL` is never read by the tests.
 
-Para corregir el formato y las importaciones en lugar de solo comprobarlo:
+To fix the format and the imports of the backend instead of only checking them:
 
 ```bash
 uv run ruff format .
 uv run ruff check --fix .
 ```
 
-`ruff check --fix` arregla solo lo que sabe corregir sin riesgo. Al mover imports, lo más habitual es el orden de los imports (I001) o un import que ya no se usa (F401), y esos los resuelve él.
-`ruff format .` reescribe el formato (comillas, saltos de línea, líneas largas). Sin `--check` modifica los ficheros, y con `--check` solo avisa.
+The same for the web app, from the root:
+
+```bash
+pnpm --dir frontend exec biome check --write .
+```
+
+These commands change files. They fix only what is safe to fix, such as quotes, long lines, the order of the imports and imports that are no longer used in the backend. The rest is fixed by hand.
 
 `openapi.json` is the contract of the API. Run this after a change to the routes or to the shapes of requests and responses, and commit the result:
 
@@ -114,6 +127,14 @@ uv run python -m job_helper.main --write-openapi
 
 `pytest`, and so CI, fails while the file differs from the application. The command needs no database and no `.env`, and reads no personal data, so agents may run it.
 
+After `openapi.json` changes, generate the client of the web app again, from the root, and commit the result:
+
+```bash
+make client
+```
+
+`make test` fails while the client is out of date. Agents may run this command too.
+
 ## Integración continua
 
-`.github/workflows/ci.yml`, en la raíz del repositorio, ejecuta en `backend/` los cuatro comandos de calidad en cada push y cada pull request, con `uv sync --locked` en un entorno limpio. It starts a temporary Postgres 17 for the tests.
+`.github/workflows/ci.yml` runs on every push and every pull request, in a clean environment and with the pinned versions. It has two jobs, `checks` for the backend and `frontend` for the web app, with the same checks as the table above. Each one starts its own temporary Postgres 17.
