@@ -1,6 +1,6 @@
 # Style
 
-The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says where each file goes and how business operations are named. The code rules are for Python, and their paths start at `backend/`.
+The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says where each file goes and how business operations are named. [Code](#code) and [Tests](#tests) are for Python, and their paths start at `backend/`. [TypeScript](#typescript) is for the web app.
 
 ## Language
 
@@ -26,6 +26,17 @@ The style rules for code and documents. [ARCHITECTURE.md](ARCHITECTURE.md) says 
 - The tests in `tests/` follow the tree of `src/job_helper/`.
 - They open no browser and use no network: pages and clients are fakes.
 - Every new rule has its test, and so does the error code it raises.
+
+## TypeScript
+
+For the web app, with paths from `frontend/`. It arrives in delivery 1b, with these tools.
+
+- Files in kebab-case.
+- TypeScript in strict mode.
+- Biome for lint and format.
+- pnpm as the package manager.
+- Types of the API come from the generated client and are never written by hand.
+- No visible text in components: it lives in `locales/en.json`.
 
 ## Documentation
 

@@ -14,6 +14,7 @@ Goal, scope and principles: [docs/CONSTITUTION.md](docs/CONSTITUTION.md). The ne
 - [docs/COMMANDS.md](docs/COMMANDS.md): environment, run and quality commands.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, boundaries, errors and operation names.
 - [docs/STYLE.md](docs/STYLE.md): language, code, tests and documents.
+- [docs/DESIGN.md](docs/DESIGN.md): how the web app looks and behaves. Read it before changing anything visible.
 
 ## Comandos
 
