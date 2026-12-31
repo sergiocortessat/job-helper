@@ -389,6 +389,15 @@ dependencies:
   - .agents/skills/stop-phoenix/LICENSE
   - .agents/skills/stop-phoenix/SKILL.md
   - .agents/skills/stop-phoenix/scripts/stop-phoenix.mjs
+  - .claude/agents/code-developer.md
+  - .claude/agents/code-tester.md
+  - .claude/agents/concept-developer.md
+  - .claude/agents/concept-tester.md
+  - .claude/agents/legal-advisor.md
+  - .claude/agents/pr-judge.md
+  - .claude/agents/pr-reviewer.md
+  - .claude/agents/pr-second-reviewer.md
+  - .claude/agents/repo-reader.md
   - .claude/skills/assign-author
   - .claude/skills/assign-author/LICENSE
   - .claude/skills/assign-author/SKILL.md
@@ -421,6 +430,7 @@ dependencies:
   - .claude/skills/configure-models
   - .claude/skills/configure-models/LICENSE
   - .claude/skills/configure-models/SKILL.md
+  - .claude/skills/configure-models/assets/agent-profiles.json
   - .claude/skills/configure-models/scripts/configure-models.mjs
   - .claude/skills/configure-models/scripts/detect-active-tool.mjs
   - .claude/skills/configure-models/scripts/post-apm-apply.mjs
@@ -460,7 +470,9 @@ dependencies:
   - .claude/skills/data-protection-guideline/assets/rgpd/articulo-8.md
   - .claude/skills/data-protection-guideline/assets/rgpd/articulo-9.md
   - .claude/skills/data-protection-guideline/assets/sources.json
+  - .claude/skills/delivery-workflow
   - .claude/skills/delivery-workflow/LICENSE
+  - .claude/skills/delivery-workflow/SKILL.md
   - .claude/skills/delivery-workflow/references/checks.md
   - .claude/skills/delivery-workflow/references/flows.md
   - .claude/skills/delivery-workflow/references/gates.md
@@ -762,6 +774,24 @@ dependencies:
   - .claude/skills/stop-phoenix/LICENSE
   - .claude/skills/stop-phoenix/SKILL.md
   - .claude/skills/stop-phoenix/scripts/stop-phoenix.mjs
+  - .cursor/agents/code-developer.md
+  - .cursor/agents/code-tester.md
+  - .cursor/agents/concept-developer.md
+  - .cursor/agents/concept-tester.md
+  - .cursor/agents/legal-advisor.md
+  - .cursor/agents/pr-judge.md
+  - .cursor/agents/pr-reviewer.md
+  - .cursor/agents/pr-second-reviewer.md
+  - .cursor/agents/repo-reader.md
+  - .opencode/agents/code-developer.md
+  - .opencode/agents/code-tester.md
+  - .opencode/agents/concept-developer.md
+  - .opencode/agents/concept-tester.md
+  - .opencode/agents/legal-advisor.md
+  - .opencode/agents/pr-judge.md
+  - .opencode/agents/pr-reviewer.md
+  - .opencode/agents/pr-second-reviewer.md
+  - .opencode/agents/repo-reader.md
   deployed_file_hashes:
     .agents/skills/assign-author/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/assign-author/SKILL.md: sha256:b4edb96436e34516c5fe14cb1328ae6a0d2ced54c81466de7c235d050c643bb7
@@ -1095,6 +1125,15 @@ dependencies:
     .agents/skills/stop-phoenix/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/stop-phoenix/SKILL.md: sha256:af426b585a7f083370fa0e452ed388be235dcf9f3d376c4f66fe5df7a41875ac
     .agents/skills/stop-phoenix/scripts/stop-phoenix.mjs: sha256:61a407e935634d32296bb47a2e3aa1e8e1eac59dcb85ca761b1edad9ef41f788
+    .claude/agents/code-developer.md: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+    .claude/agents/code-tester.md: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+    .claude/agents/concept-developer.md: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+    .claude/agents/concept-tester.md: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+    .claude/agents/legal-advisor.md: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+    .claude/agents/pr-judge.md: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+    .claude/agents/pr-reviewer.md: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+    .claude/agents/pr-second-reviewer.md: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+    .claude/agents/repo-reader.md: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
     .claude/skills/assign-author/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/assign-author/SKILL.md: sha256:b4edb96436e34516c5fe14cb1328ae6a0d2ced54c81466de7c235d050c643bb7
     .claude/skills/assign-author/scripts/gh.sh: sha256:52678dd36d3c0fca6c58177147d0c98bdc0e2d6cae6534195918d5f32a665e41
@@ -1121,6 +1160,7 @@ dependencies:
     .claude/skills/commit-changes/scripts/install-git-hooks.sh: sha256:b5865076e6ec42bae3b5e96388d0adb5a4180eee2b2eb047b0ab8007c456b038
     .claude/skills/configure-models/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/configure-models/SKILL.md: sha256:37d91583cd109c6f30a7e4aef32d5cdbfaef7af1e6a891fb0567eb5923f5c62f
+    .claude/skills/configure-models/assets/agent-profiles.json: sha256:0db214e211a38a0cdcc27ac6e97710a49ade18a4508f83ccc8dffd8692aac24d
     .claude/skills/configure-models/scripts/configure-models.mjs: sha256:dd8403f3897135f9e10323c39c58c1e42532a0138cb5c261983975e7ff6ebfd9
     .claude/skills/configure-models/scripts/detect-active-tool.mjs: sha256:eba0aa861786a9832c563a0da883f9c222ece9bccc2b4e2878a55e7fba1ce3ff
     .claude/skills/configure-models/scripts/post-apm-apply.mjs: sha256:3434b2005e6c234dd59eba9020a4d1248f139092d5703d2492dd665d5b5cf7d2
@@ -1160,6 +1200,7 @@ dependencies:
     .claude/skills/data-protection-guideline/assets/rgpd/articulo-9.md: sha256:7319856caa4c7c44bb7d05a87ca9ad61a3ce2f67d1336a10cc9366535af44bcf
     .claude/skills/data-protection-guideline/assets/sources.json: sha256:81e2e32189db9193b793c21456202155fb8990812c2886f798478f467b43341d
     .claude/skills/delivery-workflow/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .claude/skills/delivery-workflow/SKILL.md: sha256:5713e33484d463d2d465e72ee534bba5d0a4654c8e891652f766aa740e963ec3
     .claude/skills/delivery-workflow/references/checks.md: sha256:b21ea0d5af6cd153db56b99b57b2c104c8ce3ef8c6431d33fe030a6a1b9002a8
     .claude/skills/delivery-workflow/references/flows.md: sha256:b66507ed8f86e7c99fd629b14a1525179e6d81205ee51d2de46519d2281086fb
     .claude/skills/delivery-workflow/references/gates.md: sha256:c73475ff3ed9a06d99a18795054b6de43a08338dbea4cc6923324ff09dc9f9db
@@ -1425,6 +1466,24 @@ dependencies:
     .claude/skills/stop-phoenix/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/stop-phoenix/SKILL.md: sha256:af426b585a7f083370fa0e452ed388be235dcf9f3d376c4f66fe5df7a41875ac
     .claude/skills/stop-phoenix/scripts/stop-phoenix.mjs: sha256:61a407e935634d32296bb47a2e3aa1e8e1eac59dcb85ca761b1edad9ef41f788
+    .cursor/agents/code-developer.md: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+    .cursor/agents/code-tester.md: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+    .cursor/agents/concept-developer.md: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+    .cursor/agents/concept-tester.md: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+    .cursor/agents/legal-advisor.md: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+    .cursor/agents/pr-judge.md: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+    .cursor/agents/pr-reviewer.md: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+    .cursor/agents/pr-second-reviewer.md: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+    .cursor/agents/repo-reader.md: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
+    .opencode/agents/code-developer.md: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+    .opencode/agents/code-tester.md: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+    .opencode/agents/concept-developer.md: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+    .opencode/agents/concept-tester.md: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+    .opencode/agents/legal-advisor.md: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+    .opencode/agents/pr-judge.md: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+    .opencode/agents/pr-reviewer.md: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+    .opencode/agents/pr-second-reviewer.md: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+    .opencode/agents/repo-reader.md: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
   content_hash: sha256:61e763946ee601f79a4ea1f4ed719848a87ef2e6fd5456a86c20600e80e6b13c
   package_targets:
   - claude
@@ -1433,162 +1492,7 @@ dependencies:
   - opencode
   constraint: 4.8.2
   resolved_tag: v4.8.2
-  resolved_at: '2026-12-31T14:34:22+00:00'
-  carried_licenses:
-  - path: .apm/skills/assign-author/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/assign-reviewers/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/check-status/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/close-issue/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/commit-changes/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/configure-models/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/data-protection-guideline/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/delivery-workflow/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/docker-best-practices/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/docs-review/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/edit-pull-request/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/expand-sandbox/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/github-cache/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/help-me-to-think/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/interview-free/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/interview-with-repo/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/issue-spec/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/launch-push/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/layered-architecture-guideline/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/link-pr-to-issue/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/manage-branch/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/manage-draft/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/manage-empty-commit/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/manage-issue/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/manage-pr/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/pull-changes/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/ready-pull-request/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/repo-map/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/report-feedback/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/review-pr/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/say-it-straight/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-anythingllm/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-auto-configure-models/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-compliance/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-constitution/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-discord-notifications/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-docs-rag/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-phoenix/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-rules-guard/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-sandbox/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-simple-mode/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/setup-sonarqube/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/start-phoenix/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-  - path: .apm/skills/stop-phoenix/LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: venturars/delivery-workflow
-  name: delivery-workflow
-  host: github.com
-  resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
-  resolved_ref: v4.8.1
-  version: 4.8.1
-  package_type: apm_package
-  deployed_files:
-  - .claude/skills/configure-models/assets/agent-profiles.json
-  - .claude/skills/delivery-workflow/SKILL.md
-  deployed_file_hashes:
-    .claude/skills/configure-models/assets/agent-profiles.json: sha256:0db214e211a38a0cdcc27ac6e97710a49ade18a4508f83ccc8dffd8692aac24d
-    .claude/skills/delivery-workflow/SKILL.md: sha256:5713e33484d463d2d465e72ee534bba5d0a4654c8e891652f766aa740e963ec3
-  content_hash: sha256:c91f2641db69d20bbcdd400a21bd389dade9b200dda5dbc9b9ffaa3baeec0c65
-  package_targets:
-  - claude
-  - codex
-  - cursor
-  - opencode
-  constraint: 4.8.1
-  resolved_tag: v4.8.1
-  resolved_at: '2026-12-28T12:21:48+00:00'
+  resolved_at: '2026-12-31T14:35:25+00:00'
   carried_licenses:
   - path: .apm/skills/assign-author/LICENSE
     source: LICENSE
@@ -1938,47 +1842,88 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: venturars/delivery-workflow
-  name: delivery-workflow-rules-guard-claude
-  host: github.com
-  resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
-  resolved_ref: af834f94a7cf425a52a535560c30e560696e271a
-  version: 0.0.0
-  virtual_path: rules-guard-claude
-  is_virtual: true
-  depth: 2
-  resolved_by: venturars/delivery-workflow
-  package_type: apm_package
-  deployed_files:
-  - .claude/hooks/rules-guard-claude/scripts/rules-guard.mjs
-  deployed_file_hashes:
-    .claude/hooks/rules-guard-claude/scripts/rules-guard.mjs: sha256:8db583bb5501caf6fb98d48aacf6e9372d0c8a54fea0085e6a8d625212929ef1
-  content_hash: sha256:6ae8704c86d2e9bdbb18a64d45e14df949c1465f8e66a7f6a7f439b6a8eada0f
-  package_targets:
-  - claude
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-- repo_url: venturars/delivery-workflow
-  name: delivery-workflow-rules-guard-cursor
-  host: github.com
-  resolved_commit: af834f94a7cf425a52a535560c30e560696e271a
-  resolved_ref: af834f94a7cf425a52a535560c30e560696e271a
-  version: 0.0.0
-  virtual_path: rules-guard-cursor
-  is_virtual: true
-  depth: 2
-  resolved_by: venturars/delivery-workflow
-  package_type: apm_package
-  deployed_files:
-  - .cursor/hooks/rules-guard-cursor/scripts/rules-guard-cursor.mjs
-  deployed_file_hashes:
-    .cursor/hooks/rules-guard-cursor/scripts/rules-guard-cursor.mjs: sha256:c1188967d777190bff5db9ba8b62a1710cfbc912b415d7fb0f6838de9cae433e
-  content_hash: sha256:be3bd3eb3b6768f2632406319766e2b7db2f9a66ba1d892917231ce60d21db97
-  package_targets:
-  - cursor
 deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/agents/code-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+- kind: project-relative
+  target: claude
+  value: .claude/agents/code-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+- kind: project-relative
+  target: claude
+  value: .claude/agents/concept-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+- kind: project-relative
+  target: claude
+  value: .claude/agents/concept-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+- kind: project-relative
+  target: claude
+  value: .claude/agents/legal-advisor.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+- kind: project-relative
+  target: claude
+  value: .claude/agents/pr-judge.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+- kind: project-relative
+  target: claude
+  value: .claude/agents/pr-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+- kind: project-relative
+  target: claude
+  value: .claude/agents/pr-second-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+- kind: project-relative
+  target: claude
+  value: .claude/agents/repo-reader.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
 - kind: project-relative
   target: claude
   value: .claude/hooks/rules-guard-claude/package.json
@@ -2013,7 +1958,6 @@ deployments:
   scope: project
   owners:
   - venturars/almanzara/rules-guard-claude
-  - venturars/delivery-workflow/rules-guard-claude
   active_owner: venturars/almanzara/rules-guard-claude
   content_hash: sha256:8db583bb5501caf6fb98d48aacf6e9372d0c8a54fea0085e6a8d625212929ef1
 - kind: project-relative
@@ -2382,8 +2326,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - venturars/delivery-workflow
-  active_owner: venturars/delivery-workflow
+  - venturars/almanzara
+  active_owner: venturars/almanzara
   content_hash: sha256:0db214e211a38a0cdcc27ac6e97710a49ade18a4508f83ccc8dffd8692aac24d
 - kind: project-relative
   target: claude
@@ -2738,6 +2682,15 @@ deployments:
   content_hash: sha256:81e2e32189db9193b793c21456202155fb8990812c2886f798478f467b43341d
 - kind: project-relative
   target: claude
+  value: .claude/skills/delivery-workflow
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: null
+- kind: project-relative
+  target: claude
   value: .claude/skills/delivery-workflow/LICENSE
   runtime: null
   scope: project
@@ -2751,8 +2704,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - venturars/delivery-workflow
-  active_owner: venturars/delivery-workflow
+  - venturars/almanzara
+  active_owner: venturars/almanzara
   content_hash: sha256:5713e33484d463d2d465e72ee534bba5d0a4654c8e891652f766aa740e963ec3
 - kind: project-relative
   target: claude
@@ -8849,6 +8802,87 @@ deployments:
   content_hash: sha256:61a407e935634d32296bb47a2e3aa1e8e1eac59dcb85ca761b1edad9ef41f788
 - kind: project-relative
   target: cursor
+  value: .cursor/agents/code-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/code-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/concept-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/concept-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/legal-advisor.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/pr-judge.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/pr-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/pr-second-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+- kind: project-relative
+  target: cursor
+  value: .cursor/agents/repo-reader.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
+- kind: project-relative
+  target: cursor
   value: .cursor/hooks/rules-guard-cursor/package.json
   runtime: null
   scope: project
@@ -8881,7 +8915,6 @@ deployments:
   scope: project
   owners:
   - venturars/almanzara/rules-guard-cursor
-  - venturars/delivery-workflow/rules-guard-cursor
   active_owner: venturars/almanzara/rules-guard-cursor
   content_hash: sha256:c1188967d777190bff5db9ba8b62a1710cfbc912b415d7fb0f6838de9cae433e
 - kind: project-relative
@@ -9019,6 +9052,87 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:34baa32aa4675af8a673c074924c3f8231ee7e4d03e873bc81509bbcc8681085
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/code-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ec73cc4028f60d8ef2243e43d9eda7ee850977d5ceb0aa321be24b394cb1f68b
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/code-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:beee3fd8ebf5e1661565e27f082ad951b3c8cec1f8723bcfd25cdb1be0b1192f
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/concept-developer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:0d3cd22975858ec1900c2d856d7761749f93d1ef0a939cd663b617d43e777622
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/concept-tester.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:534363d75d6bdaf22a62481cc45d62f751c5ee5c4776382efe8c571adb011f6f
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/legal-advisor.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:de5b1d3b7388186794ff2fa541d9db1513cdd4132185a83f91c8abe205d0535c
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/pr-judge.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:b0fc8a2b726644f16b3f4bf01708d2d8a6f55cbb68b83ecff07bcff917d3cafd
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/pr-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:e6d685d833990303b7ed56240ceebacdac241803ff955c387ad7f1087ab391a1
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/pr-second-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:ab8dcb26710b595d827c2e036b20e727ca616154477625b4b0bc5008020c40d9
+- kind: project-relative
+  target: opencode
+  value: .opencode/agents/repo-reader.md
+  runtime: null
+  scope: project
+  owners:
+  - venturars/almanzara
+  active_owner: venturars/almanzara
+  content_hash: sha256:62c2e4d495ae65c41f5dc657565cf003f672f39ae84e8f76171eb35f796e5b43
 - kind: project-relative
   target: opencode
   value: .opencode/commands/assign-author.md
