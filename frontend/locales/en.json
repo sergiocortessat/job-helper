@@ -3,8 +3,10 @@
     "title": "job-helper",
     "description": "Find job offers that match your profile"
   },
-  "HomePage": {
-    "title": "job-helper"
+  "Header": {
+    "productName": "job-helper",
+    "menuLabel": "Main menu",
+    "cvs": "CVs"
   },
   "NotFoundPage": {
     "title": "Page not found",
@@ -14,13 +16,28 @@
     "title": "Something went wrong",
     "retry": "Try again"
   },
-  "Health": {
-    "title": "Connection",
-    "loading": "Checking the connection…",
-    "working": "The API and its database answer.",
-    "databaseDown": "The API answers, but the database does not.",
-    "apiDown": "The API does not answer.",
-    "unknownError": "The API answered with an unexpected error.",
-    "checkAgain": "Check again"
+  "CvsPage": {
+    "tabTitle": "CVs - job-helper",
+    "title": "{count, plural, =0 {No saved CVs yet} one {# saved CV} other {# saved CVs}}",
+    "pendingTitle": "Your CVs",
+    "updated": "Updated {day} {month} {year}",
+    "loading": "Loading your CVs…",
+    "emptyTitle": "There is nothing here yet",
+    "emptyText": "The CVs you save appear in this list.",
+    "errors": {
+      "apiDown": {
+        "title": "The API does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "databaseDown": {
+        "title": "The database does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "unknownError": {
+        "title": "Something went wrong",
+        "text": "Your CVs could not be loaded. Try again."
+      }
+    },
+    "tryAgain": "Try again"
   }
 }

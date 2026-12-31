@@ -4,21 +4,6 @@ import en from "../../locales/en.json" with { type: "json" };
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 
-test("the home page says that the API and its database answer", async ({ page }) => {
-  await page.goto("/");
-
-  await expect(page.getByRole("status")).toHaveText(en.Health.working);
-});
-
-test("the home page says that the API does not answer when the request is aborted", async ({
-  page,
-}) => {
-  await page.route("**/health", (route) => route.abort());
-  await page.goto("/");
-
-  await expect(page.getByRole("status")).toHaveText(en.Health.apiDown);
-});
-
 test("fits 320 px, passes the WCAG 2.2 AA check and calls only this machine", async ({ page }) => {
   const hosts = new Set<string>();
   page.on("request", (request) => hosts.add(new URL(request.url()).hostname));
@@ -27,11 +12,9 @@ test("fits 320 px, passes the WCAG 2.2 AA check and calls only this machine", as
   for (const path of ["/", "/no-such-page"]) {
     await page.goto(path);
     if (path === "/") {
-      // Measure the settled page: the button changes colour while a check starts or ends.
-      await expect(page.getByRole("status")).not.toHaveText(en.Health.loading);
-      await page.addStyleTag({
-        content: "*, *::before, *::after { transition: none !important; }",
-      });
+      await expect(page).toHaveURL(/\/cvs$/);
+      // Measure the settled page, after the list has arrived.
+      await expect(page.getByRole("status")).not.toContainText(en.CvsPage.loading);
     }
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

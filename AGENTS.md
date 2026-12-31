@@ -81,6 +81,7 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - langchain-ollama
 - langgraph
 - langgraph-checkpoint-sqlite
+- lucide-react
 - mem0ai
 - next
 - next-intl

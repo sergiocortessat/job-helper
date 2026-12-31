@@ -2,126 +2,189 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * The look of docs/DESIGN.md. Colours and sizes are written only in this file.
+ * The names of the text sizes and radii below are also listed in lib/utils.ts.
+ */
 
 @theme inline {
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --color-header-border: var(--header-border);
+  --color-header-selected: var(--header-selected);
+  --color-header-selected-foreground: var(--header-selected-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+
+  /* The variables of the two fonts are set in the root layout. */
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-space-grotesk);
+
+  /* Body text is text-base (16) and secondary text is text-sm (14). Nothing is under 13. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-page-title: var(--page-title-size);
+  --text-page-title--line-height: 1.2;
+  --text-offer-title: var(--offer-title-size);
+  --text-offer-title--line-height: 1.25;
+  --text-form-heading: 1.25rem;
+  --text-form-heading--line-height: 1.3;
+  --text-offer-heading: 1.0625rem;
+  --text-offer-heading--line-height: 1.3;
+  --text-offer-text: var(--offer-text-size);
+  --text-offer-text--line-height: 1.6;
+
+  /* Tabs are fully round: rounded-full. */
+  --radius-surface: 1.375rem;
+  --radius-row: 1.125rem;
+  --radius-control: 0.75rem;
+  --radius-score-large: 1rem;
+  --radius-score-small: 0.75rem;
+  --radius-chip: 0.5rem;
+
+  --container-content: 73.75rem;
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light dark;
+
+  --background: #f4f4f2;
+  --foreground: #15151a;
+  --card: #ffffff;
+  --card-foreground: #15151a;
+  --popover: #ffffff;
+  --popover-foreground: #15151a;
+  --muted: #efefeb;
+  --muted-foreground: #5a5a64;
+  --border: #d6d6d0;
+  --input: #83837d;
+  --ring: #15151a;
+  --header: #ffe45c;
+  --header-foreground: #15151a;
+  --header-border: #15151a;
+  --header-selected: #15151a;
+  --header-selected-foreground: #ffffff;
+  --highlight: #ffe45c;
+  --highlight-foreground: #15151a;
+  --primary: #15151a;
+  --primary-foreground: #ffffff;
+  --secondary: #efefeb;
+  --secondary-foreground: #15151a;
+  --accent: #e8e8e2;
+  --accent-foreground: #15151a;
+  --warning: #8f3a00;
+  --destructive: #b3261e;
+
+  /* The sizes that change on desktop. These are the phone ones. */
+  --page-title-size: 1.9375rem;
+  --offer-title-size: 1.5625rem;
+  --offer-text-size: 1.125rem;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121216;
+    --foreground: #f6f5f0;
+    --card: #1e1e24;
+    --card-foreground: #f6f5f0;
+    --popover: #1e1e24;
+    --popover-foreground: #f6f5f0;
+    --muted: #2e2e37;
+    --muted-foreground: #b3b2bc;
+    --border: #34343d;
+    --input: #7a7a86;
+    --ring: #f6f5f0;
+    --header: #121216;
+    --header-foreground: #f6f5f0;
+    --header-border: #7a7a86;
+    --header-selected: #ffe45c;
+    --header-selected-foreground: #15151a;
+    --primary: #f6f5f0;
+    --primary-foreground: #15151a;
+    --secondary: #2e2e37;
+    --secondary-foreground: #f6f5f0;
+    --accent: #2e2e37;
+    --accent-foreground: #f6f5f0;
+    --warning: #f6b777;
+    --destructive: #ffb4ab;
+  }
+}
+
+/* The room that the bottom menu of the phone takes (components/layout/main-menu.tsx). */
+:root {
+  --menu-height: calc(3.75rem + 1px + env(safe-area-inset-bottom));
+}
+
+/* The side margins of the header and the content. */
+@utility page-margins {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+
+  @variant lg {
+    padding-inline: 5%;
+  }
+}
+
+/* Desktop, from 1024 px: the same width as the `lg:` prefix. */
+@media (width >= 64rem) {
+  :root {
+    --page-title-size: 2.5rem;
+    --offer-title-size: 2rem;
+    --offer-text-size: 1.1875rem;
+    /* The menu is in the header. */
+    --menu-height: 0px;
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border;
   }
   html {
     @apply font-sans;
+    /* The focused element, with its outline, is never left behind the bottom menu. */
+    scroll-padding-bottom: calc(var(--menu-height) + 0.375rem);
+  }
+  body {
+    @apply bg-background text-foreground;
+    padding-bottom: var(--menu-height);
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+  :focus-visible {
+    outline: 3px solid var(--foreground);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: it has to beat the utility classes */
+      transition-duration: 0s !important;
+      /* biome-ignore lint/complexity/noImportantStyles: it has to beat the utility classes */
+      animation-duration: 0s !important;
+    }
   }
 }

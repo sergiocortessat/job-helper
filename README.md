@@ -15,7 +15,7 @@ The current tool does not need Node. The [web app](#web-app-next-version) does.
 
 ## Web app (next version)
 
-Today it has one page, which says whether the API and its database answer. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
+Today it has one page, which lists your saved CVs. You save them from the API's documentation page, `http://127.0.0.1:8000/docs`. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
 
 ```bash
 make install
@@ -25,7 +25,7 @@ make install
 make dev
 ```
 
-Open `http://localhost:3100`. Ctrl+C stops the API and the web app. `make install` also downloads the Chromium that the tests of the web app use; the current tool still uses your own Chrome.
+Open `http://localhost:3100`. The first `make dev` and each build download the two fonts of the web app from Google, so they need network. Ctrl+C stops the API and the web app. `make install` also downloads the Chromium that the tests of the web app use; the current tool still uses your own Chrome.
 
 ## Getting started
 

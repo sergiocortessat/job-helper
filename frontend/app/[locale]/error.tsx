@@ -1,15 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { PageFrame } from "@/components/layout/page-frame";
 import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({ retry }: { retry: () => void }) {
   const t = useTranslations("ErrorPage");
 
   return (
-    <main className="flex flex-col items-start gap-4 p-4">
-      <h1 className="font-semibold text-2xl">{t("title")}</h1>
+    <PageFrame title={t("title")}>
       <Button onClick={() => retry()}>{t("retry")}</Button>
-    </main>
+    </PageFrame>
   );
 }
