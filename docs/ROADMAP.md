@@ -14,8 +14,8 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | --- | --- |
 | 0. Documents | Done |
 | 0b. Backend folder | Done |
-| 1a. API for my data | In review |
-| Pause: frontend rules | Pending |
+| 1a. API for my data | Done |
+| Pause: frontend rules | In review |
 | 1b. Web app for my data | Pending |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
@@ -43,6 +43,9 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Existing history | Not imported. v2 starts with an empty database. |
 | Language | Everything new is in English. The web app ships in English, ready for Spanish. Offers in both languages can be found and understood. |
 | Repository | One repository with two independent parts: `backend/` and `frontend/`. The root holds only what both share. |
+| Frontend structure | Presentation only, one folder per feature ([ARCHITECTURE.md](ARCHITECTURE.md#frontend)). |
+| Design | Yellow header, and cards only where needed ([DESIGN.md](DESIGN.md)). |
+| Frontend package manager | pnpm. |
 
 ## What stays, changes and goes
 
@@ -100,7 +103,7 @@ job-helper/
 
 - The two parts never import each other's code. They share one contract: `backend/openapi.json`. The frontend's API client is generated from it, and CI fails if either is out of date.
 - Each part installs, tests and deploys on its own: Render uses `backend/` and Vercel uses `frontend/`.
-- `docs/ARCHITECTURE.md` stays in the root `docs/`, because the skills read it there. It holds one layer map per part.
+- `docs/ARCHITECTURE.md` stays in the root `docs/`, because the skills read it there. It holds one map per part: layers for the backend, structure and import rules for the frontend.
 - APM scripts run from the root, so commands name the folder: `uv --directory backend run pytest`.
 - `make dev`, from the root, starts the API and the web app together. It arrives in delivery 1b.
 - `.gitignore` names the exact personal folders (`/backend/config/`, `/backend/data/`), so it cannot hide a source folder with the same name.
@@ -147,11 +150,11 @@ Example, saving a profile: `routes/profiles.py` checks the request, `application
 - Folders by topic inside each layer, not a full module per topic: the topics share offers and profiles, and modules would add boundaries with little gain.
 - Current files move to their topic folder when a task changes them.
 
-### Frontend layers
+### Frontend structure
 
-The frontend has its own map in `docs/ARCHITECTURE.md`, written in the pause before delivery 1b from the person's own rules. Two rules are fixed now: it contains no business rules, and it reaches the backend only through the generated client.
+The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, import rule, state and forms. Its look and behaviour are in [DESIGN.md](DESIGN.md), and its code rules in [STYLE.md](STYLE.md#typescript).
 
-`dependency-cruiser` checks the frontend's layers in CI, as `lint-imports` does for the backend. Its rules are written from that map in delivery 1b.
+`dependency-cruiser` will check the frontend's imports in CI from delivery 1b, as `lint-imports` does for the backend.
 
 ### API technologies
 
@@ -257,7 +260,7 @@ The web app uses next-intl:
 - `locales/en.json` holds every text, in nested namespaces.
 - `lib/i18n/routing.ts` sets `locales: ['en']`, `defaultLocale: 'en'` and `localePrefix: 'as-needed'`. `navigation.ts` and `request.ts` sit next to it.
 - `proxy.ts`, the plugin in `next.config.ts`, and `app/[locale]/` with a translated layout, pages, 404 and error page.
-- Components contain no visible text of their own. Internal links use `Link` from `@/lib/i18n/navigation`. Dates, numbers and amounts use next-intl's formats.
+- Visible text lives in `locales/` ([STYLE.md](STYLE.md#typescript)). Internal links use `Link` from `@/lib/i18n/navigation`. Dates, numbers and amounts use next-intl's formats.
 - The language switcher appears only when there is more than one language.
 - A test checks that every file in `locales/` has the same keys.
 
@@ -308,14 +311,14 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 | 0 | **Documents.** This roadmap, the constitution, and the language rules in `AGENTS.md` and `STYLE.md`. | Any session can follow the plan. |
 | 0b | **Backend folder.** Move everything Python to `backend/`, with no change in behaviour. | Use the current tool as before, from `backend/`. |
 | 1a | **API for my data.** Postgres, migrations, profiles and CV. | Save your data from FastAPI's documentation page. |
-| – | **Pause.** The person explains their folder and structure rules for the frontend, and they are written in `docs/ARCHITECTURE.md`. `frontend/` is not created before this. | |
-| 1b | **Web app for my data.** Next.js base with next-intl in English, `make dev`, layer checks, profiles, and CV (import `.md`, edit). | Stop editing YAML for v2. |
+| – | **Pause.** The frontend's folder and structure rules are written in `docs/ARCHITECTURE.md`, and its design in `docs/DESIGN.md`. `frontend/` is not created before this. | |
+| 1b | **Web app for my data.** Next.js base with next-intl in English, `make dev`, import-rule checks, profiles, and CV (import `.md`, edit). | Stop editing YAML for v2. |
 | 2 | **Search without AI.** Himalayas and Jobicy, duplicates, prefilter, progress, and a list with country filters and statuses. | Find offers in Europe for free. |
 | 3 | **Scoring.** Model tiers, extraction, filters, score with reasons, limits, cost, and adding an offer by pasting its text. | **First version for daily use.** |
 | 4 | **More of the market.** JSearch, Adzuna, and full text from Greenhouse, Lever and Ashby. JustJoin.it and Hacker News if their terms allow it. Then decide on Indeed. | Reach small companies and offers that are not remote. |
 | 5 | **CV and cover letter.** Import the LaTeX template, generate, review, edit, and download the `.tex` for Overleaf or the PDF that Tectonic builds from it. | Prepare an application from the web app. |
 | 6 | **LinkedIn.** Its own button, only on the local machine. Compare the current adapter with JobSpy and keep one. | Add LinkedIn when you want it. |
-| 7 | **Cleanup.** Delete data older than one year from Settings. Then remove the CLI, notebooks, LangGraph, Mem0 and Qdrant. | Less code and less to install. |
+| 7 | **Cleanup.** Delete data older than one year from Settings. Then remove the CLI, notebooks, LangGraph, Mem0 and Qdrant, and reorganize `ARCHITECTURE.md` into two matching parts, Backend and Frontend, in English. | Less code and less to install. |
 | 8 | **Hosting.** Login for one person, Neon, the web app on Vercel and the API on Render. | Use it from anywhere. |
 | 9 | **Closing v2.** Remove the text that only made sense during the change. | Read documents that describe only the finished app. |
 
@@ -387,7 +390,7 @@ Paths are relative to `backend/src/job_helper/` unless they start with `backend/
 
 ## Verification
 
-- **Every task:** the [quality commands](COMMANDS.md#calidad); in `frontend/`, lint, type check, layer check, tests and build. CI runs the same with a temporary Postgres.
+- **Every task:** the [quality commands](COMMANDS.md#calidad); in `frontend/`, lint, type check, import-rule check, tests and build. CI runs the same with a temporary Postgres.
 - **No network in tests:** each source uses saved responses and each model a fake one. Tests refuse to run against any database other than `job_helper_test`.
 - **Delivery 0:** the first issue and its pull request have English content, and the workflow scripts read them without errors.
 - **Delivery 0b:** the same tests pass before and after the move, and the pull request shows renames, not new files.

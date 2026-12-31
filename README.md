@@ -149,6 +149,7 @@ Every code, with its cause, is in [`docs/USAGE.md`](docs/USAGE.md#errores).
 - [`docs/COMMANDS.md`](docs/COMMANDS.md): environment, run and quality commands.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, boundaries, errors and operation names.
 - [`docs/STYLE.md`](docs/STYLE.md): language, code, tests and documents.
+- [`docs/DESIGN.md`](docs/DESIGN.md): how the web app looks and behaves.
 
 Some of these documents are still in Spanish. They are translated when v2 rewrites them.
 

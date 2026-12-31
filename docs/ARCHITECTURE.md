@@ -4,6 +4,8 @@ Estas rutas son la única referencia válida para ubicar archivos. La plantilla 
 
 Todo lo de Python está en `backend/`, y las rutas de este documento parten de esa carpeta, salvo `docs/` y `.github/`, que están en la raíz del repositorio. La estructura de la próxima versión está en [ROADMAP.md](ROADMAP.md#repository-layout).
 
+The web app has its own map, with paths from `frontend/`: see [Frontend](#frontend).
+
 El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquete es `job_helper` y se organiza solo por capas, sin módulos. Los notebooks (uno por el día y uno por cada subcomando) y el comando `job-helper` son las dos interfaces de uso; Playwright (por CDP contra el Chrome real), Ollama (vía LangChain), la orquestación del día con LangGraph, la memoria semántica (Mem0 con Qdrant en fichero y embeddings de Ollama) y los ficheros de `config/` y `data/` son detalles de infraestructura.
 
 ```text
@@ -228,3 +230,73 @@ R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»).
 | 2026-12-29 | R-EST-07 | The v2 code uses a folder per topic inside each layer (`domain/resumes/`, `application/resumes/`). | Decided in [ROADMAP.md](ROADMAP.md#backend-layers). |
 | 2026-12-29 | R-APL-05 | Each call to a store is its own transaction, opened in infrastructure. | Every use case writes once. `revise` compares the version inside that write, so reading before does not need the same transaction. |
 | 2026-12-29 | R-ERR-03 | `DatabaseRejectedDataError` and `DatabaseNotConfiguredError` do not keep their cause. | Postgres writes the rejected row in its message, and an address can hold a password: the cause would take them to the log. |
+
+## Frontend
+
+The map of the web app. Paths in this section start at `frontend/`, and there is no `src/`. `frontend/` does not exist yet: it arrives in delivery 1b, together with the generated client and `dependency-cruiser`. How it looks is in [DESIGN.md](DESIGN.md), and its code rules are in [STYLE.md](STYLE.md#typescript).
+
+### Presentation only
+
+The web app shows data and collects input. It has no business rules and no `domain/` or `infrastructure/` folders, and it reaches the backend only through the client generated from `backend/openapi.json`.
+
+The four layers of the backend do not apply here. The rules, the use cases and the data stores are all in the backend, so the same layers in the web app would be empty or would repeat those rules. All of the web app is the presentation of that system.
+
+### Folders
+
+| Path | Holds |
+| --- | --- |
+| `app/[locale]/` | The root layout and thin pages that only put sections together |
+| `features/<name>/` | One feature, self-contained |
+| `app/globals.css` | The colour variables of [DESIGN.md](DESIGN.md#colours) |
+| `components/ui/` | shadcn/ui components |
+| `components/layout/` | The header, the menus and the page frame |
+| `components/shared/` | App components used by two or more features |
+| `hooks/`, `providers/` | Shared hooks and providers |
+| `lib/api/` | The generated client |
+| `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
+| `lib/utils.ts` | Helpers |
+| `locales/` | The visible texts |
+| `tests/unit/`, `tests/e2e/` | Tests |
+
+A feature has these folders. Create one only when it has something to hold.
+
+| Folder | Holds |
+| --- | --- |
+| `sections/` | The large blocks that pages use |
+| `components/` | The parts of those blocks; it may have subfolders |
+| `hooks/` | The feature's hooks |
+| `constants/` | The feature's constants |
+| `types/` | The feature's own types (API types come from the [generated client](STYLE.md#typescript)) |
+| `utils/` | The feature's helpers |
+
+Each feature has one `index.ts` that lists only what pages need. There is no index per component folder. Inside a feature, import files directly, not through its own index.
+
+| Where does it go? | Place |
+| --- | --- |
+| A form that only Profiles uses | `features/profiles/components/` |
+| An app button used by two features | `components/shared/` |
+| A component added by shadcn/ui | `components/ui/` |
+
+### Imports
+
+Imports go one way:
+
+```text
+app  ->  features  ->  components, hooks, providers, lib
+```
+
+- `app` may also import from anything to its right.
+- `app` imports a feature only through its `index.ts`.
+- Nothing imports backwards.
+- A feature does not import another feature. Code that both need moves to `components/shared/`, `hooks/` or `lib/`.
+
+`dependency-cruiser` will check these rules in CI from delivery 1b. Its command is added here then.
+
+### State and forms
+
+| What | Where it lives |
+| --- | --- |
+| Data from the server | TanStack Query |
+| Filters | The URL |
+| Global state | No global store until something needs it |
+| Forms | React Hook Form, with Zod for the shape only; the backend has the final word |
