@@ -18,6 +18,7 @@ from job_helper.shared.errors import DatabaseNotConfiguredError
 HOST = "127.0.0.1"
 PORT = 8000
 OWN_ORIGINS = (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
+WEB_ORIGIN = "http://localhost:3100"
 CONTRACT_FILE = "openapi.json"
 # The contract does not depend on the database, and the engine does not connect until a query.
 _NO_DATABASE_URL = "postgresql://localhost/unused"
@@ -26,7 +27,7 @@ _NO_DATABASE_URL = "postgresql://localhost/unused"
 def build_app() -> FastAPI:
     """Create the application with the settings of `backend/.env`."""
     services = create_api_services(load_database_url(find_project_root()))
-    return create_app(services, allowed_origins=OWN_ORIGINS)
+    return create_app(services, allowed_origins=OWN_ORIGINS, web_origins=(WEB_ORIGIN,))
 
 
 def openapi_document() -> str:

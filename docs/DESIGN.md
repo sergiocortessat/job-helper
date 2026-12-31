@@ -1,6 +1,6 @@
 # Design
 
-How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app does not exist yet: it arrives in delivery 1b of the [roadmap](ROADMAP.md#deliveries). Sizes are in px.
+How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app exists, but it does not have this look yet: the colours, fonts, header and pages arrive during delivery 1b of the [roadmap](ROADMAP.md#deliveries). Sizes are in px.
 
 ## What was drawn and checked
 
@@ -8,7 +8,7 @@ How the web app looks and behaves. Read it before changing anything visible. Fol
 - **Drawn, in light:** Jobs on desktop and on the phone, an open offer on the phone, and Profiles on desktop. All data in the drawings is fictional.
 - **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone.
 - **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures.
-- **Not tested yet:** keyboard, zoom, reflow and screen readers. They are to be tested in the real app, once it exists. Check every screen in dark when it is built.
+- **Not tested yet:** keyboard, zoom, reflow and screen readers. They are to be tested in the real app, page by page. Check every screen in dark when it is built.
 
 ## Colours
 

@@ -5,9 +5,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from database_guard import TEST_DATABASE, read_test_database_url, require_test_database
+from database_rebuild import rebuild_database
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
 
@@ -39,14 +39,7 @@ def engine(database_url: str, alembic_config: Config) -> Iterator[Engine]:
             pytrace=False,
         )
     with connection:
-        require_test_database(connection.scalar(text("SELECT current_database()")))
-        connection.execute(text("DROP SCHEMA public CASCADE"))
-        connection.execute(text("CREATE SCHEMA public"))
-        connection.commit()
-        alembic_config.attributes["connection"] = connection
-        command.upgrade(alembic_config, "head")
-        connection.commit()
-        del alembic_config.attributes["connection"]
+        rebuild_database(connection, alembic_config, require_test_database)
     yield engine
     engine.dispose()
 

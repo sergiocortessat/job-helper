@@ -14,6 +14,13 @@ QUALITY_COMMANDS = [
     "uv run lint-imports",
 ]
 
+FRONTEND_COMMANDS = [
+    "uv --directory backend sync --locked",
+    "pnpm --dir frontend install --frozen-lockfile",
+    "pnpm --dir frontend exec playwright install --with-deps chromium",
+    "make lint-frontend format-frontend boundaries-frontend test-frontend",
+]
+
 PINNED_REF = re.compile(r"^(v?\d+(\.\d+)*|[0-9a-f]{40})$")
 
 
@@ -26,10 +33,12 @@ def triggers(workflow: dict):
     return workflow["on"] if "on" in workflow else workflow[True]
 
 
-def single_job(workflow: dict) -> dict:
-    jobs = workflow["jobs"]
-    assert len(jobs) == 1
-    return next(iter(jobs.values()))
+def backend_job(workflow: dict) -> dict:
+    return workflow["jobs"]["checks"]
+
+
+def frontend_job(workflow: dict) -> dict:
+    return workflow["jobs"]["frontend"]
 
 
 def test_triggers_on_push_and_pull_request():
@@ -39,7 +48,7 @@ def test_triggers_on_push_and_pull_request():
 
 
 def test_runs_quality_steps_from_lockfile():
-    job = single_job(load_workflow())
+    job = backend_job(load_workflow())
     assert str(job["runs-on"]).startswith("ubuntu-")
     assert "strategy" not in job
 
@@ -61,7 +70,7 @@ def test_runs_quality_steps_from_lockfile():
 
 
 def test_postgres_is_the_test_database_of_the_agreed_version():
-    job = single_job(load_workflow())
+    job = backend_job(load_workflow())
     postgres = job["services"]["postgres"]
 
     assert re.fullmatch(r"postgres:17\.\d+", postgres["image"])
@@ -70,9 +79,29 @@ def test_postgres_is_the_test_database_of_the_agreed_version():
     assert "DATABASE_URL" not in job["env"]
 
 
+def test_frontend_job_runs_its_checks_from_the_lockfiles():
+    job = frontend_job(load_workflow())
+
+    assert str(job["runs-on"]).startswith("ubuntu-")
+    runs = [step["run"].strip() for step in job["steps"] if "run" in step]
+    assert runs == FRONTEND_COMMANDS
+
+
+def test_frontend_job_uses_only_the_e2e_database():
+    job = frontend_job(load_workflow())
+    postgres = job["services"]["postgres"]
+
+    assert re.fullmatch(r"postgres:17\.\d+", postgres["image"])
+    assert postgres["env"]["POSTGRES_DB"] == "job_helper_e2e"
+    assert job["env"]["E2E_DATABASE_URL"].endswith("/job_helper_e2e")
+    assert "DATABASE_URL" not in job["env"]
+
+
 def test_actions_pinned_and_no_secrets():
     workflow = load_workflow()
-    uses = [step["uses"] for step in single_job(workflow)["steps"] if "uses" in step]
+    jobs = workflow["jobs"]
+    assert set(jobs) == {"checks", "frontend"}
+    uses = [step["uses"] for job in jobs.values() for step in job["steps"] if "uses" in step]
     assert uses
     for action in uses:
         name, _, ref = action.partition("@")
@@ -82,3 +111,4 @@ def test_actions_pinned_and_no_secrets():
 
     assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
     assert workflow["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in jobs.values())

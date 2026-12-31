@@ -38,3 +38,39 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
       - run: uv run lint-imports
+
+  frontend:
+    runs-on: ubuntu-latest
+    # Temporary database for the end-to-end tests, only reachable from this job.
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: job_helper_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/job_helper_e2e
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # The end-to-end tests start the API.
+      - uses: astral-sh/setup-uv@v10.4.1
+      # Reads the pnpm version from "packageManager".
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - run: uv --directory backend sync --locked
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend exec playwright install --with-deps chromium
+      - run: make lint-frontend format-frontend boundaries-frontend test-frontend

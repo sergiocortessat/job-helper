@@ -18,12 +18,12 @@ Goal, scope and principles: [docs/CONSTITUTION.md](docs/CONSTITUTION.md). The ne
 
 ## Comandos
 
-- Instalar: `uv --directory backend sync`
-- Lint: `uv --directory backend run ruff check .`
-- Formato: `uv --directory backend run ruff format --check .`
-- Tests: `uv --directory backend run pytest`
+- Instalar: `make install`
+- Lint: `make lint`
+- Formato: `make format`
+- Tests: `make test`
 
-These lines run from the repository root. All the Python code is in `backend/`. The boundaries command is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#verificación-de-fronteras). [docs/COMMANDS.md](docs/COMMANDS.md) says who runs each command. Agents run only the [environment](docs/COMMANDS.md#entorno) and [quality](docs/COMMANDS.md#calidad) ones; the person runs the daily search, the notebooks and the subcommands ([run](docs/COMMANDS.md#ejecutar)).
+These lines run from the repository root. All the Python code is in `backend/`, and the web app is in `frontend/`. The boundaries command is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#verificación-de-fronteras). [docs/COMMANDS.md](docs/COMMANDS.md) says who runs each command. Agents run only the [environment](docs/COMMANDS.md#entorno) and [quality](docs/COMMANDS.md#calidad) ones; the person runs the daily search, the notebooks and the subcommands ([run](docs/COMMANDS.md#ejecutar)), and `make dev`, because it uses their database.
 
 ## How we work
 
@@ -57,16 +57,33 @@ Write plain, concrete sentences.
 
 Antes de escribir código o configuración con estas librerías, consulta su documentación actual con Context7 (use context7) y respeta la versión que usa el proyecto:
 
+- @axe-core/playwright
+- @base-ui/react
+- @biomejs/biome
+- @hey-api/openapi-ts
+- @playwright/test
+- @tailwindcss/turbopack
+- @tanstack/react-query
+- @testing-library/dom
+- @testing-library/jest-dom
+- @testing-library/react
+- @testing-library/user-event
 - alembic
 - anthropic
+- class-variance-authority
+- cn
+- dependency-cruiser
 - fastapi
 - fastapi-offline
 - httpx
+- jsdom
 - langchain-anthropic
 - langchain-ollama
 - langgraph
 - langgraph-checkpoint-sqlite
 - mem0ai
+- next
+- next-intl
 - ollama
 - playwright
 - psycopg
@@ -74,9 +91,16 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - python-dotenv
 - python-multipart
 - pyyaml
+- react
+- react-dom
 - rich
+- shadcn
 - sqlalchemy
+- tailwindcss
+- tw-animate-css
+- typescript
 - uvicorn
+- vitest
 
 Context7 envía el nombre de la librería y la pregunta a un servicio de terceros: no incluyas secretos, datos personales ni código privado en una consulta.
 <!-- /delivery-workflow:context7 -->

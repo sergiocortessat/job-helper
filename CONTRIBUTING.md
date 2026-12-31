@@ -6,7 +6,7 @@ Gracias por querer aportar a job-helper. Este documento dice cómo proponer un c
 
 - Lee [docs/CONSTITUTION.md](docs/CONSTITUTION.md) para saber qué entra y qué queda fuera. Un cambio que amplíe el alcance (varias personas, servicios remotos, postular en nombre de alguien) no se acepta sin antes discutirlo.
 - Lee [docs/STYLE.md](docs/STYLE.md) para el idioma, el código y los tests.
-- Prepara el entorno según [docs/COMMANDS.md](docs/COMMANDS.md#entorno): `uv sync`, desde `backend/`.
+- Prepare the environment as [docs/COMMANDS.md](docs/COMMANDS.md#entorno) says, with `make install` from the root.
 
 ## Ramas y pull requests
 
@@ -16,21 +16,21 @@ Gracias por querer aportar a job-helper. Este documento dice cómo proponer un c
 
 ## Antes de entregar
 
-Los cuatro comandos de calidad, lanzados desde `backend/`, tienen que terminar en verde. La integración continua los vuelve a lanzar en cada pull request.
+The four quality commands have to pass. Run them from the root: each one checks the backend and the web app. Continuous integration runs the same checks on every pull request.
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-uv run lint-imports
+make lint
+make format
+make boundaries
+make test
 ```
 
-Detalles y la forma de corregir formato e imports están en [docs/COMMANDS.md](docs/COMMANDS.md#calidad).
+The details, and how to fix the format and the imports, are in [docs/COMMANDS.md](docs/COMMANDS.md#calidad).
 
 ## Qué esperamos en un cambio
 
-- Un test por regla nueva, también para el código de error que lanza. Los tests no abren navegador ni red.
-- Las capas y sus fronteras de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) se respetan; `lint-imports` lo comprueba.
+- One test for each new rule, and for the error code it raises. The backend tests open no browser and use no network. The end-to-end tests of the web app open a browser and use only this machine.
+- Las capas y sus fronteras de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) se respetan; `make boundaries` lo comprueba.
 - Documentación actualizada si el cambio mueve un comando, un contrato o un fichero que ya describe `docs/`.
 - Ningún secreto, dato personal ni perfil real en el código, los tests, los ejemplos o los mensajes.
 

@@ -37,3 +37,12 @@ __pycache__/
 
 # Jupyter
 .ipynb_checkpoints
+
+# Web app: packages, build output, local settings and test reports
+/frontend/node_modules/
+/frontend/.next/
+/frontend/.env.local
+/frontend/next-env.d.ts
+/frontend/*.tsbuildinfo
+/frontend/playwright-report/
+/frontend/test-results/
