@@ -31,6 +31,10 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.profiles import list_search_profiles as list_profiles_use_case
+from job_helper.application.profiles import load_search_profile as load_profile_use_case
+from job_helper.application.profiles import revise_search_profile as revise_profile_use_case
+from job_helper.application.profiles import save_search_profile as save_profile_use_case
 from job_helper.application.resumes import list_resumes as list_resumes_use_case
 from job_helper.application.resumes import load_resume as load_resume_use_case
 from job_helper.application.resumes import preview_resume_import as preview_import_use_case
@@ -49,6 +53,7 @@ from job_helper.infrastructure.config_files import (
 from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.database.connection import PostgresProbe, create_database_engine
 from job_helper.infrastructure.database.resumes import PostgresResumeStore
+from job_helper.infrastructure.database.search_profiles import PostgresSearchProfileStore
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
@@ -64,7 +69,11 @@ from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBl
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
-from job_helper.presentation.api.services import ApiServices, ResumeServices
+from job_helper.presentation.api.services import (
+    ApiServices,
+    ProfileServices,
+    ResumeServices,
+)
 from job_helper.shared.errors import (
     ConfigNotFoundError,
     DatabaseNotConfiguredError,
@@ -130,6 +139,7 @@ def create_api_services(database_url: str) -> ApiServices:
     return ApiServices(
         check_health=partial(check_health_use_case.check_health, PostgresProbe(engine)),
         resumes=_create_resume_services(PostgresResumeStore(engine)),
+        profiles=_create_profile_services(PostgresSearchProfileStore(engine)),
     )
 
 
@@ -142,6 +152,15 @@ def _create_resume_services(store: PostgresResumeStore) -> ResumeServices:
         list=partial(list_resumes_use_case.list_resumes, store),
         load=partial(load_resume_use_case.load_resume, store),
         revise=partial(revise_resume_use_case.revise_resume, store, item_id=_item_id, now=_now),
+    )
+
+
+def _create_profile_services(store: PostgresSearchProfileStore) -> ProfileServices:
+    return ProfileServices(
+        save=partial(save_profile_use_case.save_search_profile, store, profile_id=uuid4, now=_now),
+        list=partial(list_profiles_use_case.list_search_profiles, store),
+        load=partial(load_profile_use_case.load_search_profile, store),
+        revise=partial(revise_profile_use_case.revise_search_profile, store, now=_now),
     )
 
 

@@ -7,10 +7,11 @@ from job_helper.shared.text import normalize
 
 
 class Language(NamedTuple):
-    """Un idioma con su nombre en español y en inglés."""
+    """A language with its Spanish and English names and its ISO 639-1 code."""
 
     spanish: str
     english: str
+    code: str
 
     @property
     def names(self) -> tuple[str, str]:
@@ -18,23 +19,25 @@ class Language(NamedTuple):
 
 
 LANGUAGES: tuple[Language, ...] = (
-    Language("alemán", "german"),
-    Language("francés", "french"),
-    Language("italiano", "italian"),
-    Language("portugués", "portuguese"),
-    Language("neerlandés", "dutch"),
-    Language("polaco", "polish"),
-    Language("sueco", "swedish"),
-    Language("chino", "chinese"),
-    Language("japonés", "japanese"),
-    Language("árabe", "arabic"),
-    Language("ruso", "russian"),
-    Language("catalán", "catalan"),
-    Language("euskera", "basque"),
-    Language("gallego", "galician"),
-    Language("español", "spanish"),
-    Language("inglés", "english"),
+    Language("alemán", "german", "de"),
+    Language("francés", "french", "fr"),
+    Language("italiano", "italian", "it"),
+    Language("portugués", "portuguese", "pt"),
+    Language("neerlandés", "dutch", "nl"),
+    Language("polaco", "polish", "pl"),
+    Language("sueco", "swedish", "sv"),
+    Language("chino", "chinese", "zh"),
+    Language("japonés", "japanese", "ja"),
+    Language("árabe", "arabic", "ar"),
+    Language("ruso", "russian", "ru"),
+    Language("catalán", "catalan", "ca"),
+    Language("euskera", "basque", "eu"),
+    Language("gallego", "galician", "gl"),
+    Language("español", "spanish", "es"),
+    Language("inglés", "english", "en"),
 )
+
+LANGUAGE_CODES: frozenset[str] = frozenset(language.code for language in LANGUAGES)
 
 # Marcas que convierten un idioma en requisito.
 REQUIREMENT_MARKS: tuple[str, ...] = (

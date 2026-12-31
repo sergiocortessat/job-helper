@@ -14,7 +14,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | --- | --- |
 | 0. Documents | Done |
 | 0b. Backend folder | Done |
-| 1a. API for my data | In progress: the CV |
+| 1a. API for my data | In review |
 | Pause: frontend rules | Pending |
 | 1b. Web app for my data | Pending |
 | 2. Search without AI | Pending |
@@ -139,7 +139,7 @@ backend/src/job_helper/
 | Infrastructure | Everything that talks to the outside | `sources/himalayas.py` | Business rules |
 | Shared | Generic pieces with no business meaning | `text.py` | Imports from other layers |
 
-Example, saving a profile: `routes/profiles.py` checks the request, `application/profiles/save_profile.py` runs the use case, `domain/profiles/` applies the rules, and `infrastructure/database/` stores it.
+Example, saving a profile: `routes/profiles.py` checks the request, `application/profiles/save_search_profile.py` runs the use case, `domain/profiles/` applies the rules, and `infrastructure/database/` stores it.
 
 - Dependencies point inwards and `lint-imports` checks them. Infrastructure implements the interfaces in `application/ports/`.
 - Database tables are not domain models: the repositories translate between them.
@@ -245,7 +245,7 @@ The API returns stable codes (`remote`, `SALARY_NOT_STATED`, `SCORER_UNAVAILABLE
 ### Finding offers in Spanish and other languages
 
 - `languages.py` and `workplace.py` keep their vocabulary in both languages: it is data for understanding offers, not project text. Languages are stored as codes (`es`, `en`, `de`, `pl`).
-- Job titles and terms in a profile accept both languages ("Backend Developer", "Desarrollador Backend"), and each term accepts synonyms.
+- Job titles and filter terms in a profile accept both languages ("Backend Developer", "Desarrollador Backend"). Only job titles have synonyms; each filter term is a separate entry, in either language.
 - More English markers for optional languages are added ("preferred", "bonus", "desirable").
 - Offers in German or Polish are outside that vocabulary. The extraction step returns the language of the offer and the languages it requires, and the filter uses those codes.
 - The CV importer accepts section titles in both languages.

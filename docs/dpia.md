@@ -96,10 +96,39 @@ The API saves the CV in the table `resumes` of a local Postgres database. It is 
 
 - **Imported file:** it is read in memory or in a temporary file that is deleted at the end of the request. Only the fields the person reviews are saved.
 - **Access:** any program of the local machine, because there is no login and Postgres does not ask for a password ([security.md](security.md)). The disk of the development machine is encrypted with FileVault (checked on 2026-12-29).
-- **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV and has to be deleted by hand.
+- **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV and the search profiles, and has to be deleted by hand.
 - **Edits:** the previous version of the CV is not kept.
 
-> **Gap:** the API cannot delete a CV yet, and the one-year limit does not cover the database until delivery 7. Until then, the person deletes it with a database command.
+> **Gap:** the API cannot delete a CV yet, and the one-year limit does not cover the database until delivery 7. Until then, the person deletes it with a database command. Postgres refuses to delete a CV while a search profile uses it, so those profiles are changed or deleted first.
+
+## Search profiles in the database (v2)
+
+The API saves search profiles in the table `search_profiles` of the same local database. A profile is sent to nobody. The legal basis is the one in section 2: legitimate interest, the person's job search (DP-02; GDPR 6). The command-line tool does not use these profiles.
+
+| Field | Content | Why it is needed |
+| --- | --- | --- |
+| `name` | Name of the profile | Telling profiles apart |
+| `resume_id` | The saved CV of the profile | Offers will be compared with it |
+| `work_country` | Country the person works from | Saying what to search and what to drop |
+| `job_titles` | Job titles and their synonyms | Saying what to search |
+| `filters` | Excluded title words, description words, technologies, seniority, companies, sectors and contract types; accepted languages; workplace; maximum age of an offer | Saying what to drop |
+| `search_areas` | Worldwide, or regions and countries | Saying where to search |
+| `looking_for` | Free text: what the person is looking for. It holds whatever the person writes | Saying what to search and what to drop |
+| `id`, `version`, `created_at`, `updated_at` | Identifier, version, and creation and edit dates | Telling profiles apart and not losing an edit |
+
+No other personal field is stored (DP-01; GDPR 5).
+
+- **Defaults:** the filters and `looking_for` start empty, and `search_areas` starts as Europe (DP-09; GDPR 25).
+- **Access:** the same as for the CV.
+- **Logs and errors:** error messages, error details and the logs of the code carry no profile data. Postgres can write a rejected row in its own log ([security.md](security.md)). Tests and examples use fictional data (DP-11; GDPR 32, LOPDGDD 5).
+- **Rights:** the person reads and exports a profile with `GET /search-profiles/{id}`, which returns it as JSON, and corrects it with `POST /search-profiles/{id}/revise` (DP-07; GDPR 15, 16 and 20).
+- **Restriction and objection:** there is no function for either; today the application only stores and returns profiles, and the person who runs it can end that by deleting them with a database command (DP-07; GDPR 18 and 21).
+- **Deletion:** there is no delete route. Until delivery 7, the person deletes a profile with a database command (GDPR 17).
+- **Retention:** the one-year limit does not cover the database until delivery 7 (DP-01; GDPR 5).
+- **Edits:** the previous version is not kept. Data is not blocked before deletion, because the use is personal (DP-13; LOPDGDD 32).
+- **Accesses and incidents:** there is no record of either (DP-12; GDPR 33).
+
+> **Gap:** `looking_for` is free text, so it can hold sensitive data if the person writes it, and the API gives no warning (DP-05; GDPR 9). Do not write health data or similar data there.
 
 ## Review for v2
 
@@ -107,7 +136,7 @@ This assessment describes the current tool. The changes below come with v2 ([ROA
 
 | Delivery | What changes | What to assess |
 | --- | --- | --- |
-| 1a | Search profiles move to a local Postgres database | List of personal fields |
+| 1a | Search profiles move to a local Postgres database | Assessed: see [Search profiles in the database](#search-profiles-in-the-database-v2) |
 | 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
 | 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
 | 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |
