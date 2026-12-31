@@ -389,3 +389,49 @@ class ResumeChangedError(JobHelperError):
             "The CV changed since you opened it. Read it again and repeat your edit.",
             [ErrorDetail(field="version", message="it is not the current version")],
         )
+
+
+class InvalidSearchProfileError(JobHelperError):
+    """The search profile breaks a rule, or names a CV that does not exist."""
+
+    kind: ClassVar[str] = "VALIDATION"
+    code: ClassVar[str] = "INVALID_SEARCH_PROFILE"
+
+    def __init__(self, details: list[ErrorDetail]) -> None:
+        super().__init__("The search profile is not valid.", details)
+
+
+class SearchProfileNotFoundError(JobHelperError):
+    """There is no search profile with that id."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "SEARCH_PROFILE_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("There is no search profile with that id.")
+
+
+class SearchProfileNameTakenError(JobHelperError):
+    """Another search profile has the same name."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "SEARCH_PROFILE_NAME_TAKEN"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Another search profile already has that name.",
+            [ErrorDetail(field="name", message="choose a different name")],
+        )
+
+
+class SearchProfileChangedError(JobHelperError):
+    """The search profile was edited after the version this edit started from."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "SEARCH_PROFILE_CHANGED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The search profile changed since you opened it. Read it again and repeat your edit.",
+            [ErrorDetail(field="version", message="it is not the current version")],
+        )

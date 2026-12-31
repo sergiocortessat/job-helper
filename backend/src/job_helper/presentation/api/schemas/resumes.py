@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field
 
 from job_helper.application.resumes.resume_content import (
     BulletContent,
@@ -13,17 +13,8 @@ from job_helper.application.resumes.resume_content import (
     RoleContent,
     SectionContent,
 )
+from job_helper.presentation.api.schemas.text import FreeText
 
-
-def _without_null_character(value: str) -> str:
-    if "\x00" in value:
-        raise ValueError("it has a character that cannot be saved")
-    return value
-
-
-FreeText = Annotated[
-    str, StringConstraints(strip_whitespace=True), AfterValidator(_without_null_character)
-]
 ItemId = Annotated[FreeText, Field(description="Keep it to edit an item. Leave it out if new.")]
 ResumeName = Annotated[
     FreeText, Field(min_length=1, max_length=100, description="Your name for this CV")

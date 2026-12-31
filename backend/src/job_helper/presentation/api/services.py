@@ -7,6 +7,10 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
+from job_helper.application.profiles.profile_content import (
+    SavedSearchProfile,
+    SearchProfileSummary,
+)
 from job_helper.application.resumes.resume_content import (
     ResumeContent,
     ResumeSummary,
@@ -26,11 +30,22 @@ class ResumeServices:
 
 
 @dataclass(frozen=True)
+class ProfileServices:
+    """Use cases of the search profiles."""
+
+    save: Callable[..., SavedSearchProfile]
+    list: Callable[[], list[SearchProfileSummary]]
+    load: Callable[[UUID], SavedSearchProfile]
+    revise: Callable[..., SavedSearchProfile]
+
+
+@dataclass(frozen=True)
 class ApiServices:
     """One callable per use case."""
 
     check_health: Callable[[], None]
     resumes: ResumeServices
+    profiles: ProfileServices
 
 
 def _get_services(request: Request) -> ApiServices:

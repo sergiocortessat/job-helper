@@ -9,7 +9,7 @@ El proyecto es una herramienta local en Python 3.12 con layout `src/`. El paquet
 ```text
 src/job_helper/
   shared/          piezas genéricas sin negocio: text, errors, dates, linkedin_urls, escaping
-  domain/          lógica pura sin entrada/salida: models, criteria, languages, workplace, exclusions, evidence, rubric, documents/ (subcarpeta: master, drafts, templates, cv, letter)
+  domain/          lógica pura sin entrada/salida: models, criteria, languages, countries, workplace, exclusions, evidence, rubric, documents/ (subcarpeta: master, drafts, templates, cv, letter)
   application/     casos de uso y puertos (interfaces): ports, daily_result, run_record, offer_results, messages, candidate_filters, offer_scoring, marked_similarity, daily_outcome, mark_offer, reopen_offer, list_offers, find_similar_offers, forget_result, forget_old_data, tailor_result, tailor_documents
   infrastructure/  config_files, daily_graph, linkedin/, model_provider, provider_registry, ollama_provider, claude_provider, model_scorer, model_tailor, run_files, shortlist_files, offer_state_store, semantic_memory, tailored_files
   presentation/    helpers finos de los notebooks y del comando: shortlist_view, job_ref, tailor_view
@@ -25,7 +25,7 @@ tests/
 | --- | --- | --- |
 | Presentación | `notebooks/`, `src/job_helper/presentation/` | Los seis notebooks (`daily.ipynb` y uno por subcomando) tienen celdas delgadas: importan solo `bootstrap`, `presentation` y `shared.errors`, y llaman a `bootstrap` y a `presentation`. `shortlist_view` convierte en markdown los resultados, los avisos y los errores (código, mensaje y detalles, sin traza), `tailor_view` lista los ficheros escritos o conservados, el día de generación y el aviso de trazas, y `job_ref` lee la referencia de una oferta (id o URL de LinkedIn). Los errores de `tailor` los muestra `error_markdown` de `shortlist_view`. No contiene reglas de negocio ni importa `domain` ni `infrastructure`: lo que necesita del dominio lo toma de `application`. |
 | Aplicación | `src/job_helper/application/` | Casos de uso y puertos. `ports` define los puertos; `mark_offer`, `reopen_offer`, `list_offers`, `find_similar_offers`, `forget_old_data` y `tailor_documents` son los casos de uso; `candidate_filters`, `offer_scoring`, `marked_similarity` y `daily_outcome` reúnen las reglas del día por sub-tema; `daily_result`, `run_record`, `offer_results`, `forget_result` y `tailor_result` son los resultados, dataclasses congeladas sin entidades de dominio (los borradores del modelo viven en `domain/documents/drafts`), y `messages` reúne los textos que comparten la vista y el escritor de la shortlist. `forget_old_data` recorre cinco almacenes de `data/`: `offers`, `memory`, `shortlists`, `runs` y `tailored`. `RunRecord` es la línea de `data/runs.jsonl` y `build_run_record` la construye a partir del resultado del día; sus campos están en [USAGE.md](USAGE.md#registro-de-ejecuciones). No contiene persistencia, Playwright ni protocolo. |
-| Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio, sin entrada/salida: `models` (oferta, notas, `OfferState`, `OfferRecord`), `criteria` (esquema de `criteria.yaml` y resolución de las búsquedas), `languages` y `workplace` (vocabularios), `exclusions` (reglas de descarte), `evidence` (verificación de las citas del modelo), `rubric` (total ponderado y ranking de las cinco notas) y `documents/` (maestro del CV y comprobación de ids, borradores del modelo y relleno de las plantillas de los documentos adaptados). Usa Pydantic (ver R-DOM-01). |
+| Dominio | `src/job_helper/domain/` | Modelos y reglas del negocio, sin entrada/salida: `models` (oferta, notas, `OfferState`, `OfferRecord`), `criteria` (esquema de `criteria.yaml` y resolución de las búsquedas), `languages` (con un código ISO 639-1 por idioma), `countries` (códigos ISO 3166-1 alpha-2) y `workplace` (vocabularios), `exclusions` (reglas de descarte), `evidence` (verificación de las citas del modelo), `rubric` (total ponderado y ranking de las cinco notas) y `documents/` (maestro del CV y comprobación de ids, borradores del modelo y relleno de las plantillas de los documentos adaptados). Usa Pydantic (ver R-DOM-01). |
 | Infraestructura | `src/job_helper/infrastructure/` | Implementa los puertos y es la única capa que habla con lo externo: `config_files` lee `config/` (criterios, perfil, maestro del CV y las dos plantillas); `linkedin/` implementa `JobSource` con Playwright; `model_scorer` implementa `Scorer` y `model_tailor` implementa `TailorModel`, los dos sobre el proveedor que reciben; `model_provider`, `provider_registry`, `ollama_provider` y `claude_provider` dan acceso al modelo; `daily_graph` orquesta el día con LangGraph; `run_files`, `shortlist_files`, `offer_state_store` y `tailored_files` implementan los puertos de `data/` (registro y bloqueo de ejecuciones, shortlists, estado de las ofertas y documentos adaptados); `semantic_memory` implementa `SemanticMemory`, incluida `load_text`. Ver «Adaptador de LinkedIn», «Grafo del día», «Proveedores de modelos» y «Memoria semántica». |
 | Shared | `src/job_helper/shared/` | Piezas genéricas: `text`, `dates`, `linkedin_urls` (ver R-SHR-02), `escaping` (escapado para LaTeX y Markdown) y `errors` (catálogo de errores). Sin negocio ni entrada/salida, y no importa nada de `job_helper`. |
 | Platform | No hay | La raíz de composición lee la configuración del entorno (`.env`) con `load_settings` y la entrega a las piezas que la necesitan. |
@@ -39,19 +39,23 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 | File | What it does |
 | --- | --- |
-| `main.py` | Builds the API and serves it on `127.0.0.1:8000`. Outside the layers, like `cli.py`. |
+| `main.py` | Builds the API and serves it on `127.0.0.1:8000`. With `--write-openapi` it writes the contract file instead. Outside the layers, like `cli.py`. |
+| `openapi.json` | The contract of the API. Only that command writes it, and `tests/test_openapi_file.py` fails when it differs from the application. |
 | `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. |
 | `presentation/api/services.py` | `ApiServices`: the use cases a route can call. `bootstrap.create_api_services` fills it. |
-| `presentation/api/routes/`, `presentation/api/schemas/` | One file per topic: the routes, and the shapes of requests and responses. |
+| `presentation/api/routes/`, `presentation/api/schemas/` | One file per topic: the routes, and the shapes of requests and responses. `schemas/text.py` has the free text type that the CV and the search profiles share. |
 | `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
 | `presentation/api/origin_guard.py` | Rejects browser requests that come from another website. |
 | `application/check_health.py` | Use case of the health route, through the `DatabaseProbe` port. |
 | `application/resumes/` | Use cases of the CV: preview an import, save, list, load and revise. `resume_content.py` has the shapes they receive and return. |
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
+| `application/profiles/` | Use cases of the search profiles: save, list, load and revise. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
+| `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
 | `infrastructure/database/transaction.py` | One transaction, with its failures translated to the error catalogue. |
 | `infrastructure/database/resumes.py` | Table `resumes` and `PostgresResumeStore`, which implements `ResumeStore`. |
+| `infrastructure/database/search_profiles.py` | Table `search_profiles` and `PostgresSearchProfileStore`, which implements `SearchProfileStore`. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
 
 **Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
@@ -61,6 +65,8 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 - An id that is repeated, or that the saved CV does not have, is rejected.
 
 **Edits.** `revise` receives the whole CV and the version it started from. The `UPDATE` compares the version again, so of two edits at the same time only one is saved. A missing or unknown field is an error, because what is left out is deleted.
+
+The `revise` of a search profile works the same way. The foreign key of the table checks that the CV of a profile exists.
 
 ### Adaptador de LinkedIn
 
@@ -134,6 +140,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 
 - Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`, `load_text`); verbos de la oferta: `mark`, `reopen`, `list`, `parse`; verbos de la memoria: `add`, `similar`, `similar_to`, `set_state`, `remove`; verbo de adaptar los documentos: `tailor` (`tailor_documents`, `tailor_cv`, `tailor_letter`, `run_tailor`, `tailor_markdown`); verbo del borrado por antigüedad: `forget`.
 - Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `list` and `load`.
+- Verbs of the search profiles: `save`, `revise`, `list` and `load`, as for the CV.
 
 ## Errores de dominio
 
@@ -165,6 +172,10 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `ResumeNotFoundError` | `NOT_FOUND` | `RESUME_NOT_FOUND` | `load_resume` and `revise_resume`. |
 | `ResumeNameTakenError` | `CONFLICT` | `RESUME_NAME_TAKEN` | `PostgresResumeStore` when another CV has that name, whatever the capitals. |
 | `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version. |
+| `InvalidSearchProfileError` | `VALIDATION` | `INVALID_SEARCH_PROFILE` | The rules of `domain/profiles/rules.py`, and `PostgresSearchProfileStore` when the CV does not exist. Each detail names its field, never its value. |
+| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile` and `revise_search_profile`. |
+| `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
+| `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version. |
 
 The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent.
 

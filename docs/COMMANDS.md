@@ -57,7 +57,7 @@ $(brew --prefix postgresql@17)/bin/pg_dump --format=custom --file=job_helper.dum
 $(brew --prefix postgresql@17)/bin/pg_restore --dbname=job_helper job_helper.dump
 ```
 
-The backup holds the whole CV. Keep it out of the repository and delete it when it is no longer needed.
+The backup holds the whole CV and the search profiles. Keep it out of the repository and delete it when it is no longer needed.
 
 The person runs these commands, because they use the real database. An agent that needs to try them uses a temporary database.
 
@@ -105,6 +105,14 @@ uv run ruff check --fix .
 
 `ruff check --fix` arregla solo lo que sabe corregir sin riesgo. Al mover imports, lo más habitual es el orden de los imports (I001) o un import que ya no se usa (F401), y esos los resuelve él.
 `ruff format .` reescribe el formato (comillas, saltos de línea, líneas largas). Sin `--check` modifica los ficheros, y con `--check` solo avisa.
+
+`openapi.json` is the contract of the API. Run this after a change to the routes or to the shapes of requests and responses, and commit the result:
+
+```bash
+uv run python -m job_helper.main --write-openapi
+```
+
+`pytest`, and so CI, fails while the file differs from the application. The command needs no database and no `.env`, and reads no personal data, so agents may run it.
 
 ## Integración continua
 

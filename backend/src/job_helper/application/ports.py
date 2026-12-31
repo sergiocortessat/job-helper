@@ -13,6 +13,7 @@ from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
+from job_helper.domain.profiles.search_profile import SearchProfile
 from job_helper.domain.resumes.resume import Resume
 
 
@@ -277,4 +278,31 @@ class ResumeStore(Protocol):
 
     def replace(self, resume: Resume, *, expected_version: int) -> bool:
         """Save the CV if the stored version is still `expected_version`; say if it was."""
+        ...
+
+
+class SearchProfileStore(Protocol):
+    """Saved search profiles. Each call is one transaction."""
+
+    def add(self, profile: SearchProfile) -> None:
+        """Save a new profile.
+
+        Raise `SearchProfileNameTakenError`, or `InvalidSearchProfileError` if its CV
+        does not exist.
+        """
+        ...
+
+    def load(self, profile_id: UUID) -> SearchProfile | None:
+        """Return the profile, or `None` if it does not exist."""
+        ...
+
+    def list(self) -> list[SearchProfile]:
+        """Return every profile, by name."""
+        ...
+
+    def replace(self, profile: SearchProfile, *, expected_version: int) -> bool:
+        """Save the profile if the stored version is still `expected_version`; say if it was.
+
+        Raise the same errors as `add`.
+        """
         ...

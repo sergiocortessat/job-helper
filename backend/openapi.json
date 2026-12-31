@@ -1,0 +1,1572 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "job-helper API",
+    "version": "2.0.0-dev"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Check the API and the database",
+        "description": "Answer `ok` for each part, or `DATABASE_UNAVAILABLE` if Postgres does not answer.",
+        "operationId": "check_health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resumes/import-preview": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Read a CV file without saving it",
+        "description": "Return the fields of a markdown CV. Review them and save them with `POST /resumes`.",
+        "operationId": "preview_resume_import_resumes_import_preview_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_resume_import_resumes_import_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeContentBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST` or `INVALID_RESUME_FILE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resumes": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "List the saved CVs",
+        "description": "Return the saved CVs by name, without their content.",
+        "operationId": "list_resumes_resumes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumeSummaryResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Resumes Resumes Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Save a new CV",
+        "description": "Save the CV. Items without an id receive one, and every id stays the same from now on.",
+        "operationId": "save_resume_resumes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveResumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`RESUME_NAME_TAKEN`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST` or `INVALID_RESUME`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resumes/{resume_id}": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Read a CV",
+        "description": "Return the CV with its content and its current version.",
+        "operationId": "load_resume_resumes__resume_id__get",
+        "parameters": [
+          {
+            "name": "resume_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resume Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`RESUME_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resumes/{resume_id}/revise": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Save an edited CV",
+        "description": "Replace the CV with the edited one. Send it complete: what is left out is deleted.",
+        "operationId": "revise_resume_resumes__resume_id__revise_post",
+        "parameters": [
+          {
+            "name": "resume_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resume Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseResumeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`RESUME_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`RESUME_CHANGED` or `RESUME_NAME_TAKEN`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST` or `INVALID_RESUME`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search-profiles": {
+      "get": {
+        "tags": [
+          "search profiles"
+        ],
+        "summary": "List the search profiles",
+        "description": "Return the saved profiles by name, without their content.",
+        "operationId": "list_search_profiles_search_profiles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchProfileSummaryResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Search Profiles Search Profiles Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "search profiles"
+        ],
+        "summary": "Save a new search profile",
+        "description": "Save the profile. Without `search_areas` it searches in Europe.",
+        "operationId": "save_search_profile_search_profiles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSearchProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchProfileResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SEARCH_PROFILE_NAME_TAKEN`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST` or `INVALID_SEARCH_PROFILE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search-profiles/{profile_id}": {
+      "get": {
+        "tags": [
+          "search profiles"
+        ],
+        "summary": "Read a search profile",
+        "description": "Return the profile with its content and its current version.",
+        "operationId": "load_search_profile_search_profiles__profile_id__get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchProfileResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search-profiles/{profile_id}/revise": {
+      "post": {
+        "tags": [
+          "search profiles"
+        ],
+        "summary": "Save an edited search profile",
+        "description": "Replace the profile with the edited one. Send every field.",
+        "operationId": "revise_search_profile_search_profiles__profile_id__revise_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseSearchProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchProfileResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SEARCH_PROFILE_CHANGED` or `SEARCH_PROFILE_NAME_TAKEN`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST` or `INVALID_SEARCH_PROFILE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_preview_resume_import_resumes_import_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_resume_import_resumes_import_preview_post"
+      },
+      "BulletBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Keep it to edit an item. Leave it out if new.",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "BulletBody",
+        "description": "A bullet of a project or a job."
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetailBody"
+            },
+            "type": "array",
+            "title": "Details",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "description": "A stable code, a message for people and the details."
+      },
+      "ErrorDetailBody": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ErrorDetailBody",
+        "description": "One problem: the affected field and what is wrong. It never repeats the value."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "Body of every error response."
+      },
+      "FiltersBody": {
+        "properties": {
+          "excluded_title_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Title Words"
+          },
+          "excluded_description_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Description Words"
+          },
+          "excluded_technologies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Technologies"
+          },
+          "excluded_seniority": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Seniority"
+          },
+          "excluded_companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Companies"
+          },
+          "excluded_sectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Sectors"
+          },
+          "excluded_contract_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Contract Types"
+          },
+          "accepted_languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accepted Languages",
+            "description": "Any of `ar`, `ca`, `de`, `en`, `es`, `eu`, `fr`, `gl`, `it`, `ja`, `nl`, `pl`, `pt`, `ru`, `sv`, `zh`"
+          },
+          "workplace": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Workplace",
+            "description": "Any of `remote`, `hybrid`, `on_site`"
+          },
+          "max_offer_age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Offer Age Days",
+            "description": "1 or more days, or `null` for no limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "excluded_title_words",
+          "excluded_description_words",
+          "excluded_technologies",
+          "excluded_seniority",
+          "excluded_companies",
+          "excluded_sectors",
+          "excluded_contract_types",
+          "accepted_languages",
+          "workplace",
+          "max_offer_age_days"
+        ],
+        "title": "FiltersBody",
+        "description": "Every filter. An empty one means no filter."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "api": {
+            "type": "string",
+            "const": "ok",
+            "title": "Api",
+            "default": "ok"
+          },
+          "database": {
+            "type": "string",
+            "const": "ok",
+            "title": "Database",
+            "default": "ok"
+          }
+        },
+        "type": "object",
+        "title": "HealthResponse",
+        "description": "Both parts answer."
+      },
+      "JobTitleBody": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "A job title to search for"
+          },
+          "synonyms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Synonyms",
+            "description": "Other ways of writing the title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "synonyms"
+        ],
+        "title": "JobTitleBody",
+        "description": "A job title, complete."
+      },
+      "NewFiltersBody": {
+        "properties": {
+          "excluded_title_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Title Words",
+            "default": []
+          },
+          "excluded_description_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Description Words",
+            "default": []
+          },
+          "excluded_technologies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Technologies",
+            "default": []
+          },
+          "excluded_seniority": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Seniority",
+            "default": []
+          },
+          "excluded_companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Companies",
+            "default": []
+          },
+          "excluded_sectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Sectors",
+            "default": []
+          },
+          "excluded_contract_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Contract Types",
+            "default": []
+          },
+          "accepted_languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accepted Languages",
+            "description": "Any of `ar`, `ca`, `de`, `en`, `es`, `eu`, `fr`, `gl`, `it`, `ja`, `nl`, `pl`, `pt`, `ru`, `sv`, `zh`",
+            "default": []
+          },
+          "workplace": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Workplace",
+            "description": "Any of `remote`, `hybrid`, `on_site`",
+            "default": []
+          },
+          "max_offer_age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Offer Age Days",
+            "description": "1 or more days, or `null` for no limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NewFiltersBody",
+        "description": "The filters of a new profile. Leave out the ones you do not need."
+      },
+      "NewJobTitleBody": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "A job title to search for"
+          },
+          "synonyms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Synonyms",
+            "description": "Other ways of writing the title",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "NewJobTitleBody",
+        "description": "A job title of a new profile."
+      },
+      "NewSearchAreasBody": {
+        "properties": {
+          "worldwide": {
+            "type": "boolean",
+            "title": "Worldwide",
+            "description": "If true, leave regions and countries empty",
+            "default": false
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions",
+            "description": "Any of `europe`, `africa`, `asia`, `middle_east`, `north_america`, `latin_america`, `oceania`",
+            "default": []
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries",
+            "description": "Each one an ISO 3166-1 alpha-2 code in capitals, such as `ES`",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NewSearchAreasBody",
+        "description": "Where a new profile searches."
+      },
+      "ProjectBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Keep it to edit an item. Leave it out if new.",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/BulletBody"
+            },
+            "type": "array",
+            "title": "Bullets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "note",
+          "bullets"
+        ],
+        "title": "ProjectBody",
+        "description": "A project."
+      },
+      "ResumeContentBody": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "contact": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Contact"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionBody"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectBody"
+            },
+            "type": "array",
+            "title": "Projects"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleBody"
+            },
+            "type": "array",
+            "title": "Roles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "full_name",
+          "contact",
+          "sections",
+          "projects",
+          "roles"
+        ],
+        "title": "ResumeContentBody",
+        "description": "Everything the CV says."
+      },
+      "ResumeResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ResumeContentBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "created_at",
+          "updated_at",
+          "content"
+        ],
+        "title": "ResumeResponse",
+        "description": "A saved CV."
+      },
+      "ResumeSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "updated_at"
+        ],
+        "title": "ResumeSummaryResponse",
+        "description": "A saved CV in the list."
+      },
+      "ReviseResumeRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version you read before editing"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Your name for this CV"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ResumeContentBody"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "content"
+        ],
+        "title": "ReviseResumeRequest",
+        "description": "An edited CV, complete: what is left out is deleted."
+      },
+      "ReviseSearchProfileRequest": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version you read before editing"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Your name for this search"
+          },
+          "resume_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resume Id",
+            "description": "The saved CV that offers are compared with"
+          },
+          "work_country": {
+            "type": "string",
+            "title": "Work Country",
+            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`"
+          },
+          "job_titles": {
+            "items": {
+              "$ref": "#/components/schemas/JobTitleBody"
+            },
+            "type": "array",
+            "title": "Job Titles"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/FiltersBody"
+          },
+          "search_areas": {
+            "$ref": "#/components/schemas/SearchAreasBody"
+          },
+          "looking_for": {
+            "type": "string",
+            "title": "Looking For",
+            "description": "What you are looking for, in your words"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "resume_id",
+          "work_country",
+          "job_titles",
+          "filters",
+          "search_areas",
+          "looking_for"
+        ],
+        "title": "ReviseSearchProfileRequest",
+        "description": "An edited search profile, with every field: what is left out is an error."
+      },
+      "RoleBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Keep it to edit an item. Leave it out if new.",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/BulletBody"
+            },
+            "type": "array",
+            "title": "Bullets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "period",
+          "company",
+          "location",
+          "bullets"
+        ],
+        "title": "RoleBody",
+        "description": "A job."
+      },
+      "SaveResumeRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Your name for this CV"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ResumeContentBody"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "content"
+        ],
+        "title": "SaveResumeRequest",
+        "description": "A new CV."
+      },
+      "SaveSearchProfileRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Your name for this search"
+          },
+          "resume_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resume Id",
+            "description": "The saved CV that offers are compared with"
+          },
+          "work_country": {
+            "type": "string",
+            "title": "Work Country",
+            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`"
+          },
+          "job_titles": {
+            "items": {
+              "$ref": "#/components/schemas/NewJobTitleBody"
+            },
+            "type": "array",
+            "title": "Job Titles"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/NewFiltersBody",
+            "default": {
+              "excluded_title_words": [],
+              "excluded_description_words": [],
+              "excluded_technologies": [],
+              "excluded_seniority": [],
+              "excluded_companies": [],
+              "excluded_sectors": [],
+              "excluded_contract_types": [],
+              "accepted_languages": [],
+              "workplace": []
+            }
+          },
+          "search_areas": {
+            "$ref": "#/components/schemas/NewSearchAreasBody",
+            "default": {
+              "worldwide": false,
+              "regions": [
+                "europe"
+              ],
+              "countries": []
+            }
+          },
+          "looking_for": {
+            "type": "string",
+            "title": "Looking For",
+            "description": "What you are looking for, in your words",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "resume_id",
+          "work_country",
+          "job_titles"
+        ],
+        "title": "SaveSearchProfileRequest",
+        "description": "A new search profile."
+      },
+      "SearchAreasBody": {
+        "properties": {
+          "worldwide": {
+            "type": "boolean",
+            "title": "Worldwide",
+            "description": "If true, leave regions and countries empty"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions",
+            "description": "Any of `europe`, `africa`, `asia`, `middle_east`, `north_america`, `latin_america`, `oceania`"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries",
+            "description": "Each one an ISO 3166-1 alpha-2 code in capitals, such as `ES`"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "worldwide",
+          "regions",
+          "countries"
+        ],
+        "title": "SearchAreasBody",
+        "description": "Where to search, complete."
+      },
+      "SearchProfileResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "resume_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resume Id"
+          },
+          "work_country": {
+            "type": "string",
+            "title": "Work Country"
+          },
+          "job_titles": {
+            "items": {
+              "$ref": "#/components/schemas/JobTitleBody"
+            },
+            "type": "array",
+            "title": "Job Titles"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/FiltersBody"
+          },
+          "search_areas": {
+            "$ref": "#/components/schemas/SearchAreasBody"
+          },
+          "looking_for": {
+            "type": "string",
+            "title": "Looking For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "created_at",
+          "updated_at",
+          "resume_id",
+          "work_country",
+          "job_titles",
+          "filters",
+          "search_areas",
+          "looking_for"
+        ],
+        "title": "SearchProfileResponse",
+        "description": "A saved search profile."
+      },
+      "SearchProfileSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "updated_at"
+        ],
+        "title": "SearchProfileSummaryResponse",
+        "description": "A saved search profile in the list."
+      },
+      "SectionBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Keep it to edit an item. Leave it out if new.",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "is_skill": {
+            "type": "boolean",
+            "title": "Is Skill"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "text",
+          "is_skill"
+        ],
+        "title": "SectionBody",
+        "description": "A section, or a group of skills."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

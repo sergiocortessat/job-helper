@@ -8,7 +8,7 @@ from fastapi_offline import FastAPIOffline
 
 from job_helper.presentation.api.error_responses import register_error_handlers
 from job_helper.presentation.api.origin_guard import OriginGuard
-from job_helper.presentation.api.routes import health, resumes
+from job_helper.presentation.api.routes import health, profiles, resumes
 from job_helper.presentation.api.services import ApiServices
 
 _LOCAL_HOSTS = ["127.0.0.1", "localhost"]
@@ -26,4 +26,5 @@ def create_app(services: ApiServices, *, allowed_origins: Iterable[str]) -> Fast
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_LOCAL_HOSTS)
     app.include_router(health.router)
     app.include_router(resumes.router)
+    app.include_router(profiles.router)
     return app

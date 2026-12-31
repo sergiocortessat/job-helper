@@ -28,6 +28,13 @@ These lines run from the repository root. All the Python code is in `backend/`. 
 
 Simple mode. Base branch `staging`. One task at a time in `staging`. The pull request goes from `staging` to `main`, not as a draft, and the person merges it with a merge commit. Before handing over, every command that agents run must pass (see [Comandos](#comandos)).
 
+Every task goes through `/delivery-workflow` with its cycle, not only through the skills that create the issue, the commit and the pull request:
+
+- **Full cycle:** the issue gets its spec, plan and tasks, and the workflow's agents write, test and check the change in rounds.
+- **Short cycle (`Ciclo lite`):** only for the small changes that the workflow itself allows.
+- **Review first:** the cycle stops before every commit, push or pull request until the person has reviewed the result and says yes.
+- **No cycle:** only when the person asks for it in that task.
+
 ## Data that leaves the machine
 
 With `MODEL_PROVIDER=claude`, the offer, the criteria, the profile and the content of the master CV (without the name or contact header) are sent to Anthropic, which keeps them for up to 30 days (up to 2 years if an automatic system flags them). Details in [README.md](README.md#use-claude-optional).
@@ -52,6 +59,7 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - alembic
 - anthropic
 - fastapi
+- fastapi-offline
 - httpx
 - langchain-anthropic
 - langchain-ollama
@@ -63,6 +71,7 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - psycopg
 - pydantic
 - python-dotenv
+- python-multipart
 - pyyaml
 - rich
 - sqlalchemy
