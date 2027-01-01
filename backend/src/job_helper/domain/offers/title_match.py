@@ -11,7 +11,7 @@ _GENDER_ENDING = re.compile(r"(?<=\w)(?:/(?:a|o|as|os|ra)(?!\w)|\((?:a|o|as|os|r
 _SPLIT_END = re.compile(r"\b(back|front)[\s-]+end\b")
 _SPLIT_STACK = re.compile(r"\bfull[\s-]+stack\b")
 # `+` and `#` stay at the end of a word, so "c++" and "c#" are not "c".
-_WORD = re.compile(r"[^\W_]+[+#]*")
+WORD = re.compile(r"[^\W_]+[+#]*")
 
 
 def title_matches(title: str, job_titles: tuple[JobTitle, ...]) -> bool:
@@ -30,4 +30,4 @@ def _words(text: str) -> set[str]:
     text = _GENDER_ENDING.sub("", normalize(text))
     text = _SPLIT_END.sub(r"\1end", text)
     text = _SPLIT_STACK.sub("fullstack", text)
-    return set(_WORD.findall(text))
+    return set(WORD.findall(text))

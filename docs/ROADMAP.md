@@ -202,10 +202,20 @@ The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, imp
 2. **Prefilter** by title and remove duplicates: first by source and id, then by normalized company and title, merging their countries.
 3. **Complete the text.** If the link belongs to Greenhouse, Lever or Ashby, the text is read from their public API. Otherwise the offer is marked "incomplete description" and is not scored until the person pastes the text.
 4. **Extract** with the light tier: technologies, seniority, salary, workplace, languages, and the countries the job can be done from.
-5. **Filter** with rules and no AI. Missing data does not discard an offer; it shows a notice.
+5. **Filter** with [rules and no AI](#rules-without-ai). Missing data does not discard an offer; it shows a notice.
 6. **Score** with the standard tier, from 0 to 100, with reasons and checked quotes. `company_size` leaves the rubric because the new sources do not provide it.
 
+Offers are filtered and saved in batches while the search runs, and shown as they are found (decided by the person, 2027-01-01).
+
 An offer that was already extracted or scored is not paid for again. If the profile or the CV changes, the score is marked as outdated and the person decides whether to repeat it.
+
+### Rules without AI
+
+The rules are in `backend/src/job_helper/domain/search/`. Nothing runs them yet: [task 4 of delivery 2](#tasks-of-delivery-2) does.
+
+- **Order:** the title, then the filters of the profile, then [location](#location). The first rule that fails leaves the offer out. An offer that stays gets notices, such as `salary_not_stated`. Both are codes, listed in `verdict.py`.
+- **Filters:** excluded companies, title words, contract types, seniority, technologies and description words; accepted languages; workplace; maximum age. An empty filter does nothing, and missing data never leaves an offer out. The sector is not checked.
+- **Duplicates:** the same source and id, or the same company and title, ignoring capitals, accents, punctuation and endings such as "(m/f/d)". Offers without a company are not joined by title. A joined offer keeps both sources and all the places (worldwide wins), and a saved offer keeps its id, status and the dates set by the app.
 
 ### Location
 
@@ -214,11 +224,37 @@ A profile asks two separate questions:
 - **Which country do you work from?** The question is optional, and it only matters for remote offers. The country never affects hybrid or on-site offers.
 - **Where do you want to search?** A new profile starts with Europe selected. It can be changed to single countries, other regions or the whole world. This answer decides hybrid and on-site offers, and which countries the sources are asked for.
 
-In delivery 2, a remote offer is decided like this:
+The rule, where an unknown workplace counts as remote:
 
-- **With no country,** only "Where to search" decides. With Europe selected, a "US only" remote offer is left out.
-- **With a country,** a remote offer is left out for this reason only when it clearly says it does not hire there. "Remote in Germany" with no more detail is kept, with a notice to check whether they hire from the person's country.
-- **An offer that only says "Remote",** with no places, is always kept, with or without a country.
+| Offer | Result |
+| --- | --- |
+| Hybrid or on-site | Only "Where to search" decides. Without places it is kept with a notice, also when searching the whole world |
+| Remote, with no places or open to the whole world | Kept |
+| Remote, no country to work from | Kept only if one of its places is in "Where to search". With Europe selected, a "US only" offer is left out |
+| Remote, its places include the person's country | Kept |
+| Remote, its places do not include it | Kept with a notice to check whether they hire there. Left out only if the text clearly says no |
+
+With a country, a remote offer that is kept although its text clearly says no gets a notice.
+
+The text (title and description, sentence by sentence) **clearly says no** only with one of these phrases and a country or region that does not include the person's country:
+
+| Form | English | Spanish |
+| --- | --- | --- |
+| Phrase, then the place | "must be based in", "must be located in", "must live in", "must reside in", "only open to candidates in", "only open to candidates based in", "only open to candidates located in" | "imprescindible residir en", "imprescindible vivir en", "obligatorio residir en", "debes residir en", "debe residir en", "solo para residentes en", "solo para residentes de" |
+| Around the place | "residents of … only" | |
+| "only" form | "… only" | "solo …" |
+
+- **Places:** countries and regions in English or Spanish, and short forms such as "EU", "US" and "UK". Cities and unknown places do not count. The place comes right next to the phrase, with at most an article between them, and several places can be listed.
+- **"only" forms:** they count only at certain positions in a sentence. In the title, "(Germany only)" counts alone, unless the title has one of the words below. In the description, these forms and "residents of … only" count only in a sentence made of places and a short list of words, with at least one word about the job or the place, such as "Remote" or "Location". So "Germany only." alone is not a clear no, and neither is "Parental leave for residents of Germany only".
+
+It is **not a clear no** when:
+
+- the same sentence names a place that includes the person's country, or says the whole world;
+- a negation comes before the phrase, or the sentence states a preference ("ideally");
+- "or" and something unknown follow the places of the first form ("Germany or nearby");
+- the name is "Georgia" or "Granada", which are also other places, or "city", "office", "time", "timezone" or "hours" follow it.
+
+Some words speak of something else than the person: office, headquarters, company, work permit, visa, time zone or hours, and their Spanish forms. In the title, an "only" form and "residents of … only" do not count when the title has one of them ("time zone: Germany only"). A phrase does not count when one of them is right before it: "Our office must be located in Germany." keeps the offer. The full lists of words are in `location_phrases.py` (in `domain/search/`) and `domain/place_names.py`.
 
 Europe is a starting value, not a limit: with a country, this rule also keeps remote offers from companies outside Europe. The offer list also has a country filter that does not change the profile.
 
@@ -315,7 +351,7 @@ A search of all of Europe on Himalayas is about one query per country for each t
 Not done yet, and needed by these terms:
 
 - Credit and links, and how a saved offer that has closed is shown: task 5 of delivery 2.
-- Closed offers after they are saved, and how often a search asks the sources: task 4 of delivery 2. The same search waits an hour. Task 4 also decides what happens when another profile, or an edited one, is searched within that hour.
+- Closed offers after they are saved, and how often a search asks the sources: [task 4 of delivery 2](#tasks-of-delivery-2).
 - Answers are not cached. The hour between equal searches is the only limit on repeated requests.
 
 **Open decision for delivery 3 (not verified):** clause 113(c) of Himalayas says its jobs are not passed on to third parties. Before scoring them with Claude, the person has to decide whether that is allowed or whether only the local model is used for them.
@@ -380,12 +416,17 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 
 1. **Offers and their statuses.** The "Not for me" decision, the three tables, list, open and mark over the API, and a migration. Every status can be changed to any other, so interview, offer and rejected work from here. Done.
 2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Done: both sources can be read, and no search runs them until task 4.
-3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters.
+3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters. Done: see [the rules](#rules-without-ai).
 4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration. Each search leaves the offers that have closed out of the new ones, and checks the saved offers again with the filters of the profile. The same search (same profile, unchanged) does not ask the sources again within an hour.
+   - **Batches:** offers are filtered and saved in batches. Countries chosen by hand go first, then the largest job markets, then the rest; none is left out. Progress says how far the search is (for example "18 of 54 countries") and how many offers it has so far.
+   - **Before building:** explain to the person, if it is a problem, that a later batch can add countries to a saved offer, so a left-out offer can come in and the counts can change.
+   - **Open:** what happens when another profile, or an edited one, is searched within that hour.
 5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list.
    - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there.
 6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
-   - **Draw before building:** the text and place of the number of offers left out by their title, which suggests adding a synonym.
+   - **Progress and result:** the progress card stays on top until the end, then becomes the result: new offers, offers already in the list and offers left out by title. "New" counts the new ones from the start.
+   - **The list does not move:** new arrivals wait behind a button ("5 more offers. Show them"), also after the end. The button lasts for that visit; after a reload or coming back, all of them are in the list.
+   - **Draw before building,** on desktop and phone: the progress card, the result and the button. Also the text and place of the number of offers left out by their title, which suggests adding a synonym.
 
 ### Sessions
 
