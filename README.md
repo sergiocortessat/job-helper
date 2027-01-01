@@ -15,7 +15,7 @@ The current tool does not need Node. The [web app](#web-app-next-version) does.
 
 ## Web app (next version)
 
-Today it has one page, which lists your saved CVs. You save them from the API's documentation page, `http://127.0.0.1:8000/docs`. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
+Today it works with CVs: it lists the saved ones, imports a `.md` file or starts an empty form, and lets you review, edit and save. It cannot delete a CV yet. The CV goes only to the API on your machine. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
 
 ```bash
 make install

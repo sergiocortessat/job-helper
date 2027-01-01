@@ -6,11 +6,13 @@ type Props = {
   title: string;
   /** Lets a page move the focus to its title. */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** The main action of the page, at the end of the title line. */
+  action?: ReactNode;
   children: ReactNode;
 };
 
 /** The header with the menu and the page title, and the content under it. */
-export function PageFrame({ title, titleRef, children }: Props) {
+export function PageFrame({ title, titleRef, action, children }: Props) {
   const t = useTranslations("Header");
 
   return (
@@ -21,9 +23,16 @@ export function PageFrame({ title, titleRef, children }: Props) {
             <p className="font-bold font-heading text-xl">{t("productName")}</p>
             <MainMenu />
           </div>
-          <h1 ref={titleRef} tabIndex={-1} className="font-semibold text-page-title">
-            {title}
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className="wrap-anywhere min-w-0 font-semibold text-page-title"
+            >
+              {title}
+            </h1>
+            {action}
+          </div>
         </div>
       </header>
       <main className="page-margins mx-auto w-full max-w-content py-6">{children}</main>

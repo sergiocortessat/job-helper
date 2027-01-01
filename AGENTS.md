@@ -94,6 +94,7 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - pyyaml
 - react
 - react-dom
+- react-hook-form
 - rich
 - shadcn
 - sqlalchemy
@@ -102,6 +103,7 @@ Antes de escribir código o configuración con estas librerías, consulta su doc
 - typescript
 - uvicorn
 - vitest
+- zod
 
 Context7 envía el nombre de la librería y la pregunta a un servicio de terceros: no incluyas secretos, datos personales ni código privado en una consulta.
 <!-- /delivery-workflow:context7 -->

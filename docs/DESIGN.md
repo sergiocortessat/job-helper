@@ -1,14 +1,14 @@
 # Design
 
-How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app has these colours and fonts, the header, the menu and the CVs page. The other pages arrive with the [deliveries](ROADMAP.md#deliveries). Sizes are in px.
+How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app has these colours and fonts, the header, the menu and the [CVs pages](#cvs). The other pages arrive with the [deliveries](ROADMAP.md#deliveries). Sizes are in px.
 
 ## What was drawn and checked
 
 - **Drawings:** [the canvas](https://claude.ai/artifact/B68P8jGHt6iy8US6ruCWMp), page "Combined", version 1. Only its owner can open it; this document is enough without it.
 - **Drawn, in light:** Jobs on desktop and on the phone, an open offer on the phone, and Profiles on desktop. All data in the drawings is fictional.
-- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs page](#cvs) was approved from pictures on 2026-12-31, and the canvas has no drawing of it.
-- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs and "Page not found" pages, and test the keyboard, reflow at 320 and dark on the CVs page.
-- **Not tested yet:** a screen reader, zoom, Safari, Firefox and a real phone. Test each new page in the real app, and check it in dark.
+- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs pages](#cvs) were approved from pictures on 2026-12-31, and the canvas has no drawing of them.
+- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs list, the import page, the form with errors, a dialog and "Page not found", in light and dark. They also test the keyboard and reflow at 320.
+- **Not tested yet:** a screen reader, zoom, Safari, Firefox, a real phone and its on-screen keyboard. Test each new page in the real app, and check it in dark.
 
 ## Colours
 
@@ -29,11 +29,13 @@ Each colour has a role. The values are CSS variables in one file, `frontend/app/
 | Match: highlight, strong score, reason number | `#ffe45c` / `#15151a` | `#ffe45c` / `#15151a` |
 | Main action and selected option, below the header | `#15151a` / `#ffffff` | `#f6f5f0` / `#15151a` |
 | Warning, and what is missing | `#8f3a00` | `#f6b777` |
-| Error | `#b3261e` | `#ffb4ab` |
+| Error, and confirming a loss | `#b3261e` | `#ffb4ab` |
 | Row hover | `#e8e8e2` | `#2e2e37` |
 | Chip (a typed value) | `#efefeb` | `#2e2e37` |
+| Backdrop, behind a dialog | black at half opacity | the same |
 
 - Below the header, yellow means only "this matches you". For that reason a selected option, which is a ticked choice in a form such as Remote, is black in light and off-white in dark.
+- Red, the error colour, is only for errors and for confirming a loss.
 - An error always has text, not only the error colour.
 - Light or dark follows the system setting. There is no switch.
 - The header is yellow in light and not in dark. In dark, a divider line separates it from the page.
@@ -71,14 +73,43 @@ Nothing is smaller than 13. Form fields are at least 16, because iOS zooms in be
 | Chip | 8 |
 | Tab | Fully round |
 
-- Main buttons, fields, tabs and menu links are at least 44 high. No target is under 24 x 24.
+- Buttons, fields, tabs and menu links are at least 44 high. No target is under 24 x 24.
 - Content is up to 1180 wide, with a side margin of 5 % on desktop and 16 on the phone.
 - No shadows, gradients, glass or decorative pictures.
 - Icons come from Lucide and are never shown without a name.
 
+## Shared components
+
+Buttons, fields, dialogs, the folding part and the file button are in `frontend/components/ui/`. These are the rules:
+
+1. Every button uses the shared `Button`, or its style (`buttonVariants`) when it is a link. The trigger of the folding part is not one: it belongs to that component.
+2. A page only places it, for example with space around it or full width on the phone. It never changes its padding, height, colour, corners or text size.
+3. A new look, such as "Cancel" or "Delete", is added once to the shared button as a named variant, and written in the table below.
+4. The same applies to fields, dialogs and every other component in `components/ui/`.
+
+`frontend/tests/unit/design-system.test.ts` checks these rules. It fails when a file outside `components/ui/` draws its own button, field or dialog, imports Base UI, or changes the look of a shared component. It reads `app/`, `features/`, `components/layout/`, `components/shared/` and `providers/`. It cannot see every way of doing it: the top of the file lists what it misses, so the rules still count there.
+
+### Buttons
+
+Every variant has the same size, corners (12) and keyboard outline. A disabled one is the same button at half opacity.
+
+| Variant | Look | Used for |
+| --- | --- | --- |
+| `primary` (default) | Filled with the main action colour | The main action: "Save CV", "Choose a file", "Try again" |
+| `secondary` | Surface background and control border | Other actions, such as "Discard", "Add a job" and every "Remove" |
+| `danger` | Surface background, border and text in the error colour | Only to confirm a loss: "Discard changes" |
+| `header` | Filled with the header's main button colour | The main action in the header: "Import CV" |
+
+### Fields, dialog, folding part and file button
+
+- **Field:** the label is above, with an optional hint under the box in quiet text. With an error, the border is 2 px in the error colour and the error text is under the box. A long text is in a box that grows with it, where the browser can do that. The fields ask the browser not to remember them.
+- **Dialog:** a surface over the backdrop, with a title, a text and its buttons. The focus starts on the first button, which loses nothing. The Escape key closes it, which also loses nothing.
+- **Folding part:** a full-width button with a chevron. What was typed in a closed part is kept.
+- **File button:** a button that opens the file window. The same file can be chosen again.
+
 ## Header and menu
 
-The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a page title that says something. The menu shows only the pages that exist and marks the current one. "Page not found" and "Something went wrong" have the same header.
+The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a page title that says something. The menu shows only the pages that exist and marks the current one, also on the pages under it. "Page not found" and "Something went wrong" have the same header.
 
 - **Desktop, from 1024:** the menu is in the header, and the current page is a fully round tab.
 - **Phone, below 1024:** the menu is fixed at the bottom, on the surface colour with a divider on top, with an icon and a label. It stays clear of the safe area of the phone and hides no content or focused element.
@@ -87,7 +118,8 @@ The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a 
 | --- | --- | --- | --- |
 | Jobs | A sentence with the result: "6 new offers, 2 of them strong" | The Profile selector, and tabs with counts (New, Saved, Applied, Interview, All) | Search now, in the header |
 | Profiles | A sentence that sums up the search: "Backend and Python developer roles, remote or hybrid, anywhere in Europe" | One tab per profile, and "New profile" | Save profile, in the bar at the bottom |
-| CVs | The number of saved CVs: "2 saved CVs" | Nothing | None; "Try again" after an error |
+| CVs | The number of saved CVs: "2 saved CVs" | "Import CV" | "Import CV", in the header; "Try again" after an error |
+| Import a CV, and a saved CV | See [CVs](#cvs) | Nothing | "Choose a file", then "Save CV" in the bar at the bottom |
 
 On Jobs there is one main action in the header and one in the open offer: Search now and Save.
 
@@ -120,7 +152,9 @@ One surface, with sections divided by lines. It has two columns on desktop. On t
 
 ## CVs
 
-One surface with the saved CVs, in the order of their names, separated by thin lines. A row has the name and the date of its last change ("Updated 30 December 2026"), in the time zone of the browser. The date is on the right on desktop and under the name on the phone. Rows are not links.
+### List
+
+One surface with the saved CVs, in the order of their names, separated by thin lines. A row has the name and the date of its last change ("Updated 30 December 2026"), in the time zone of the browser. The date is on the right on desktop and under the name on the phone. Each row is a link to its CV, with the row hover colour. "Import CV" is in the header.
 
 The title is "No saved CVs yet" when there are none, and "Your CVs" while loading and after an error.
 
@@ -131,6 +165,33 @@ The title is "No saved CVs yet" when there are none, and "Your CVs" while loadin
 | Error | A heading in the error colour, a text and "Try again". The API does not answer (also after 10 seconds with no answer), the database does not answer, or another error |
 
 A screen reader is told the loading, result, empty and error texts. "Try again" keeps the focus while it runs, and after it works the focus moves to the page title.
+
+### Import a CV
+
+The person chooses a `.md` file, or starts with an empty form. The file only fills the form: it is not kept, and nothing is saved until "Save CV". While the file is read, the page says so and both buttons are disabled. A file that cannot be read is explained above "Choose a file", with its name. Once the form is on screen, the title is "Review your CV" for a file and "New CV" for an empty form.
+
+### The form
+
+A new CV and a saved CV use the same form, one surface with these parts: the name of the CV, the contact details, the text sections, the skills, the jobs and the projects. The title of a saved CV's page is its name. That page also has loading, "does not exist" and error states.
+
+| | Desktop, from 1024 | Phone, below 1024 |
+| --- | --- | --- |
+| Parts | Heading and count on the left, fields on the right | Each part folds and starts closed; a closed one shows a summary |
+| "Remove" of a section, group, job or project | At the top of the item | At the end of the item |
+
+An item without a title is named by its number, such as "Job 1". A contact detail has no "Remove": leaving its value empty drops it on save, and an added detail then loses its name too. After adding, the focus goes to the new field; after removing, it stays near.
+
+### Saving and leaving
+
+- **Bar:** fixed at the bottom, above the menu on the phone, with "Discard" and "Save CV". A new CV always has it; a saved CV only when it has changes. The Enter key in a field does not save.
+- **While saving:** both buttons are disabled and nothing in the form can be changed.
+- **Saved:** "Your CV is saved." stays until the next change, and the focus moves to the page title.
+- **Errors:** a notice above the form takes the focus and has one link for each field in error. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
+- **Changed somewhere else:** the notice says so, nothing is overwritten and what was typed stays. "Load the saved version" replaces it, with no dialog. "Discard changes" after "Discard" also loads the saved version. If it cannot be loaded, what was typed stays and the notice says so.
+- **Other failures:** the notice says why, and what was typed stays.
+- **Dialogs:** "Discard your changes?" after "Discard", and "Leave without saving?" when leaving with unsaved changes. Both have "Keep editing" and "Discard changes". While a save is running, the second one says that the CV may still be saved. Closing or reloading the tab shows the browser's own question. Back and forward cannot always be stopped: see the [limits](ARCHITECTURE.md#leaving-with-unsaved-changes).
+
+A CV cannot be deleted from the web app yet.
 
 ## Every page
 
@@ -163,4 +224,4 @@ The level is WCAG 2.2 AA.
 | --- | --- |
 | Score limits of Strong, Good and Fair; they come from the backend | Delivery 3 |
 | The status behind "Not for me" | Before delivery 2 |
-| The Settings screen, and the screens to import and edit a CV | Not set |
+| The Settings screen | Not set |

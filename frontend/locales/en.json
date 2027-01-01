@@ -38,6 +38,201 @@
         "text": "Your CVs could not be loaded. Try again."
       }
     },
+    "tryAgain": "Try again",
+    "importCv": "Import CV"
+  },
+  "ImportPage": {
+    "tabTitle": "Import a CV - job-helper",
+    "title": "Import a CV",
+    "reviewTitle": "Review your CV",
+    "newTitle": "New CV",
+    "heading": "Choose your CV file",
+    "text": "A .md file of up to 1 MB. It only fills the form: the file is not kept, and nothing is saved until you press “Save CV”.",
+    "chooseFile": "Choose a file",
+    "noFile": "No file? You can write it yourself.",
+    "startEmpty": "Start with an empty form",
+    "reading": "Reading your file…",
+    "chooseAnother": "Choose a different file. You chose {file}.",
+    "chooseAgain": "Choose the file again. You chose {file}.",
+    "failures": {
+      "notMarkdown": "This is not a .md file.",
+      "tooLarge": "This file is larger than 1 MB.",
+      "notUtf8": "This file is not UTF-8 text.",
+      "sameId": "Two items in this file have the same id.",
+      "noContent": "This file has no sections, projects or jobs.",
+      "apiDown": "The API does not answer. Check that it is running.",
+      "other": "This file could not be read."
+    }
+  },
+  "ResumePage": {
+    "tabTitle": "CV - job-helper",
+    "pendingTitle": "Your CV",
+    "loading": "Loading your CV…",
+    "notFoundTitle": "This CV does not exist",
+    "notFoundText": "It may have been removed, or the address is wrong.",
+    "goToCvs": "Go to your CVs",
     "tryAgain": "Try again"
+  },
+  "ResumeForm": {
+    "name": {
+      "heading": "Name of this CV",
+      "note": "Only you see it.",
+      "label": "Name"
+    },
+    "contact": {
+      "heading": "You and your contact details",
+      "phoneHeading": "Contact details",
+      "fullName": "Full name",
+      "add": "Add a contact detail",
+      "addedName": "Contact detail {number}: name",
+      "addedValue": "Contact detail {number}: value",
+      "count": "{count, plural, one {# detail} other {# details}}",
+      "summary": "{name}, {details}",
+      "names": {
+        "title": "Title",
+        "email": "Email",
+        "phone": "Phone",
+        "linkedin": "LinkedIn",
+        "portfolio": "Portfolio",
+        "github": "GitHub",
+        "location": "Location"
+      }
+    },
+    "textSections": {
+      "heading": "Text sections",
+      "count": "{count, plural, one {# section} other {# sections}}",
+      "item": "Section {number}",
+      "title": "Section title",
+      "text": "Text",
+      "add": "Add a section",
+      "remove": "Remove section"
+    },
+    "skills": {
+      "heading": "Skills",
+      "count": "{count, plural, one {# group} other {# groups}}",
+      "item": "Skill group {number}",
+      "title": "Group",
+      "text": "Skills",
+      "add": "Add a group",
+      "remove": "Remove group"
+    },
+    "jobs": {
+      "heading": "Jobs",
+      "count": "{count, plural, one {# job} other {# jobs}}",
+      "item": "Job {number}",
+      "title": "Job title",
+      "company": "Company",
+      "period": "Period",
+      "location": "Location",
+      "add": "Add a job",
+      "remove": "Remove job"
+    },
+    "projects": {
+      "heading": "Projects",
+      "count": "{count, plural, one {# project} other {# projects}}",
+      "item": "Project {number}",
+      "title": "Project title",
+      "note": "Note",
+      "add": "Add a project",
+      "remove": "Remove project"
+    },
+    "lines": {
+      "heading": "What you did",
+      "label": "Line {number}",
+      "removeLabel": "Remove line {number}",
+      "remove": "Remove",
+      "add": "Add a line"
+    },
+    "saved": "Your CV is saved.",
+    "bar": {
+      "notSaved": "This CV is not saved yet",
+      "changed": "You have unsaved changes",
+      "discard": "Discard",
+      "save": "Save CV"
+    },
+    "errors": {
+      "nameEmpty": "Write a name.",
+      "nameLong": "Use up to 100 characters.",
+      "nameTaken": "Another CV has this name. Choose a different one.",
+      "fullName": "Write your full name.",
+      "cannotSave": "This text cannot be saved.",
+      "noName": "Write a name for this detail.",
+      "repeatedName": "Another detail has this name.",
+      "digitsName": "Use a name with letters.",
+      "sectionTitle": "Write a section title.",
+      "groupName": "Write a group name.",
+      "jobTitle": "Write a job title.",
+      "projectTitle": "Write a project title.",
+      "line": "Write the line, or remove it."
+    }
+  },
+  "DiscardDialog": {
+    "discardTitle": "Discard your changes?",
+    "text": "Your changes to this CV will be lost.",
+    "keep": "Keep editing",
+    "discard": "Discard changes",
+    "leaveTitle": "Leave without saving?",
+    "savingText": "Your CV is being saved. If you leave now, it may still be saved, and you will not see whether it was."
+  },
+  "SaveNotice": {
+    "fields": {
+      "heading": "{count, plural, one {# field needs a change} other {# fields need a change}}",
+      "text": "Nothing was saved. Correct {count, plural, one {it} other {them}} and press “Save CV” again."
+    },
+    "other": "Something else in this CV could not be saved.",
+    "otherOnly": {
+      "heading": "The CV could not be saved",
+      "text": "Nothing was saved. What you typed is still here."
+    },
+    "changed": {
+      "heading": "This CV changed somewhere else",
+      "text": "Your changes were not saved, so nothing is overwritten. Copy what you need before you load the saved version.",
+      "load": "Load the saved version",
+      "loadFailed": "The saved version could not be loaded. What you typed is still here."
+    },
+    "noAnswer": {
+      "heading": "The API did not answer",
+      "text": "The CV may or may not be saved. What you typed is still here.",
+      "newCv": "Check the list of CVs in another tab before saving again, so you do not save it twice.",
+      "savedCv": "If it was saved, the next save says that this CV changed somewhere else: that change is your own."
+    },
+    "databaseDown": {
+      "heading": "The database does not answer",
+      "text": "Nothing was saved. What you typed is still here."
+    },
+    "gone": {
+      "heading": "This CV no longer exists",
+      "text": "Nothing was saved. Copy what you need before you leave this page."
+    },
+    "unknown": {
+      "heading": "Something went wrong",
+      "text": "The CV may not be saved. What you typed is still here."
+    },
+    "labels": {
+      "name": "Name",
+      "fullName": "Full name",
+      "contactName": "Contact detail {number}: name",
+      "contactValue": "Contact detail {number}: value",
+      "textSections": {
+        "title": "Section {number}: section title",
+        "text": "Section {number}: text"
+      },
+      "skills": {
+        "title": "Skill group {number}: group",
+        "text": "Skill group {number}: skills"
+      },
+      "roles": {
+        "title": "Job {number}: job title",
+        "company": "Job {number}: company",
+        "period": "Job {number}: period",
+        "location": "Job {number}: location"
+      },
+      "projects": {
+        "title": "Project {number}: title",
+        "note": "Project {number}: note"
+      },
+      "jobLine": "Job {number}: line {line}",
+      "projectLine": "Project {number}: line {line}"
+    }
   }
 }

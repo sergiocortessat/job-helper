@@ -41,10 +41,14 @@ The web app, in `frontend/`, uses these direct dependencies. The licences are th
 | next-intl | MIT |
 | react | MIT |
 | react-dom | MIT |
+| react-hook-form | MIT |
 | shadcn | MIT |
 | tw-animate-css | MIT |
+| zod | MIT |
 
 Its development dependencies: @axe-core/playwright (MPL-2.0), @biomejs/biome (MIT OR Apache-2.0), @hey-api/openapi-ts (MIT), @playwright/test (Apache-2.0), @tailwindcss/turbopack (MIT), @testing-library/dom (MIT), @testing-library/jest-dom (MIT), @testing-library/react (MIT), @testing-library/user-event (MIT), @types/node (MIT), @types/react (MIT), @types/react-dom (MIT), dependency-cruiser (MIT), jsdom (MIT), tailwindcss (MIT), typescript (Apache-2.0), vitest (MIT).
+
+react-hook-form is Copyright (c) 2019-present Beier(Bill) Luo. zod is Copyright (c) 2025 Colin McDonnell.
 
 lucide-react is Copyright (c) 2026 Lucide Icons and Contributors. Its licence file also gives the MIT licence, Copyright (c) 2013-present Cole Bemis, for the icons taken from Feather.
 
