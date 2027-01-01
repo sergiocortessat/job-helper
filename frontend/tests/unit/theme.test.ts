@@ -5,22 +5,21 @@ import { describe, expect, it } from "vitest";
 const root = join(import.meta.dirname, "../..");
 const css = readFileSync(join(root, "app/globals.css"), "utf8");
 
-/** The colour variables of one `:root` block, as hex values. */
-function variables(block: string): Record<string, string> {
-  return Object.fromEntries(
-    [...block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [
-      m[1],
-      m[2].toLowerCase(),
-    ]),
-  );
-}
+// A colour is `--name: #light;` or `--name: light-dark(#light, #dark);`.
+const HEX = "(#[0-9a-fA-F]{6})";
+const COLOUR = new RegExp(
+  `--([a-z-]+):\\s*(?:${HEX}|light-dark\\(\\s*${HEX},\\s*${HEX}\\s*\\))\\s*;`,
+  "g",
+);
 
-const light = variables(css.match(/:root \{([^}]*--background[^}]*)\}/)?.[1] ?? "");
-// A variable that the dark block does not repeat keeps its light value, as in the browser.
-const dark = {
-  ...light,
-  ...variables(css.match(/prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/)?.[1] ?? ""),
-};
+const rootBlock = css.match(/:root \{([^}]*--background[^}]*)\}/)?.[1] ?? "";
+const light: Record<string, string> = {};
+const dark: Record<string, string> = {};
+// A variable with one value has it in light and in dark, as in the browser.
+for (const [, name, single, ofLight, ofDark] of rootBlock.matchAll(COLOUR)) {
+  light[name] = (single ?? ofLight).toLowerCase();
+  dark[name] = (single ?? ofDark).toLowerCase();
+}
 
 /** The values of docs/DESIGN.md, "Colours". Each role uses one variable. */
 const designLight: Record<string, string> = {
@@ -119,10 +118,23 @@ describe("colours of docs/DESIGN.md", () => {
     expect(dark.destructive).toBe("#ffb4ab");
   });
 
-  it("uses the system setting and no .dark class", () => {
-    expect(css).toContain("@media (prefers-color-scheme: dark)");
+  it("follows the system setting unless a theme is chosen, with no .dark class", () => {
+    expect(rootBlock).toContain("color-scheme: light dark;");
+    expect(css).toMatch(/:root\[data-theme="light"\] \{\s*color-scheme: light;\s*\}/);
+    expect(css).toMatch(/:root\[data-theme="dark"\] \{\s*color-scheme: dark;\s*\}/);
     expect(css).not.toMatch(/\.dark\b/);
-    expect(css).not.toMatch(/@custom-variant\s+dark/);
+  });
+
+  it("writes the dark colours once, in light-dark()", () => {
+    const outsideRoot = css.replace(rootBlock, "");
+    expect(outsideRoot).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("makes the dark: prefix follow the same choice", () => {
+    expect(css).toMatch(/@custom-variant dark \{/);
+    expect(css).toContain('[data-theme="dark"] *');
+    expect(css).toContain("@media (prefers-color-scheme: dark)");
+    expect(css).toContain(':root:not([data-theme="light"])');
   });
 });
 

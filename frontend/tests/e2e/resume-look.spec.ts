@@ -57,6 +57,9 @@ for (const colorScheme of SCHEMES) {
   test(`${colorScheme}: keyboard only at 320 px imports, edits and saves`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width: 320, height: 800 });
+    // Playwright catches the file window only from the first listener on. Added together with the
+    // key press, it can be too late on a busy computer, and the browser cancels the window.
+    page.on("filechooser", () => {});
     await openImport(page);
 
     // Enter on the button opens the file choice; the file is the example CV.

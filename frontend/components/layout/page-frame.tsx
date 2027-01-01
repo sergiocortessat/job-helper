@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode, Ref } from "react";
 import { MainMenu } from "./main-menu";
+import { ThemeSwitch } from "./theme-switch";
 
 type Props = {
   title: string;
@@ -22,6 +23,9 @@ export function PageFrame({ title, titleRef, action, children }: Props) {
           <div className="flex min-h-11 flex-wrap items-center gap-6">
             <p className="font-bold font-heading text-xl">{t("productName")}</p>
             <MainMenu />
+            <div className="ml-auto">
+              <ThemeSwitch />
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1

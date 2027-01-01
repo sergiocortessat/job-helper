@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { routing } from "@/lib/i18n/routing";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { QueryProvider } from "@/providers/query-provider";
 import "../globals.css";
 
@@ -40,7 +41,18 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}>
+    // The script in the head adds the theme to <html> before React takes over.
+    <html
+      lang={locale}
+      className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text of our own, no input
+          dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
+        />
+      </head>
       <body className="flex min-h-full flex-col">
         <NextIntlClientProvider>
           <QueryProvider>{children}</QueryProvider>

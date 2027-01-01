@@ -7,6 +7,18 @@
  * The names of the text sizes and radii below are also listed in lib/utils.ts.
  */
 
+/* The `dark:` prefix follows the same choice as the colours. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -65,35 +77,39 @@
   --container-content: 73.75rem;
 }
 
+/*
+ * Light or dark. Each colour that differs is written as light-dark(), and `color-scheme` picks the
+ * side: the system setting by default, or the choice of lib/theme.ts in `data-theme`.
+ */
 :root {
   color-scheme: light dark;
 
-  --background: #f4f4f2;
-  --foreground: #15151a;
-  --card: #ffffff;
-  --card-foreground: #15151a;
-  --popover: #ffffff;
-  --popover-foreground: #15151a;
-  --muted: #efefeb;
-  --muted-foreground: #5a5a64;
-  --border: #d6d6d0;
-  --input: #83837d;
-  --ring: #15151a;
-  --header: #ffe45c;
-  --header-foreground: #15151a;
-  --header-border: #15151a;
-  --header-selected: #15151a;
-  --header-selected-foreground: #ffffff;
+  --background: light-dark(#f4f4f2, #121216);
+  --foreground: light-dark(#15151a, #f6f5f0);
+  --card: light-dark(#ffffff, #1e1e24);
+  --card-foreground: light-dark(#15151a, #f6f5f0);
+  --popover: light-dark(#ffffff, #1e1e24);
+  --popover-foreground: light-dark(#15151a, #f6f5f0);
+  --muted: light-dark(#efefeb, #2e2e37);
+  --muted-foreground: light-dark(#5a5a64, #b3b2bc);
+  --border: light-dark(#d6d6d0, #34343d);
+  --input: light-dark(#83837d, #7a7a86);
+  --ring: light-dark(#15151a, #f6f5f0);
+  --header: light-dark(#ffe45c, #121216);
+  --header-foreground: light-dark(#15151a, #f6f5f0);
+  --header-border: light-dark(#15151a, #7a7a86);
+  --header-selected: light-dark(#15151a, #ffe45c);
+  --header-selected-foreground: light-dark(#ffffff, #15151a);
   --highlight: #ffe45c;
   --highlight-foreground: #15151a;
-  --primary: #15151a;
-  --primary-foreground: #ffffff;
-  --secondary: #efefeb;
-  --secondary-foreground: #15151a;
-  --accent: #e8e8e2;
-  --accent-foreground: #15151a;
-  --warning: #8f3a00;
-  --destructive: #b3261e;
+  --primary: light-dark(#15151a, #f6f5f0);
+  --primary-foreground: light-dark(#ffffff, #15151a);
+  --secondary: light-dark(#efefeb, #2e2e37);
+  --secondary-foreground: light-dark(#15151a, #f6f5f0);
+  --accent: light-dark(#e8e8e2, #2e2e37);
+  --accent-foreground: light-dark(#15151a, #f6f5f0);
+  --warning: light-dark(#8f3a00, #f6b777);
+  --destructive: light-dark(#b3261e, #ffb4ab);
   /* Behind a dialog, the same in light and dark. */
   --backdrop: rgb(0 0 0 / 0.5);
 
@@ -103,33 +119,12 @@
   --offer-text-size: 1.125rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #121216;
-    --foreground: #f6f5f0;
-    --card: #1e1e24;
-    --card-foreground: #f6f5f0;
-    --popover: #1e1e24;
-    --popover-foreground: #f6f5f0;
-    --muted: #2e2e37;
-    --muted-foreground: #b3b2bc;
-    --border: #34343d;
-    --input: #7a7a86;
-    --ring: #f6f5f0;
-    --header: #121216;
-    --header-foreground: #f6f5f0;
-    --header-border: #7a7a86;
-    --header-selected: #ffe45c;
-    --header-selected-foreground: #15151a;
-    --primary: #f6f5f0;
-    --primary-foreground: #15151a;
-    --secondary: #2e2e37;
-    --secondary-foreground: #f6f5f0;
-    --accent: #2e2e37;
-    --accent-foreground: #f6f5f0;
-    --warning: #f6b777;
-    --destructive: #ffb4ab;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 /* The room that the bottom menu of the phone takes (components/layout/main-menu.tsx). */

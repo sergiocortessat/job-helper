@@ -61,6 +61,7 @@ describe("error page", () => {
     withMessages(<ErrorPage retry={() => {}} />);
 
     expect(screen.getByRole("navigation", { name: "Main menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Theme:/ })).toBeTruthy();
   });
 });
 
@@ -70,6 +71,7 @@ describe("page not found", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Page not found");
     expect(screen.getByRole("navigation", { name: "Main menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Theme:/ })).toBeTruthy();
     const home = screen.getByRole("link", { name: "Go to the home page" });
     expect(home.getAttribute("href")).toBe("/");
   });

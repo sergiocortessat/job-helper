@@ -11,7 +11,8 @@
 - The `/docs` page of the API loads its scripts from this machine.
 - First version of the web app in `frontend/`: a page that lists the saved CVs, with its loading, empty and error states. The API accepts requests from its address, `http://localhost:3100`.
 - CVs in the web app: import a `.md` file or start with an empty form, review, edit and save, open a saved CV from the list, and a question before unsaved changes are lost. A CV cannot be deleted yet.
-- The look of the web app: light and dark as the system says, its own fonts, and a menu that moves to the bottom on the phone.
+- A theme button in the web app to choose System, Light or Dark. System is the default, and the choice stays in this browser.
+- The look of the web app: light and dark, its own fonts, and a menu that moves to the bottom on the phone.
 - `Makefile` in the root: `make dev` starts the API and the web app, and each check covers both. Continuous integration also checks the web app.
 - Flujo del día con shortlist y subcomandos `mark`, `list`, `similar` y `forget`.
 - Subcomando `tailor` para adaptar el CV y la carta a una oferta guardada, con modo de solo carta (`--letter`).
