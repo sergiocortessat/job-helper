@@ -69,6 +69,36 @@ export function useLeaveGuard(unsaved: boolean) {
   };
 }
 
+/**
+ * Whether the person went to another page while `running` was true: with a link of the web app,
+ * or with Back or Forward. It only watches, and stops nothing.
+ */
+export function useLeftWhile(running: boolean) {
+  const left = useRef(false);
+
+  useEffect(() => {
+    if (!running) return;
+    left.current = false;
+
+    function onClick(event: MouseEvent) {
+      if (openedLink(event)) left.current = true;
+    }
+    function onPopState() {
+      left.current = true;
+    }
+
+    // Before the link's own handler, which cancels the click.
+    window.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [running]);
+
+  return () => left.current;
+}
+
 /** The link and path that a click would open in this tab, if it is another page of the web app. */
 function openedLink(event: MouseEvent): { link: HTMLAnchorElement; path: string } | null {
   // A middle click, or a click with a key, opens another tab or downloads.

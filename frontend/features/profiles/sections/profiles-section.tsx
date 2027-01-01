@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
+import { DeletedMessage } from "@/components/shared/deleted-message";
 import { useRetryFocus } from "@/hooks/use-retry-focus";
 import { useRouter } from "@/lib/i18n/navigation";
 import { askForItem } from "@/lib/saved-item";
@@ -12,7 +13,7 @@ import { ProfileStates } from "../components/profile-states";
 import { profileQuery } from "../hooks/use-profile";
 import { useProfiles } from "../hooks/use-profiles";
 import { useResumes } from "../hooks/use-resumes";
-import { retriedProfile } from "../utils/just-saved";
+import { deletedProfile, retriedProfile } from "../utils/just-saved";
 import { waitFor } from "../utils/wait-for";
 
 /** Opens the first profile. With none, says how to get one. */
@@ -46,7 +47,11 @@ export function ProfilesSection() {
       {waiting ? (
         <ProfileStates state={waiting} loadingText={t("loadingList")} onRetry={tryAgain} />
       ) : (
-        <FirstSteps hasCv={resumes.view.kind === "ready" && resumes.view.items.length > 0} />
+        <>
+          {/* With a profile left, its page says it: this one only passes by. */}
+          <DeletedMessage handOver={deletedProfile} at="/profiles" titleRef={titleRef} />
+          <FirstSteps hasCv={resumes.view.kind === "ready" && resumes.view.items.length > 0} />
+        </>
       )}
     </PageFrame>
   );

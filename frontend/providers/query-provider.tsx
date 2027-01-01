@@ -15,6 +15,9 @@ function createQueryClient() {
         networkMode: "always",
       },
       mutations: {
+        // A finished one holds what was sent and answered, a whole CV or profile. It is dropped
+        // as soon as its page is gone. A running one stays, and its callbacks still run.
+        gcTime: 0,
         retry: false,
         networkMode: "always",
       },

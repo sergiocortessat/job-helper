@@ -30,6 +30,36 @@ export async function keepCopy(client: QueryClient, queryKey: QueryKey, item: Sa
   client.setQueryData(queryKey, (old: unknown) => keepNewest(old, item));
 }
 
+// The items deleted in this tab: their keys only, nothing of their content.
+const deleted = new WeakMap<QueryClient, Set<string>>();
+
+export function isDeleted(client: QueryClient, queryKey: QueryKey): boolean {
+  return deleted.get(client)?.has(hashKey(queryKey)) ?? false;
+}
+
+/** The mutation that deletes one item, so every page of the item knows that it is running. */
+export const deleteKey = (id: string) => ["delete", id];
+
+/** Takes an item that no longer exists out of memory and out of its list. */
+export async function forgetDeleted(
+  client: QueryClient,
+  queryKey: QueryKey,
+  listKey: QueryKey,
+  id: string,
+) {
+  // Recorded before it is removed: a page that draws it again must not ask for it.
+  deleted.set(client, (deleted.get(client) ?? new Set()).add(hashKey(queryKey)));
+  forgetAsked(queryKey);
+  client.removeQueries({ queryKey, exact: true });
+  // A list that is already on its way may still hold the item.
+  await client.cancelQueries({ queryKey: listKey });
+  client.setQueryData(listKey, (rows: { id: string }[] | undefined) =>
+    rows?.filter((row) => row.id !== id),
+  );
+  // Not waited for: the row is already gone.
+  void client.invalidateQueries({ queryKey: listKey });
+}
+
 // The items asked for on a tap, whose page has not opened yet: when each one was asked.
 const asked = new Map<string, number>();
 
@@ -38,6 +68,7 @@ export function askForItem<Item, Failure, Key extends QueryKey>(
   client: QueryClient,
   query: FetchQueryOptions<Item, Failure, Item, Key>,
 ) {
+  if (isDeleted(client, query.queryKey)) return;
   // An item with a copy is drawn from it, and its page checks it as on any other visit.
   if (client.getQueryData(query.queryKey) === undefined) {
     asked.set(hashKey(query.queryKey), Date.now());

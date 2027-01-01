@@ -13,13 +13,15 @@ const PROFILE_LIST_API = /\/search-profiles$/;
 
 /**
  * Every request that is not a prefetch, in order: "page /path" for the web app and
- * "api METHOD /path" for the API.
+ * "api METHOD /path" for the API. The scripts of a page are left out: one may load after the
+ * form is drawn.
  */
 function recordRequests(page: Page): string[] {
   const log: string[] = [];
   page.on("request", (request) => {
     if (request.headers()["next-router-prefetch"]) return;
     const url = new URL(request.url());
+    if (url.pathname.startsWith("/_next/")) return;
     if (url.port === "8100") log.push(`api ${request.method()} ${url.pathname}`);
     else if (url.port === "3101") log.push(`page ${url.pathname}`);
   });

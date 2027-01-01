@@ -280,6 +280,13 @@ class ResumeStore(Protocol):
         """Save the CV if the stored version is still `expected_version`; say if it was."""
         ...
 
+    def delete(self, resume_id: UUID, *, expected_version: int) -> bool:
+        """Delete the CV if the stored version is still `expected_version`; say if it was.
+
+        Raise `ResumeInUseError` if a search profile uses it.
+        """
+        ...
+
 
 class SearchProfileStore(Protocol):
     """Saved search profiles. Each call is one transaction."""
@@ -305,4 +312,8 @@ class SearchProfileStore(Protocol):
 
         Raise the same errors as `add`.
         """
+        ...
+
+    def delete(self, profile_id: UUID, *, expected_version: int) -> bool:
+        """Delete the profile if the stored version is still `expected_version`; say if it was."""
         ...

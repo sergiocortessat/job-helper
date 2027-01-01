@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { type RefObject, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { DeleteButton } from "@/components/shared/delete-button";
 import { SaveBar } from "@/components/shared/save-bar";
 import { UnsavedDialogs } from "@/components/shared/unsaved-dialogs";
 import { VersionCheck } from "@/components/shared/version-check";
@@ -16,6 +17,7 @@ import { type ItemCheck, leaveGone } from "@/hooks/use-saved-item";
 import { useSavedMessage } from "@/hooks/use-saved-message";
 import type { ResumeSummaryResponse, SearchProfileResponse } from "@/lib/api/generated/types.gen";
 import { COUNTRIES, LANGUAGES } from "../../constants/codes";
+import { useDeleteProfile } from "../../hooks/use-delete-profile";
 import { useNames } from "../../hooks/use-names";
 import { useSaveProfile } from "../../hooks/use-save-profile";
 import type { ProfileFormValues } from "../../types/profile-form";
@@ -76,33 +78,44 @@ export function ProfileForm(props: Props) {
 
   // A new profile that was just saved stays on screen until its own page opens.
   const [created, setCreated] = useState(false);
-  const leaving = useLeaveGuard(!created && isDirty);
+  const deletion = useDeleteProfile(saved?.id);
+  const leaving = useLeaveGuard(!created && !deletion.busy && isDirty);
 
-  const { save, loadSaved, problem, outdated, updated, clearProblem, sending, saving } =
-    useSaveProfile({
-      form,
-      saved,
-      lists: { languages, countries, locale },
-      onSaved: (profile) => {
-        // The person chose to leave while saving: do not bring them back.
-        if (leaving.hasLeft()) return;
-        if (saved) {
-          show(profile);
-          announceSaved();
-        } else {
-          setCreated(true);
-          onStored(profile);
-        }
-      },
-      onLoaded: show,
-      newer: check?.newer,
-      gone: check?.gone,
-      onNewer: (profile) => keepFocus(() => fill(profile)),
-      onGone: check && (() => leaveGone(check, titleRef)),
-      onRejected: (paths) => {
-        for (const part of paths.flatMap(partsOf)) setPartOpen(part, true);
-      },
-    });
+  const {
+    save,
+    loadSaved,
+    refuseDelete,
+    problem,
+    outdated,
+    updated,
+    clearProblem,
+    sending,
+    saving,
+  } = useSaveProfile({
+    form,
+    saved,
+    lists: { languages, countries, locale },
+    onSaved: (profile) => {
+      // The person chose to leave while saving: do not bring them back.
+      if (leaving.hasLeft()) return;
+      if (saved) {
+        show(profile);
+        announceSaved();
+      } else {
+        setCreated(true);
+        onStored(profile);
+      }
+    },
+    onLoaded: show,
+    newer: check?.newer,
+    gone: check?.gone,
+    locked: deletion.busy,
+    onNewer: (profile) => keepFocus(() => fill(profile)),
+    onGone: check && (() => leaveGone(check, titleRef)),
+    onRejected: (paths) => {
+      for (const part of paths.flatMap(partsOf)) setPartOpen(part, true);
+    },
+  });
 
   const question = useDiscardQuestion(titleRef, outdated);
 
@@ -173,6 +186,18 @@ export function ProfileForm(props: Props) {
             </div>
           )}
         </form>
+        {saved && (
+          <DeleteButton
+            texts="ProfileDelete"
+            item={saved}
+            unsaved={isDirty}
+            disabled={saving}
+            onConfirm={(asked) => {
+              hideSaved();
+              deletion.remove(asked, refuseDelete);
+            }}
+          />
+        )}
         {barShown && (
           <SaveBar
             status={saved ? t("bar.changed") : t("bar.notSaved")}

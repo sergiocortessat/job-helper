@@ -27,6 +27,7 @@ class ResumeServices:
     list: Callable[[], list[ResumeSummary]]
     load: Callable[[UUID], SavedResume]
     revise: Callable[..., SavedResume]
+    delete: Callable[..., None]
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class ProfileServices:
     list: Callable[[], list[SearchProfileSummary]]
     load: Callable[[UUID], SavedSearchProfile]
     revise: Callable[..., SavedSearchProfile]
+    delete: Callable[..., None]
 
 
 @dataclass(frozen=True)

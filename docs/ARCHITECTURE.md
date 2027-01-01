@@ -51,9 +51,9 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
 | `presentation/api/origin_guard.py` | Rejects browser requests that do not come from the API's own address or the web app's. |
 | `application/check_health.py` | Use case of the health route, through the `DatabaseProbe` port. |
-| `application/resumes/` | Use cases of the CV: preview an import, save, list, load and revise. `resume_content.py` has the shapes they receive and return. |
+| `application/resumes/` | Use cases of the CV: preview an import, save, list, load, revise and delete. `resume_content.py` has the shapes they receive and return. |
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
-| `application/profiles/` | Use cases of the search profiles: save, list, load and revise. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
+| `application/profiles/` | Use cases of the search profiles: save, list, load, revise and delete. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
 | `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
@@ -71,6 +71,8 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 **Edits.** `revise` receives the whole CV and the version it started from. The `UPDATE` compares the version again, so of two edits at the same time only one is saved. A missing or unknown field is an error, because what is left out is deleted.
 
 The `revise` of a search profile works the same way. The foreign key of the table checks that the CV of a profile exists.
+
+**Deletion.** `delete` removes the whole CV or search profile for good. Like `revise`, it receives the version the person saw, and the `DELETE` compares it again, so an item edited at the same time stays. The same foreign key holds the rule that a CV used by a profile stays: Postgres refuses the delete and `PostgresResumeStore` raises `ResumeInUseError`, so a profile saved at the same moment is not left without its CV. The API answers 204, and CORS and the origin guard let the web app send `DELETE`.
 
 ### Adaptador de LinkedIn
 
@@ -142,9 +144,9 @@ Funciones que reciben sus dependencias como parámetros. El estilo es único en 
 
 Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Sin nombres genéricos de CRUD ni verbos del protocolo cuando el negocio tiene un término propio. Un término nuevo se fija en el plan de la tarea (R-EST-10).
 
-- Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`, `load_text`); verbos de la oferta: `mark`, `reopen`, `list`, `parse`; verbos de la memoria: `add`, `similar`, `similar_to`, `set_state`, `remove`; verbo de adaptar los documentos: `tailor` (`tailor_documents`, `tailor_cv`, `tailor_letter`, `run_tailor`, `tailor_markdown`); verbo del borrado por antigüedad: `forget`.
-- Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `list` and `load`.
-- Verbs of the search profiles: `save`, `revise`, `list` and `load`, as for the CV.
+- Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`, `load_text`); verbos de la oferta: `mark`, `reopen`, `list`, `parse`; verbos de la memoria: `add`, `similar`, `similar_to`, `set_state`, `remove`; verbo de adaptar los documentos: `tailor` (`tailor_documents`, `tailor_cv`, `tailor_letter`, `run_tailor`, `tailor_markdown`); verbo del borrado por antigüedad: `forget`. `delete` is another thing: the person removes one whole CV or search profile; `remove` stays for the memory.
+- Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `delete`, `list` and `load`.
+- Verbs of the search profiles: `save`, `revise`, `delete`, `list` and `load`, as for the CV.
 
 ## Errores de dominio
 
@@ -173,13 +175,14 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `DatabaseRejectedDataError` | `UNEXPECTED` | `DATABASE_REJECTED_DATA` | `transaction` when a constraint stops a write that the code had accepted. It names the constraint, never the row. |
 | `InvalidResumeFileError` | `VALIDATION` | `INVALID_RESUME_FILE` | `preview_resume_import` when the file is larger than 1 MB, is not UTF-8 text, repeats an id or has no content. |
 | `InvalidResumeError` | `VALIDATION` | `INVALID_RESUME` | The rules of `domain/resumes/items.py`: empty texts, and repeated or unknown ids. Each detail names its place, such as `roles.0.bullets.1.id`. |
-| `ResumeNotFoundError` | `NOT_FOUND` | `RESUME_NOT_FOUND` | `load_resume` and `revise_resume`. |
+| `ResumeNotFoundError` | `NOT_FOUND` | `RESUME_NOT_FOUND` | `load_resume`, `revise_resume` and `delete_resume`. |
 | `ResumeNameTakenError` | `CONFLICT` | `RESUME_NAME_TAKEN` | `PostgresResumeStore` when another CV has that name, whatever the capitals. |
-| `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version. |
+| `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version, and `delete_resume` when the version is old. |
+| `ResumeInUseError` | `CONFLICT` | `RESUME_IN_USE` | `PostgresResumeStore` when the foreign key of `search_profiles` refuses to delete a CV. With an old version, `RESUME_CHANGED` comes first. It carries no names. |
 | `InvalidSearchProfileError` | `VALIDATION` | `INVALID_SEARCH_PROFILE` | The rules of `domain/profiles/rules.py`, and `PostgresSearchProfileStore` when the CV does not exist. Each detail names its field, never its value. |
-| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile` and `revise_search_profile`. |
+| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile`, `revise_search_profile` and `delete_search_profile`. |
 | `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
-| `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version. |
+| `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version, and `delete_search_profile` when the version is old. |
 
 The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent. The web app can read every error answered to its own address, `INTERNAL_ERROR` included.
 
@@ -312,7 +315,7 @@ The server does not know the theme choice. So `app/[locale]/layout.tsx` puts a s
 
 ### Saved items in memory
 
-Every profile, CV and list that was read stays in the memory of the browser tab until the tab is closed or reloaded (`gcTime: Infinity` in `providers/query-provider.tsx`). None of it is written to the storage of the browser. The one exception to keeping it: when the person leaves the page of an item that is gone, or that has only an error and no copy, that query is removed.
+Every profile, CV and list that was read stays in the memory of the browser tab until the tab is closed or reloaded (`gcTime: Infinity` in `providers/query-provider.tsx`). None of it is written to the storage of the browser. There are two exceptions to keeping it: when the person leaves the page of an item that is gone, or that has only an error and no copy, that query is removed; and a deleted item is removed at once, as explained below. What a finished save or deletion sent and received is kept only while its page is open (`gcTime: 0` for mutations).
 
 A list is drawn from its copy and asked for again. A saved item also follows these rules, in `lib/saved-item.ts` and `hooks/use-saved-item.ts`:
 
@@ -330,6 +333,16 @@ What the answer does to a form that was filled from a copy (`hooks/use-save-form
 | The check fails | The form stays, with a notice and "Try again" | The same |
 
 When "Load the saved version" fails, only its own notice shows, not also the one of the check. What the person sees is in [DESIGN.md](DESIGN.md#checking-for-changes).
+
+**Deleting** (`hooks/use-delete-saved.ts`). It runs to its end also if the person leaves the page:
+
+- While it runs, nothing in the form of that item can be edited, saved, loaded or deleted again, also on a page of it opened again, and a check does nothing. Leaving asks nothing.
+- When the API deletes it, or answers that it no longer exists, its copy is removed and its row is dropped from the list at once, and the list is asked for again. The tab records the key of the item, not its content, so it is never asked for again: a later visit says that it does not exist, and `/profiles` takes its first profile from the list without that row.
+- After a success, the page moves to the list of CVs or to `/profiles`. A link of the web app, Back or Forward used while it ran wins over that move (`useLeftWhile`).
+- After another refusal, the copy stays and the list is asked for again. For a CV in use, the web app first reads the list of profiles again, to name those that use it.
+- A notice of a deletion is not replaced by what a check finds.
+
+The name for the [message after deleting](DESIGN.md#deleting) is handed to the next page in memory only.
 
 **Pages.** `experimental.staleTimes` in `next.config.ts` keeps a visited page in the browser for 30 days, for dynamic and static pages. Without it, Next.js asks the web server for a dynamic page on each visit, and the copy cannot be drawn at once. The flag is experimental in Next.js. It is safe here because the pages hold no data of the person: the browser reads that from the API.
 

@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Text,
+    delete,
     func,
     select,
     text,
@@ -27,7 +28,7 @@ from job_helper.domain.profiles.search_profile import (
     SearchProfile,
 )
 from job_helper.infrastructure.database.base import Base
-from job_helper.infrastructure.database.resumes import ResumeRow
+from job_helper.infrastructure.database.resumes import PROFILE_RESUME_KEY, ResumeRow
 from job_helper.infrastructure.database.transaction import transaction
 from job_helper.shared.errors import (
     DatabaseRejectedDataError,
@@ -37,7 +38,6 @@ from job_helper.shared.errors import (
 )
 
 _UNIQUE_NAME = "uq_search_profiles_name"
-_RESUME_KEY = "fk_search_profiles_resume_id_resumes"
 
 
 class SearchProfileRow(Base):
@@ -113,12 +113,24 @@ class PostgresSearchProfileStore:
         except DatabaseRejectedDataError as error:
             raise _translated(error) from None
 
+    def delete(self, profile_id: UUID, *, expected_version: int) -> bool:
+        statement = (
+            delete(SearchProfileRow)
+            .where(
+                SearchProfileRow.id == profile_id,
+                SearchProfileRow.version == expected_version,
+            )
+            .returning(SearchProfileRow.id)
+        )
+        with transaction(self._engine) as session:
+            return session.scalar(statement) is not None
+
 
 def _translated(error: DatabaseRejectedDataError) -> Exception:
     """The two rules a person can break. The others stay as rejected data, by their name."""
     if error.constraint == _UNIQUE_NAME:
         return SearchProfileNameTakenError()
-    if error.constraint == _RESUME_KEY:
+    if error.constraint == PROFILE_RESUME_KEY:
         return InvalidSearchProfileError(
             [ErrorDetail(field="resume_id", message="there is no saved CV with this id")]
         )

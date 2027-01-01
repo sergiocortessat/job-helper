@@ -632,6 +632,10 @@ export type SearchProfileSummaryResponse = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Resume Id
+     */
+    resume_id: string;
 };
 
 /**
@@ -802,6 +806,53 @@ export type SaveResumeResumesPostResponses = {
 
 export type SaveResumeResumesPostResponse = SaveResumeResumesPostResponses[keyof SaveResumeResumesPostResponses];
 
+export type DeleteResumeResumesResumeIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Resume Id
+         */
+        resume_id: string;
+    };
+    query: {
+        /**
+         * Version
+         */
+        version: number;
+    };
+    url: '/resumes/{resume_id}';
+};
+
+export type DeleteResumeResumesResumeIdDeleteErrors = {
+    /**
+     * `RESUME_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `RESUME_CHANGED` or `RESUME_IN_USE`
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteResumeResumesResumeIdDeleteError = DeleteResumeResumesResumeIdDeleteErrors[keyof DeleteResumeResumesResumeIdDeleteErrors];
+
+export type DeleteResumeResumesResumeIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteResumeResumesResumeIdDeleteResponse = DeleteResumeResumesResumeIdDeleteResponses[keyof DeleteResumeResumesResumeIdDeleteResponses];
+
 export type LoadResumeResumesResumeIdGetData = {
     body?: never;
     path: {
@@ -941,6 +992,53 @@ export type SaveSearchProfileSearchProfilesPostResponses = {
 };
 
 export type SaveSearchProfileSearchProfilesPostResponse = SaveSearchProfileSearchProfilesPostResponses[keyof SaveSearchProfileSearchProfilesPostResponses];
+
+export type DeleteSearchProfileSearchProfilesProfileIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query: {
+        /**
+         * Version
+         */
+        version: number;
+    };
+    url: '/search-profiles/{profile_id}';
+};
+
+export type DeleteSearchProfileSearchProfilesProfileIdDeleteErrors = {
+    /**
+     * `SEARCH_PROFILE_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `SEARCH_PROFILE_CHANGED`
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type DeleteSearchProfileSearchProfilesProfileIdDeleteError = DeleteSearchProfileSearchProfilesProfileIdDeleteErrors[keyof DeleteSearchProfileSearchProfilesProfileIdDeleteErrors];
+
+export type DeleteSearchProfileSearchProfilesProfileIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteSearchProfileSearchProfilesProfileIdDeleteResponse = DeleteSearchProfileSearchProfilesProfileIdDeleteResponses[keyof DeleteSearchProfileSearchProfilesProfileIdDeleteResponses];
 
 export type LoadSearchProfileSearchProfilesProfileIdGetData = {
     body?: never;

@@ -16,7 +16,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 0b. Backend folder | Done |
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
-| 1b. Web app for my data | In progress: tasks 1 to 5 of [7](#tasks-of-delivery-1b) done, task 6 in review |
+| 1b. Web app for my data | Tasks 1 to 6 of [7](#tasks-of-delivery-1b) done, task 7 in review. Done when task 7 is merged |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
@@ -342,7 +342,7 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 3. **CVs.** Import the `.md` file, review, edit and save. Done.
 4. **Theme switch.** The person chooses System, Light or Dark in the header. Done.
 5. **Profiles.** List, create and edit. Done.
-6. **Load pages with fewer waits.** In review. On a slow connection the waits added up: "Profiles" opened `/profiles`, asked for the list, moved to the first profile's page, and only then asked for that profile.
+6. **Load pages with fewer waits.** Done. On a slow connection the waits added up: "Profiles" opened `/profiles`, asked for the list, moved to the first profile's page, and only then asked for that profile.
    - **Result:** the first profile opens without the extra page change, or with fewer waits in a row. Going back to a profile that was already loaded feels instant.
    - **Must not break:** the form never shows an old version as if it were the current one, and never overwrites unsaved changes. A copy kept in memory is [checked again on each visit](ARCHITECTURE.md#saved-items-in-memory).
    - **CVs:** check whether their pages have the same waits.
@@ -350,7 +350,9 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
    - **Starting point:** with `make dev`, at 375 px and no slow connection, the "Profiles" menu takes 0.18 to 0.24 s and a profile 0.08 to 0.11 s, about the same as on desktop.
    - **What changed:** opened profiles, CVs and their lists stay in memory until the tab is closed or reloaded, each saved item is checked again on each visit, and a tap asks for the item at the same time as its page.
    - **Measured** with a simulated Slow 4G, before and after: first "Profiles" 1.86 s and 1.27 s; another profile 1.22 s and 0.64 s; one already seen 1.22 s and 0.04 s; a CV 1.21 s and 0.63 s; the same CV again 1.19 s and 0.05 s.
-7. **Delete a CV and a profile.** A small task, not started: delete a whole saved CV or search profile. The API has no route for either yet, so it needs the API and the web app. It also needs a rule for a CV that a profile uses. Deleting an item must also drop its [copy in memory](ARCHITECTURE.md#saved-items-in-memory).
+7. **Delete a CV and a profile.** In review. Delete a whole saved CV or search profile, from the API and the web app.
+   - **CV in use** (decided by the person, 2027-01-01): a CV that a profile uses is not deleted. The web app names the profiles that use it, so the person can choose another CV in them or delete them first.
+   - **Memory:** deleting an item also drops its [copy in memory](ARCHITECTURE.md#saved-items-in-memory).
 
 ### Sessions
 

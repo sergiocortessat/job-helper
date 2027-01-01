@@ -2,12 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { PageFrame } from "@/components/layout/page-frame";
+import { DeletedMessage } from "@/components/shared/deleted-message";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useRetryFocus } from "@/hooks/use-retry-focus";
 import { Link } from "@/lib/i18n/navigation";
 import { ResumeList } from "../components/resume-list";
 import { ResumesStatus } from "../components/resumes-status";
 import { useResumes } from "../hooks/use-resumes";
+import { deletedResume } from "../utils/just-saved";
 
 export function ResumesSection() {
   const t = useTranslations("CvsPage");
@@ -31,6 +33,7 @@ export function ResumesSection() {
         </Link>
       }
     >
+      <DeletedMessage handOver={deletedResume} at="/cvs" titleRef={titleRef} />
       <div className="rounded-surface bg-card px-4 py-2 text-card-foreground lg:px-6">
         {/* Always on the page, so screen readers announce each change of its text. */}
         <div role="status">

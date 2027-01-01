@@ -39,9 +39,9 @@ def test_the_command_writes_the_document_without_a_database(monkeypatch, tmp_pat
     assert (tmp_path / "openapi.json").read_text(encoding="utf-8") == main.openapi_document()
 
 
-def test_the_contract_has_the_profile_routes_and_no_update_or_delete():
+def test_the_contract_has_the_profile_routes_and_no_generic_update():
     paths = json.loads(CONTRACT.read_text(encoding="utf-8"))["paths"]
 
     assert set(paths["/search-profiles"]) == {"get", "post"}
-    assert set(paths["/search-profiles/{profile_id}"]) == {"get"}
+    assert set(paths["/search-profiles/{profile_id}"]) == {"get", "delete"}
     assert set(paths["/search-profiles/{profile_id}/revise"]) == {"post"}

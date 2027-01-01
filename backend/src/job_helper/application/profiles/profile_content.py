@@ -88,6 +88,7 @@ class SearchProfileSummary:
     name: str
     version: int
     updated_at: datetime
+    resume_id: UUID
 
 
 def to_search_profile(

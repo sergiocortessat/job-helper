@@ -31,10 +31,12 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.profiles import delete_search_profile as delete_profile_use_case
 from job_helper.application.profiles import list_search_profiles as list_profiles_use_case
 from job_helper.application.profiles import load_search_profile as load_profile_use_case
 from job_helper.application.profiles import revise_search_profile as revise_profile_use_case
 from job_helper.application.profiles import save_search_profile as save_profile_use_case
+from job_helper.application.resumes import delete_resume as delete_resume_use_case
 from job_helper.application.resumes import list_resumes as list_resumes_use_case
 from job_helper.application.resumes import load_resume as load_resume_use_case
 from job_helper.application.resumes import preview_resume_import as preview_import_use_case
@@ -152,6 +154,7 @@ def _create_resume_services(store: PostgresResumeStore) -> ResumeServices:
         list=partial(list_resumes_use_case.list_resumes, store),
         load=partial(load_resume_use_case.load_resume, store),
         revise=partial(revise_resume_use_case.revise_resume, store, item_id=_item_id, now=_now),
+        delete=partial(delete_resume_use_case.delete_resume, store),
     )
 
 
@@ -161,6 +164,7 @@ def _create_profile_services(store: PostgresSearchProfileStore) -> ProfileServic
         list=partial(list_profiles_use_case.list_search_profiles, store),
         load=partial(load_profile_use_case.load_search_profile, store),
         revise=partial(revise_profile_use_case.revise_search_profile, store, now=_now),
+        delete=partial(delete_profile_use_case.delete_search_profile, store),
     )
 
 

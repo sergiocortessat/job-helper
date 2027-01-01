@@ -81,3 +81,18 @@ def revise_resume(
         content=request.content.to_content(),
     )
     return ResumeResponse.model_validate(revised)
+
+
+@router.delete(
+    "/{resume_id}",
+    summary="Delete a CV",
+    status_code=HTTPStatus.NO_CONTENT,
+    responses={
+        **_NOT_FOUND,
+        409: _error("`RESUME_CHANGED` or `RESUME_IN_USE`"),
+        422: _error("`INVALID_REQUEST`"),
+    },
+)
+def delete_resume(services: Services, resume_id: UUID, version: int) -> None:
+    """Delete the CV for good. Send the version you read. A CV that a profile uses stays."""
+    services.resumes.delete(resume_id=resume_id, version=version)

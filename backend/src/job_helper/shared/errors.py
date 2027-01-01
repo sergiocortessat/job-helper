@@ -386,9 +386,19 @@ class ResumeChangedError(JobHelperError):
 
     def __init__(self) -> None:
         super().__init__(
-            "The CV changed since you opened it. Read it again and repeat your edit.",
+            "The CV changed since you opened it. Read it again before you try again.",
             [ErrorDetail(field="version", message="it is not the current version")],
         )
+
+
+class ResumeInUseError(JobHelperError):
+    """A search profile uses the CV, so it cannot be deleted."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "RESUME_IN_USE"
+
+    def __init__(self) -> None:
+        super().__init__("A search profile uses this CV, so it was not deleted.")
 
 
 class InvalidSearchProfileError(JobHelperError):
@@ -432,6 +442,6 @@ class SearchProfileChangedError(JobHelperError):
 
     def __init__(self) -> None:
         super().__init__(
-            "The search profile changed since you opened it. Read it again and repeat your edit.",
+            "The search profile changed since you opened it. Read it again before you try again.",
             [ErrorDetail(field="version", message="it is not the current version")],
         )

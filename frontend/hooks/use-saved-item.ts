@@ -3,6 +3,7 @@
 import {
   type QueryKey,
   type UseQueryOptions,
+  useIsMutating,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -10,7 +11,7 @@ import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 import type { ErrorResponse } from "@/lib/api/generated/types.gen";
 import type { createHandOver } from "@/lib/hand-over";
 import { type LoadState, loadState } from "@/lib/load-state";
-import { askedNow, forgetAsked, savedItemQuery } from "@/lib/saved-item";
+import { askedNow, deleteKey, forgetAsked, isDeleted, savedItemQuery } from "@/lib/saved-item";
 
 export type SavedItemView<Item> = LoadState | { kind: "notFound" } | { kind: "ready"; item: Item };
 
@@ -61,8 +62,12 @@ export function useSavedItem<
   const [justSaved] = useState(() => handOver.peek(id));
   // The same for one that a tap has just asked for: it is not asked twice, also when it failed.
   const [asked] = useState(() => askedNow(options.query.queryKey));
+  // Draws this again when a deletion of the item ends, to see whether it is gone.
+  useIsMutating({ mutationKey: deleteKey(id) });
+  const deleted = isDeleted(queryClient, options.query.queryKey);
   const query = useQuery({
     ...savedItemQuery(options.query),
+    enabled: !deleted,
     refetchOnMount: justSaved || asked ? false : "always",
     retryOnMount: !(justSaved || asked),
     // Nothing else checks behind the form.
@@ -105,14 +110,15 @@ export function useSavedItem<
   if (dropped) {
     view = { kind: "notFound" };
   } else if (current) {
+    // Also a deleted one: the page that deletes it keeps its form until it moves.
     view = { kind: "ready", item: current };
-  } else if (query.isError && isNotFound(query.error)) {
+  } else if (deleted || (query.isError && isNotFound(query.error))) {
     view = { kind: "notFound" };
   } else {
     view = loadState(query) ?? { kind: "loading" };
   }
 
-  const gone = Boolean(current) && query.isError && isNotFound(query.error);
+  const gone = Boolean(current) && (deleted || (query.isError && isNotFound(query.error)));
   let state: ItemCheck<Item>["state"] = "idle";
   if (current && query.isFetching) {
     state = retried && query.isError ? "retrying" : "checking";

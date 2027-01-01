@@ -1,5 +1,6 @@
 """The CV routes with the real database, as the person uses them."""
 
+import logging
 from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
@@ -138,3 +139,89 @@ def test_a_mistake_in_the_request_changes_nothing(new_client, change):
     assert (response.status_code, error_code(response)) == (422, "INVALID_REQUEST")
     assert "private-text" not in response.text
     assert client.get(f"/resumes/{saved['id']}").json() == saved
+
+
+UNREACHABLE_DATABASE = "postgresql://127.0.0.1:1/job_helper_test"
+DELETE_MARKER = "private-marker-6120"
+
+
+def test_a_cv_is_deleted_with_204_and_no_body_then_not_found(new_client):
+    client = new_client()
+    saved = save(client)
+    path = f"/resumes/{saved['id']}"
+
+    response = client.delete(path, params={"version": saved["version"]})
+
+    assert response.status_code == 204
+    assert response.content == b""
+    after = client.get(path)
+    assert after.status_code == 404
+    assert error_code(after) == "RESUME_NOT_FOUND"
+    assert client.get("/resumes").json() == []
+
+
+def test_a_missing_cv_is_not_found_and_an_old_version_is_changed(new_client):
+    client = new_client()
+    saved = save(client)
+    path = f"/resumes/{saved['id']}"
+    revised = client.post(f"{path}/revise", json=edit(saved, saved["content"]))
+    assert revised.status_code == 200, revised.text
+
+    old = client.delete(path, params={"version": saved["version"]})
+    missing = client.delete(f"/resumes/{uuid4()}", params={"version": 1})
+
+    assert (old.status_code, error_code(old)) == (409, "RESUME_CHANGED")
+    assert (missing.status_code, error_code(missing)) == (404, "RESUME_NOT_FOUND")
+    assert client.get(path).json() == revised.json()
+
+
+@pytest.mark.parametrize("query", [{}, {"version": "first"}], ids=["no version", "not a number"])
+def test_a_delete_without_a_valid_version_is_invalid_and_changes_nothing(new_client, query):
+    client = new_client()
+    saved = save(client)
+    path = f"/resumes/{saved['id']}"
+
+    response = client.delete(path, params=query)
+
+    assert response.status_code == 422
+    assert error_code(response) == "INVALID_REQUEST"
+    assert client.get(path).json() == saved
+
+
+def test_a_delete_with_a_bad_id_is_invalid(new_client):
+    client = new_client()
+    saved = save(client)
+
+    response = client.delete("/resumes/not-an-id", params={"version": 1})
+
+    assert response.status_code == 422
+    assert error_code(response) == "INVALID_REQUEST"
+    assert client.get(f"/resumes/{saved['id']}").json() == saved
+
+
+def test_a_delete_without_a_database_answers_503(monkeypatch):
+    monkeypatch.setattr(main, "load_database_url", lambda _root: UNREACHABLE_DATABASE)
+    client = TestClient(main.build_app(), base_url=main.OWN_ORIGINS[0])
+
+    response = client.delete(f"/resumes/{uuid4()}", params={"version": 1})
+
+    assert response.status_code == 503
+    assert error_code(response) == "DATABASE_UNAVAILABLE"
+
+
+def test_no_delete_error_or_log_repeats_the_name_of_the_cv(new_client, caplog):
+    client = new_client()
+    saved = save(client, name=f"CV {DELETE_MARKER}")
+    path = f"/resumes/{saved['id']}"
+    client.post(f"{path}/revise", json=edit(saved, saved["content"]))
+
+    with caplog.at_level(logging.DEBUG):
+        responses = [
+            client.delete(path, params={"version": saved["version"]}),
+            client.delete(f"/resumes/{uuid4()}", params={"version": 1}),
+            client.delete(path, params={"version": 9}),
+        ]
+
+    assert [r.status_code for r in responses] == [409, 404, 409]
+    assert all(DELETE_MARKER not in r.text for r in responses)
+    assert DELETE_MARKER not in caplog.text

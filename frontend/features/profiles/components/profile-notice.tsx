@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { get, useFormContext, useFormState } from "react-hook-form";
+import { DeleteNotice } from "@/components/shared/delete-notice";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Button } from "@/components/ui/button";
 import { useSaveFormContext } from "@/hooks/form-context";
@@ -30,6 +31,16 @@ export function ProfileNotice({ problem, isNew, onLoadSaved }: Props) {
   const { saving, setPartOpen } = useSaveFormContext();
 
   if (!problem) return null;
+  if (problem.kind === "deletion") {
+    return (
+      <DeleteNotice
+        texts="ProfileDelete"
+        problem={problem}
+        loading={saving}
+        onLoadSaved={onLoadSaved}
+      />
+    );
+  }
 
   // Read from the form, so removing a job title also removes its link.
   const paths =

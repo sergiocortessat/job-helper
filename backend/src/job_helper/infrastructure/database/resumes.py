@@ -4,7 +4,18 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Engine, Index, Text, func, select, text, update
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Engine,
+    Index,
+    Text,
+    delete,
+    func,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,9 +29,15 @@ from job_helper.domain.documents.master import (
 from job_helper.domain.resumes.resume import Resume
 from job_helper.infrastructure.database.base import Base
 from job_helper.infrastructure.database.transaction import transaction
-from job_helper.shared.errors import DatabaseRejectedDataError, ResumeNameTakenError
+from job_helper.shared.errors import (
+    DatabaseRejectedDataError,
+    ResumeInUseError,
+    ResumeNameTakenError,
+)
 
 _UNIQUE_NAME = "uq_resumes_name"
+# The key of `search_profiles`. It is here because that module imports this one.
+PROFILE_RESUME_KEY = "fk_search_profiles_resume_id_resumes"
 
 
 class ResumeRow(Base):
@@ -80,9 +97,25 @@ class PostgresResumeStore:
         except DatabaseRejectedDataError as error:
             raise _translated(error) from None
 
+    def delete(self, resume_id: UUID, *, expected_version: int) -> bool:
+        statement = (
+            delete(ResumeRow)
+            .where(ResumeRow.id == resume_id, ResumeRow.version == expected_version)
+            .returning(ResumeRow.id)
+        )
+        try:
+            with transaction(self._engine) as session:
+                return session.scalar(statement) is not None
+        except DatabaseRejectedDataError as error:
+            raise _translated(error) from None
+
 
 def _translated(error: DatabaseRejectedDataError) -> Exception:
-    return ResumeNameTakenError() if error.constraint == _UNIQUE_NAME else error
+    if error.constraint == _UNIQUE_NAME:
+        return ResumeNameTakenError()
+    if error.constraint == PROFILE_RESUME_KEY:
+        return ResumeInUseError()
+    return error
 
 
 def _values(resume: Resume) -> dict[str, Any]:

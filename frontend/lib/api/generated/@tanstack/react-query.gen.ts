@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealthHealthGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost } from '../sdk.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse } from '../types.gen';
+import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost } from '../sdk.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -117,6 +117,25 @@ export const saveResumeResumesPostMutation = (options?: Partial<Options<SaveResu
     return mutationOptions;
 };
 
+/**
+ * Delete a CV
+ *
+ * Delete the CV for good. Send the version you read. A CV that a profile uses stays.
+ */
+export const deleteResumeResumesResumeIdDeleteMutation = (options?: Partial<Options<DeleteResumeResumesResumeIdDeleteData>>): UseMutationOptions<DeleteResumeResumesResumeIdDeleteResponse, DeleteResumeResumesResumeIdDeleteError, Options<DeleteResumeResumesResumeIdDeleteData>> => {
+    const mutationOptions: UseMutationOptions<DeleteResumeResumesResumeIdDeleteResponse, DeleteResumeResumesResumeIdDeleteError, Options<DeleteResumeResumesResumeIdDeleteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteResumeResumesResumeIdDelete({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const loadResumeResumesResumeIdGetQueryKey = (options: Options<LoadResumeResumesResumeIdGetData>) => createQueryKey('loadResumeResumesResumeIdGet', options);
 
 /**
@@ -185,6 +204,25 @@ export const saveSearchProfileSearchProfilesPostMutation = (options?: Partial<Op
     const mutationOptions: UseMutationOptions<SaveSearchProfileSearchProfilesPostResponse, SaveSearchProfileSearchProfilesPostError, Options<SaveSearchProfileSearchProfilesPostData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await saveSearchProfileSearchProfilesPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete a search profile
+ *
+ * Delete the profile for good. Send the version you read.
+ */
+export const deleteSearchProfileSearchProfilesProfileIdDeleteMutation = (options?: Partial<Options<DeleteSearchProfileSearchProfilesProfileIdDeleteData>>): UseMutationOptions<DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteError, Options<DeleteSearchProfileSearchProfilesProfileIdDeleteData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteError, Options<DeleteSearchProfileSearchProfilesProfileIdDeleteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSearchProfileSearchProfilesProfileIdDelete({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

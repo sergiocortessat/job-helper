@@ -491,5 +491,52 @@
       "title": "Job title {number}",
       "synonyms": "Job title {number}: also search for"
     }
+  },
+  "Delete": {
+    "cancel": "Cancel",
+    "text": "“{name}” will be deleted for good. You cannot get it back.",
+    "lost": "Your unsaved changes will be lost.",
+    "deleted": "“{name}” was deleted.",
+    "load": "Load the saved version",
+    "noAnswerHeading": "The API did not answer",
+    "unknownHeading": "Something went wrong",
+    "databaseDown": {
+      "heading": "The database does not answer",
+      "text": "Nothing was deleted. What you typed is still here."
+    },
+    "inUse": {
+      "heading": "This CV is in use",
+      "text": "Nothing was deleted. {count, plural, one {This profile uses it. Choose another CV in it, or delete it first.} other {These profiles use it. Choose another CV in them, or delete them first.}}",
+      "namesFailed": "Nothing was deleted. A profile uses this CV, and the names could not be loaded. Delete it again to ask for them.",
+      "noneNow": "Nothing was deleted. A profile was using this CV and none does now. Delete it again."
+    }
+  },
+  "ResumeDelete": {
+    "button": "Delete CV",
+    "title": "Delete this CV?",
+    "changed": {
+      "heading": "This CV changed somewhere else",
+      "text": "Nothing was deleted. Copy what you need before you load the saved version."
+    },
+    "gone": {
+      "heading": "This CV no longer exists",
+      "text": "There was nothing to delete. Copy what you need before you leave this page."
+    },
+    "noAnswerText": "The CV may or may not have been deleted. What you typed is still here.",
+    "unknownText": "The CV may not have been deleted. What you typed is still here."
+  },
+  "ProfileDelete": {
+    "button": "Delete profile",
+    "title": "Delete this profile?",
+    "changed": {
+      "heading": "This profile changed somewhere else",
+      "text": "Nothing was deleted. Copy what you need before you load the saved version."
+    },
+    "gone": {
+      "heading": "This profile no longer exists",
+      "text": "There was nothing to delete. Copy what you need before you leave this page."
+    },
+    "noAnswerText": "The profile may or may not have been deleted. What you typed is still here.",
+    "unknownText": "The profile may not have been deleted. What you typed is still here."
   }
 }

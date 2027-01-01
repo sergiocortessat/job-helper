@@ -104,6 +104,22 @@ describe("leaving the import form", () => {
   });
 });
 
+describe("a CV that is not saved yet", () => {
+  it("has no delete button, read from a file or started empty", async () => {
+    serve(() => json(200, SAMPLE_CONTENT));
+    const page = renderWithProviders(<ResumeImportSection />);
+    chooseFile("cv.md");
+    await screen.findByText(en.ImportPage.reviewTitle);
+    expect(screen.queryByRole("button", { name: en.ResumeDelete.button })).toBeNull();
+    page.unmount();
+
+    renderWithProviders(<ResumeImportSection />);
+    fireEvent.click(button(en.ImportPage.startEmpty));
+    await screen.findByLabelText("Full name");
+    expect(screen.queryByRole("button", { name: en.ResumeDelete.button })).toBeNull();
+  });
+});
+
 describe("import: reading", () => {
   it("reads the same file again after a failure", async () => {
     const fetchMock = serve(
