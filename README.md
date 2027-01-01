@@ -27,6 +27,8 @@ make dev
 
 Open `http://localhost:3100`. The first `make dev` and each build download the two fonts of the web app from Google, so they need network. Ctrl+C stops the API and the web app. `make install` also downloads the Chromium that the tests of the web app use; the current tool still uses your own Chrome.
 
+The backend can read job offers from Himalayas and Jobicy, but no search runs from the app yet. When one does, both services receive your job titles, their synonyms and the places where you search, and nothing else: no CV, name, profile name, work country or "what I am looking for". They also see the address of your machine, as any website does. What each one allows and how long a search takes is in [`docs/ROADMAP.md`](docs/ROADMAP.md#himalayas-and-jobicy-checked-on-2027-01-01).
+
 ## Getting started
 
 All the Python code is in `backend/`. Run every command from here to the end of this page from that folder; the paths also start there.

@@ -297,7 +297,28 @@ Checked in December 2026. "Not verified" means the official documentation did no
 | Manfred | Later | No | `robots.txt` allows it; about 15 offers | No official API or terms found |
 | Tecnoempleo | No | No | Has an RSS feed | Its `robots.txt` disallows the feed. Only with permission |
 
-With JSearch and Adzuna, each job title and country can be one request. The app shows how many it will use before a search and counts the monthly quota. Sources receive only job titles and countries, never the CV.
+With JSearch and Adzuna, each job title and country can be one request. The app shows how many it will use before a search and counts the monthly quota. Sources receive only job titles, synonyms and places, never the CV.
+
+### Himalayas and Jobicy, checked on 2027-01-01
+
+| Topic | Himalayas | Jobicy |
+| --- | --- | --- |
+| Request | Public search API, `https://himalayas.app/jobs/api/search`, without a key | Public jobs API, `https://jobicy.com/api/jobs`, without a key |
+| Filters used | Search term, one country, worldwide | Terms joined with commas (up to 140 characters), country and region names |
+| Page size | 20 | Up to 100 |
+| Paging | Page number. The app reads the next one while the last had a matching title, up to 10 per query | Cursor. The app reads up to 5 pages per group of terms |
+| Limits | The request limit without a key is not published. The app sends about one request per second | Automated passes at most once an hour. Only the last 7 days |
+| Terms | Clause 113: personal use, application link unchanged, visible credit and link, jobs not passed on to third parties, expired jobs removed, answers cached where possible | Storing and processing allowed with credit and link. Closed jobs marked or left out |
+
+A search of all of Europe on Himalayas is about one query per country for each title and synonym, plus one for worldwide offers, so it takes some minutes. Jobicy takes one query when the terms fit its 140 characters.
+
+Not done yet, and needed by these terms:
+
+- Credit and links, and how a saved offer that has closed is shown: task 5 of delivery 2.
+- Closed offers after they are saved, and how often a search asks the sources: task 4 of delivery 2. The same search waits an hour. Task 4 also decides what happens when another profile, or an edited one, is searched within that hour.
+- Answers are not cached. The hour between equal searches is the only limit on repeated requests.
+
+**Open decision for delivery 3 (not verified):** clause 113(c) of Himalayas says its jobs are not passed on to third parties. Before scoring them with Claude, the person has to decide whether that is allowed or whether only the local model is used for them.
 
 ### JobSpy, an option to compare
 
@@ -358,10 +379,10 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 ### Tasks of delivery 2
 
 1. **Offers and their statuses.** The "Not for me" decision, the three tables, list, open and mark over the API, and a migration. Every status can be changed to any other, so interview, offer and rejected work from here. Done.
-2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Before building it, ask the person to allow a few small real requests, saying what is sent.
+2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Done: both sources can be read, and no search runs them until task 4.
 3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters.
-4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration.
-5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px.
+4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration. Each search leaves the offers that have closed out of the new ones, and checks the saved offers again with the filters of the profile. The same search (same profile, unchanged) does not ask the sources again within an hour.
+5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list.
    - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there.
 6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
    - **Draw before building:** the text and place of the number of offers left out by their title, which suggests adding a synonym.
@@ -414,7 +435,7 @@ Before that, two rules keep it small: each delivery removes the notes it makes o
 | Scope | LinkedIn, markdown and semantic memory | Sources with an API, profiles, tracking and Postgres. LinkedIn is secondary |
 | Out of scope | Remote service | A service for several people. Personal hosting arrives in delivery 8 |
 | Cost | Local and free by default | Claude by default, with visible cost. Ollama is the local option |
-| Data that leaves the machine | Only what the person turns on | Offer, profile and CV without name or contact details, to Anthropic. Job titles and countries, to the sources |
+| Data that leaves the machine | Only what the person turns on | Offer, profile and CV without name or contact details, to Anthropic. Job titles, synonyms and places, to the sources |
 | Processors | Anthropic and LangSmith | Anthropic. Neon, Render and Vercel only from delivery 8. LangSmith is optional and gets no real content |
 | Retention | 1 year, deleted with `forget` | 1 year, deleted from Settings |
 

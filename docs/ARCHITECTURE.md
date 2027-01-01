@@ -56,14 +56,25 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `application/profiles/` | Use cases of the search profiles: save, list, load, revise and delete. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
 | `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
 | `application/offers/` | Use cases of the saved offers: list those of a search profile, load one and mark its status. `offer_content.py` has the shapes they return. |
-| `domain/offers/` | `Offer`, `OfferSource` and `Evaluation`, and the codes of the statuses and salary periods. No rules yet. |
+| `domain/offers/` | `Offer`, `OfferSource`, `Evaluation` and `FoundOffer` (an offer as a source gives it, not saved yet), and the codes of the statuses and salary periods. `title_match.py` has `title_matches`: whether a title has all the words of a job title or synonym. |
+| `domain/regions.py` | The countries of each region a search profile can choose. The file names its source and the differences. |
+| `application/offers/offer_batch.py` | `OfferBatch`: the offers of one answer of a source, the entries skipped, the unknown places and whether offers were left unread. |
+| `application/ports.py` | All the ports. `OfferFetcher` is the one of a job source: `fetch` receives the job titles and search areas and yields batches. |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
 | `infrastructure/database/transaction.py` | One transaction, with its failures translated to the error catalogue. |
 | `infrastructure/database/resumes.py` | Table `resumes` and `PostgresResumeStore`, which implements `ResumeStore`. |
 | `infrastructure/database/search_profiles.py` | Table `search_profiles` and `PostgresSearchProfileStore`, which implements `SearchProfileStore`. |
 | `infrastructure/database/offers.py` | Tables `offers`, `offer_sources` and `evaluations`, and `PostgresOfferStore`, which implements `OfferStore`. Its methods that add an offer or an evaluation are not in the port: only tests call them. |
+| `infrastructure/sources/himalayas.py`, `jobicy.py` | `HimalayasFetcher` and `JobicyFetcher`, which implement `OfferFetcher`. |
+| `infrastructure/sources/common.py` | What both sources share: the search terms, and batches with no offer or unknown place twice and no closed offer. |
+| `infrastructure/sources/http.py` | `SourceClient`: requests one at a time, their pace and limits, the second try and the wait. |
+| `infrastructure/sources/html_text.py` | Turns the HTML of a description into plain text. |
+| `infrastructure/sources/places.py` | Turns place names into region and country codes. |
+| `infrastructure/sources/offer_fields.py` | Reads the fields of an offer and leaves out what cannot be kept. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
+
+**Job sources.** `fetch` yields one batch per answer, so the caller can count offers while it runs and keeps them when it fails. Nothing creates a source yet: `bootstrap.py` does not wire them.
 
 **Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
 
@@ -151,6 +162,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 - Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `delete`, `list` and `load`.
 - Verbs of the search profiles: `save`, `revise`, `delete`, `list` and `load`, as for the CV.
 - Verbs of the saved offers (v2): `list`, `load` and `mark`.
+- Job sources (v2): `fetch` reads offers from a source, and `title_matches` compares a title with the job titles.
 
 ## Errores de dominio
 
@@ -188,6 +200,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
 | `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version, and `delete_search_profile` when the version is old. |
 | `OfferNotFoundError` | `NOT_FOUND` | `OFFER_NOT_FOUND` | `load_offer` and `mark_offer`. |
+| `OfferSourceUnavailableError` | `UNAVAILABLE` | `OFFER_SOURCE_UNAVAILABLE` | The sources in `infrastructure/sources/`, with the reason `no_answer`, `rate_limited` or `bad_answer`. It stops that source only and names no search term, address or answer. No use case or route catches it yet. |
 
 The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent. The web app can read every error answered to its own address, `INTERNAL_ERROR` included.
 
@@ -240,6 +253,7 @@ R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»).
 | 2026-12-29 | R-EST-07 | The v2 code uses a folder per topic inside each layer (`domain/resumes/`, `application/resumes/`). | Decided in [ROADMAP.md](ROADMAP.md#backend-layers). |
 | 2026-12-29 | R-APL-05 | Each call to a store is its own transaction, opened in infrastructure. | Every use case writes once. `revise` compares the version inside that write, so reading before does not need the same transaction. |
 | 2026-12-29 | R-ERR-03 | `DatabaseRejectedDataError` and `DatabaseNotConfiguredError` do not keep their cause. | Postgres writes the rejected row in its message, and an address can hold a password: the cause would take them to the log. |
+| 2027-01-01 | R-ERR-03 | `OfferSourceUnavailableError` does not keep its cause. | The errors of `httpx` and of JSON hold the address, which has the search terms, or the answer. |
 
 ## Frontend
 
