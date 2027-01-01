@@ -250,14 +250,14 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | `app/[locale]/` | The root layout and thin pages that only put sections together |
 | `features/<name>/` | One feature, self-contained |
 | `app/globals.css` | The colour, text size and radius variables of [DESIGN.md](DESIGN.md#colours), light and dark. Colours are written only here. A colour that differs is one `light-dark()` pair, and `data-theme` on `<html>` picks the side |
-| `components/ui/` | The shared button, fields, dialog, folding part, file button and choice menu, built on Base UI, and any component that shadcn/ui adds |
+| `components/ui/` | The shared button, fields, dialog, folding part, file button, choice menu, lists, boxes of values, tickable choices and tabs, most built on Base UI, and any component that shadcn/ui adds |
 | `components/layout/` | The page frame, with its header and title, the main menu and the theme switch |
-| `components/shared/` | App components used by two or more features |
-| `hooks/`, `providers/` | Shared hooks, such as the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
+| `components/shared/` | App components used by two or more features: the parts the CV and profile forms share, such as the foldable parts, lists of items, text field, save bar, error notice, dialogs and loading states |
+| `hooks/`, `providers/` | Shared hooks, such as saving a form, reading a saved item and the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
 | `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API and a 10-second limit; and `errors.ts`, which tells what went wrong in a call |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/theme.ts` | The theme choice: reads it, applies it and saves it, without React |
-| `lib/utils.ts` | Helpers |
+| `lib/` (other files) | Logic without React that features and components share: reading a save error, the loading state of a request, handing a new item to its page, field ids, searching names, splitting typed values and class names |
 | `locales/` | The visible texts |
 | `tests/unit/`, `tests/e2e/` | Tests |
 
@@ -304,7 +304,9 @@ app  ->  features  ->  components, hooks, providers, lib
 | Filters | The URL |
 | Theme | `localStorage` of the browser, and `data-theme` on `<html>` for Light or Dark, through `lib/theme.ts`. It is not sent to the API |
 | Global state | No global store until something needs it |
-| Forms | React Hook Form. On "Save CV", Zod checks the shape and the names of the added contact details; the backend has the final word |
+| Forms | React Hook Form. On "Save CV", Zod checks the shape and the names of the added contact details. On "Save profile", the browser checks, mostly with Zod, that the required fields are filled, the name has up to 100 characters, the oldest offer is a whole number of days from 1 to 36500, and no unknown name is left in a box with a fixed list. The backend has the final word |
+
+The codes of countries, languages, regions and workplaces are constants in `features/profiles/constants/codes.ts`, and a test compares them with the backend's. The names of countries and languages come from `Intl.DisplayNames` in the language of the page. The server and the browser may know different names, so they are drawn only after the API answers, which happens in the browser.
 
 The server does not know the theme choice. So `app/[locale]/layout.tsx` puts a small script of `lib/theme.ts` in the `<head>`, which sets `data-theme` before the first paint and before the code of the app runs. Without it, a page with a stored choice would first show the colours of the system.
 

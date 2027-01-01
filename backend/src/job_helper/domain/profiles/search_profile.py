@@ -48,7 +48,7 @@ class SearchProfile:
     created_at: datetime
     updated_at: datetime
     resume_id: UUID
-    work_country: str
+    work_country: str | None
     job_titles: tuple[JobTitle, ...]
     filters: Filters
     search_areas: SearchAreas

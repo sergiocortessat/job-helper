@@ -9,11 +9,13 @@ type Props = {
   titleRef?: Ref<HTMLHeadingElement>;
   /** The main action of the page, at the end of the title line. */
   action?: ReactNode;
+  /** Links to sibling pages, in a row under the title. */
+  tabs?: ReactNode;
   children: ReactNode;
 };
 
 /** The header with the menu and the page title, and the content under it. */
-export function PageFrame({ title, titleRef, action, children }: Props) {
+export function PageFrame({ title, titleRef, action, tabs, children }: Props) {
   const t = useTranslations("Header");
 
   return (
@@ -37,6 +39,7 @@ export function PageFrame({ title, titleRef, action, children }: Props) {
             </h1>
             {action}
           </div>
+          {tabs}
         </div>
       </header>
       <main className="page-margins mx-auto w-full max-w-content py-6">{children}</main>

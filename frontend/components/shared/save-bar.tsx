@@ -1,11 +1,13 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { type Ref, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
-  isNew: boolean;
+  /** What is not saved yet. */
+  status: string;
+  discardText: string;
+  saveText: string;
   saving: boolean;
   discardRef: Ref<HTMLButtonElement>;
   onDiscard: () => void;
@@ -13,8 +15,8 @@ type Props = {
 };
 
 /** Stays at the bottom of the screen, above the menu of the phone. */
-export function SaveBar({ isNew, saving, discardRef, onDiscard, onSave }: Props) {
-  const t = useTranslations("ResumeForm.bar");
+export function SaveBar(props: Props) {
+  const { status, discardText, saveText, saving, discardRef, onDiscard, onSave } = props;
   const barRef = useRef<HTMLDivElement>(null);
 
   // The page leaves this much room, so the bar never hides what has the focus (globals.css).
@@ -38,7 +40,7 @@ export function SaveBar({ isNew, saving, discardRef, onDiscard, onSave }: Props)
       className="fixed inset-x-0 bottom-(--menu-height) z-10 border-t bg-card text-card-foreground"
     >
       <div className="page-margins mx-auto flex w-full max-w-content flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between">
-        <p>{isNew ? t("notSaved") : t("changed")}</p>
+        <p>{status}</p>
         <div className="grid grid-cols-2 gap-3 lg:flex">
           <Button
             ref={discardRef}
@@ -47,10 +49,10 @@ export function SaveBar({ isNew, saving, discardRef, onDiscard, onSave }: Props)
             focusableWhenDisabled
             onClick={onDiscard}
           >
-            {t("discard")}
+            {discardText}
           </Button>
           <Button disabled={saving} focusableWhenDisabled onClick={onSave}>
-            {t("save")}
+            {saveText}
           </Button>
         </div>
       </div>

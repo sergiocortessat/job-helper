@@ -14,6 +14,8 @@ const buttonVariants = cva(
         secondary: "border border-input bg-card text-card-foreground hover:bg-accent",
         danger: "border border-destructive bg-card text-destructive hover:bg-accent",
         header: "bg-header-selected text-header-selected-foreground hover:bg-header-selected/80",
+        "header-secondary":
+          "gap-2 border border-header-border bg-card text-card-foreground hover:bg-accent",
         "header-icon":
           "size-11 border border-header-border bg-card px-0 text-card-foreground hover:bg-accent",
       },

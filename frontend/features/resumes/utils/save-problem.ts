@@ -1,15 +1,5 @@
-import { apiErrorKind } from "@/lib/api/errors";
-import type { ErrorResponse } from "@/lib/api/generated/types.gen";
+import { type Refusal, readRefusal } from "@/lib/save-problem";
 import type { ResumeFormValues } from "../types/resume-form";
-
-/** A field of the form, such as `roles.0.title`, and the key of its error text. */
-export type FieldProblem = { path: string; message: string };
-
-export type SaveProblem =
-  /** `other` is true when something was rejected that no field of the form holds. */
-  | { kind: "fields"; other: boolean }
-  | { kind: "changed"; loadFailed: boolean }
-  | { kind: "noAnswer" | "databaseDown" | "gone" | "unknown" };
 
 const NAME_LIMIT = 100;
 
@@ -65,45 +55,21 @@ function textAt(values: ResumeFormValues, path: string): string {
   return typeof found === "string" ? found : "";
 }
 
+const CODES = {
+  changed: "RESUME_CHANGED",
+  notFound: "RESUME_NOT_FOUND",
+  nameTaken: "RESUME_NAME_TAKEN",
+  rejected: ["INVALID_RESUME", "INVALID_REQUEST"],
+};
+
 /** Why the API did not save, and the fields it rejected. `values` are what was sent. */
 export function saveProblem(
   error: unknown,
   values: ResumeFormValues,
   formPaths: Record<string, string>,
-): { problem: SaveProblem; fields: FieldProblem[] } {
-  const only = (problem: SaveProblem) => ({ problem, fields: [] });
-
-  const kind = apiErrorKind(error);
-  if (kind === "apiDown") return only({ kind: "noAnswer" });
-  if (kind === "databaseDown") return only({ kind: "databaseDown" });
-
-  const body = (error as Partial<ErrorResponse> | null)?.error;
-  switch (body?.code) {
-    case "RESUME_CHANGED":
-      return only({ kind: "changed", loadFailed: false });
-    case "RESUME_NOT_FOUND":
-      return only({ kind: "gone" });
-    case "RESUME_NAME_TAKEN":
-      return {
-        problem: { kind: "fields", other: false },
-        fields: [{ path: "name", message: "nameTaken" }],
-      };
-    case "INVALID_RESUME":
-    case "INVALID_REQUEST": {
-      const fields = new Map<string, FieldProblem>();
-      let other = false;
-      for (const detail of body.details ?? []) {
-        const path = detail.field ? formPath(detail.field, formPaths) : null;
-        if (path) {
-          fields.set(path, { path, message: messageFor(path, textAt(values, path)) });
-        } else {
-          other = true;
-        }
-      }
-      if (fields.size === 0) other = true;
-      return { problem: { kind: "fields", other }, fields: [...fields.values()] };
-    }
-    default:
-      return only({ kind: "unknown" });
-  }
+): Refusal {
+  return readRefusal(error, CODES, (field) => {
+    const path = formPath(field, formPaths);
+    return path ? { path, message: messageFor(path, textAt(values, path)) } : null;
+  });
 }

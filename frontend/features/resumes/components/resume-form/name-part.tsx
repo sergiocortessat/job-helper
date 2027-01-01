@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useFormContext, useWatch } from "react-hook-form";
+import { FormPart } from "@/components/shared/form-part";
 import type { ResumeFormValues } from "../../types/resume-form";
-import { FormPart } from "./form-part";
 import { ResumeField } from "./resume-field";
 
 export function NamePart() {

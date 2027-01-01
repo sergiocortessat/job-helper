@@ -335,3 +335,57 @@ def _filters_with(**changes) -> dict:
     filters = save_body("unused")["filters"]
     filters.update(changes)
     return filters
+
+
+def test_the_work_country_may_be_left_out_or_null_when_creating(new_client, cv_id):
+    client = new_client()
+    body_without_key = save_body(cv_id, "Without")
+    del body_without_key["work_country"]
+
+    without_key = client.post("/search-profiles", json=body_without_key)
+    with_null = client.post("/search-profiles", json=save_body(cv_id, "Null", work_country=None))
+
+    assert (without_key.status_code, with_null.status_code) == (201, 201), with_null.text
+    assert without_key.json()["work_country"] is None
+    assert with_null.json()["work_country"] is None
+    assert (
+        new_client().get(f"/search-profiles/{with_null.json()['id']}").json()["work_country"]
+        is None
+    )
+
+
+def test_the_work_country_can_be_revised_to_null_and_back(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+
+    cleared = client.post(
+        f"/search-profiles/{saved['id']}/revise", json=revise_body(saved, work_country=None)
+    )
+    restored = client.post(
+        f"/search-profiles/{saved['id']}/revise",
+        json=revise_body(cleared.json(), work_country="PL"),
+    )
+
+    assert (cleared.status_code, restored.status_code) == (200, 200), cleared.text
+    assert cleared.json()["work_country"] is None
+    assert client.get(f"/search-profiles/{saved['id']}").json()["work_country"] == "PL"
+    assert restored.json()["version"] == 3
+
+
+def test_an_empty_text_is_an_error_on_the_work_country(new_client, cv_id):
+    response = new_client().post("/search-profiles", json=save_body(cv_id, work_country=""))
+
+    assert (response.status_code, error_code(response)) == (422, "INVALID_SEARCH_PROFILE")
+    assert response.json()["error"]["details"][0]["field"] == "work_country"
+
+
+def test_a_revision_without_the_work_country_is_an_error(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    body = revise_body(saved)
+    del body["work_country"]
+
+    response = client.post(f"/search-profiles/{saved['id']}/revise", json=body)
+
+    assert (response.status_code, error_code(response)) == (422, "INVALID_REQUEST")
+    assert client.get(f"/search-profiles/{saved['id']}").json() == saved

@@ -16,7 +16,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 0b. Backend folder | Done |
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
-| 1b. Web app for my data | In progress: tasks 1 to 3 of [6](#tasks-of-delivery-1b) done, task 4 in review |
+| 1b. Web app for my data | In progress: tasks 1 to 4 of [7](#tasks-of-delivery-1b) done, task 5 in review |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
@@ -210,10 +210,16 @@ An offer that was already extracted or scored is not paid for again. If the prof
 
 A profile asks two separate questions:
 
-- **Which country do you work from?** A remote offer passes if it accepts that country, a region that includes it, or the whole world. "Remote in Germany" with no more detail is kept, with a notice to check whether they hire from the person's country.
+- **Which country do you work from?** The question is optional, and it only matters for remote offers. The country never affects hybrid or on-site offers.
 - **Where do you want to search?** A new profile starts with Europe selected. It can be changed to single countries, other regions or the whole world. This answer decides hybrid and on-site offers, and which countries the sources are asked for.
 
-Europe is a starting value, not a limit: a remote offer from a company outside Europe is included if it can be done from the person's country. The offer list also has a country filter that does not change the profile.
+In delivery 2, a remote offer is decided like this:
+
+- **With no country,** only "Where to search" decides. With Europe selected, a "US only" remote offer is left out.
+- **With a country,** a remote offer is left out for this reason only when it clearly says it does not hire there. "Remote in Germany" with no more detail is kept, with a notice to check whether they hire from the person's country.
+- **An offer that only says "Remote",** with no places, is always kept, with or without a country.
+
+Europe is a starting value, not a limit: with a country, this rule also keeps remote offers from companies outside Europe. The offer list also has a country filter that does not change the profile.
 
 ### Models by tier
 
@@ -334,9 +340,15 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 1. **Project and tools.** The Next.js project, the generated client, the checks, CI, `make dev`, and a page that says whether the API answers. Done.
 2. **Look and first page.** Colours, fonts, header, phone menu, light and dark, and the list of saved CVs. Done.
 3. **CVs.** Import the `.md` file, review, edit and save. Done.
-4. **Theme switch.** The person chooses System, Light or Dark in the header. In review.
-5. **Profiles.** List, create and edit.
-6. **Delete a CV.** A small task, not started: delete a whole saved CV. The API has no route for it yet, so it needs the API and the web app.
+4. **Theme switch.** The person chooses System, Light or Dark in the header. Done.
+5. **Profiles.** List, create and edit. In review.
+6. **Load pages with fewer waits.** Not started; it begins after task 5 is merged and the person says so. On a slow connection the waits add up: "Profiles" opens `/profiles`, asks for the list, moves to the first profile's page, and only then asks for that profile.
+   - **Result:** the first profile opens without the extra page change, or with fewer waits in a row. Going back to a profile that was already loaded feels instant.
+   - **Must not break:** the form never shows an old version as if it were the current one, and never overwrites unsaved changes. `useSavedItem` keeps no copy of a closed page today (`gcTime: 0`) for that reason, so the spec says how this stays safe.
+   - **CVs:** check whether their pages have the same waits.
+   - **Check:** measure before and after on the production build, at phone size and with a simulated slow connection, and write both results in the issue.
+   - **Starting point:** with `make dev`, at 375 px and no slow connection, the "Profiles" menu takes 0.18 to 0.24 s and a profile 0.08 to 0.11 s, about the same as on desktop.
+7. **Delete a CV and a profile.** A small task, not started: delete a whole saved CV or search profile. The API has no route for either yet, so it needs the API and the web app. It also needs a rule for a CV that a profile uses.
 
 ### Sessions
 

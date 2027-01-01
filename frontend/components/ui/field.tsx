@@ -24,6 +24,15 @@ export function Field({ label, hideLabel, hint, error, className, children, ...p
         {label}
       </FieldPrimitive.Label>
       {children}
+      <FieldMessages hint={hint} error={error} />
+    </FieldPrimitive.Root>
+  );
+}
+
+/** The hint and the error under a field or a group, tied to it by Base UI. */
+export function FieldMessages({ hint, error }: { hint?: string; error?: string }) {
+  return (
+    <>
       {hint && (
         <FieldPrimitive.Description className="text-muted-foreground text-sm">
           {hint}
@@ -34,6 +43,6 @@ export function Field({ label, hideLabel, hint, error, className, children, ...p
           {error}
         </FieldPrimitive.Error>
       )}
-    </FieldPrimitive.Root>
+    </>
   );
 }

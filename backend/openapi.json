@@ -1189,9 +1189,16 @@
             "description": "The saved CV that offers are compared with"
           },
           "work_country": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Work Country",
-            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`"
+            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`, or `null`"
           },
           "job_titles": {
             "items": {
@@ -1309,9 +1316,16 @@
             "description": "The saved CV that offers are compared with"
           },
           "work_country": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Work Country",
-            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`"
+            "description": "Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`, or `null`"
           },
           "job_titles": {
             "items": {
@@ -1356,7 +1370,6 @@
         "required": [
           "name",
           "resume_id",
-          "work_country",
           "job_titles"
         ],
         "title": "SaveSearchProfileRequest",
@@ -1427,7 +1440,14 @@
             "title": "Resume Id"
           },
           "work_country": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Work Country"
           },
           "job_titles": {

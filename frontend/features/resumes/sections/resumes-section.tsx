@@ -3,11 +3,11 @@
 import { useTranslations } from "next-intl";
 import { PageFrame } from "@/components/layout/page-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useRetryFocus } from "@/hooks/use-retry-focus";
 import { Link } from "@/lib/i18n/navigation";
 import { ResumeList } from "../components/resume-list";
 import { ResumesStatus } from "../components/resumes-status";
 import { useResumes } from "../hooks/use-resumes";
-import { useRetryFocus } from "../hooks/use-retry-focus";
 
 export function ResumesSection() {
   const t = useTranslations("CvsPage");

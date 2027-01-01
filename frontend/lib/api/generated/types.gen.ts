@@ -434,9 +434,9 @@ export type ReviseSearchProfileRequest = {
     /**
      * Work Country
      *
-     * Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`
+     * Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`, or `null`
      */
-    work_country: string;
+    work_country: string | null;
     /**
      * Job Titles
      */
@@ -521,9 +521,9 @@ export type SaveSearchProfileRequest = {
     /**
      * Work Country
      *
-     * Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`
+     * Where you work from: ISO 3166-1 alpha-2 code in capitals, such as `ES`, or `null`
      */
-    work_country: string;
+    work_country?: string | null;
     /**
      * Job Titles
      */
@@ -597,7 +597,7 @@ export type SearchProfileResponse = {
     /**
      * Work Country
      */
-    work_country: string;
+    work_country: string | null;
     /**
      * Job Titles
      */

@@ -2,19 +2,19 @@
 
 import { useTranslations } from "next-intl";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { FormPart } from "@/components/shared/form-part";
 import { Button } from "@/components/ui/button";
+import { useSaveFormContext } from "@/hooks/form-context";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { isContactName } from "../../constants/contact-names";
-import { useResumeFormContext } from "../../hooks/form-context";
-import { useIsDesktop } from "../../hooks/use-is-desktop";
 import type { ResumeFormValues } from "../../types/resume-form";
-import { FormPart } from "./form-part";
 import { ResumeField } from "./resume-field";
 
 export function ContactPart() {
   const t = useTranslations("ResumeForm.contact");
   const desktop = useIsDesktop();
   const { control } = useFormContext<ResumeFormValues>();
-  const { saving } = useResumeFormContext();
+  const { saving } = useSaveFormContext();
   const { fields, append } = useFieldArray({ control, name: "contact", keyName: "key" });
 
   return (

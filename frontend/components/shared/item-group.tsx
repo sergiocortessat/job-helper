@@ -3,16 +3,15 @@
 import { createContext, type ReactNode, useId } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { useResumeFormContext } from "../../hooks/form-context";
-import { useIsDesktop } from "../../hooks/use-is-desktop";
-import type { ResumeFormValues } from "../../types/resume-form";
+import { useSaveFormContext } from "@/hooks/form-context";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
 
 /** The id of the heading of the item around, to say which item a button belongs to. */
 export const ItemHeadingId = createContext<string | undefined>(undefined);
 
 type Props = {
   /** The field whose text names the item. */
-  titlePath: `${"textSections" | "skills" | "roles" | "projects"}.${number}.title`;
+  titlePath: string;
   /** The name while that field is empty, such as "Job 1". */
   fallback: string;
   removeLabel: string;
@@ -20,11 +19,11 @@ type Props = {
   children: ReactNode;
 };
 
-/** A section, a group of skills, a job or a project, as a group named by its heading. */
+/** One item of a list, such as a job, as a group named by its heading. */
 export function ItemGroup({ titlePath, fallback, removeLabel, onRemove, children }: Props) {
   const headingId = useId();
   const desktop = useIsDesktop();
-  const { saving } = useResumeFormContext();
+  const { saving } = useSaveFormContext();
   // At the top on desktop and at the end on the phone.
   const removeButton = (
     <Button
@@ -58,8 +57,8 @@ export function ItemGroup({ titlePath, fallback, removeLabel, onRemove, children
 }
 
 /** On its own, so typing a title draws only this text again. */
-function ItemTitle({ path, fallback }: { path: Props["titlePath"]; fallback: string }) {
-  const { control } = useFormContext<ResumeFormValues>();
+function ItemTitle({ path, fallback }: { path: string; fallback: string }) {
+  const { control } = useFormContext();
   const title = useWatch({ control, name: path });
   return title || fallback;
 }

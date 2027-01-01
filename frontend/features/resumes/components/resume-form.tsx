@@ -1,21 +1,24 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { SaveBar } from "@/components/shared/save-bar";
+import { UnsavedDialogs } from "@/components/shared/unsaved-dialogs";
+import { SaveFormContext } from "@/hooks/form-context";
+import { useDiscardQuestion } from "@/hooks/use-discard-question";
 import { useLeaveGuard } from "@/hooks/use-leave-guard";
+import { useOpenParts } from "@/hooks/use-open-parts";
+import { useSavedMessage } from "@/hooks/use-saved-message";
 import type { ResumeResponse } from "@/lib/api/generated/types.gen";
-import { FormContext, type PartName } from "../hooks/form-context";
 import { useSaveResume } from "../hooks/use-save-resume";
 import type { ResumeFormValues } from "../types/resume-form";
 import { toFormValues } from "../utils/to-form-values";
-import { DiscardDialog } from "./discard-dialog";
 import { ContactPart } from "./resume-form/contact-part";
 import { JobsPart } from "./resume-form/jobs-part";
 import { NamePart } from "./resume-form/name-part";
 import { ProjectsPart } from "./resume-form/projects-part";
 import { SectionsPart } from "./resume-form/sections-part";
-import { SaveBar } from "./save-bar";
 import { SaveNotice } from "./save-notice";
 
 type Props = {
@@ -46,24 +49,8 @@ export function ResumeForm(props: Props) {
   });
   const { isDirty } = form.formState;
 
-  const [openParts, setOpenParts] = useState<ReadonlySet<PartName>>(new Set<PartName>());
-  const setPartOpen = useCallback((part: PartName, open: boolean) => {
-    setOpenParts((parts) => {
-      const next = new Set(parts);
-      if (open) next.add(part);
-      else next.delete(part);
-      return next;
-    });
-  }, []);
-
-  // Shown until the next change. Set after the first draw, so screen readers announce it.
-  const [showSaved, setShowSaved] = useState(false);
-  useEffect(() => {
-    if (justSaved) setShowSaved(true);
-  }, [justSaved]);
-  useEffect(() => {
-    if (isDirty) setShowSaved(false);
-  }, [isDirty]);
+  const { openParts, setPartOpen } = useOpenParts();
+  const { showSaved, announceSaved, hideSaved } = useSavedMessage(justSaved, isDirty);
 
   /** Fills the form again with a CV the API sent. */
   function show(resume: ResumeResponse) {
@@ -84,7 +71,7 @@ export function ResumeForm(props: Props) {
       if (leaving.hasLeft()) return;
       if (saved) {
         show(resume);
-        setShowSaved(true);
+        announceSaved();
       } else {
         setCreated(true);
         onStored(resume);
@@ -96,18 +83,10 @@ export function ResumeForm(props: Props) {
     },
   });
 
-  const [asking, setAsking] = useState(false);
-  const discarded = useRef(false);
-  const discardRef = useRef<HTMLButtonElement>(null);
-
-  function askToDiscard() {
-    discarded.current = false;
-    setAsking(true);
-  }
+  const question = useDiscardQuestion(titleRef, outdated);
 
   function discard() {
-    discarded.current = true;
-    setAsking(false);
+    question.confirm();
     if (!saved) {
       onDiscardNew?.();
     } else if (outdated) {
@@ -123,12 +102,10 @@ export function ResumeForm(props: Props) {
 
   return (
     <FormProvider {...form}>
-      <FormContext value={{ saving, openParts, setPartOpen }}>
+      <SaveFormContext value={{ saving, openParts, setPartOpen }}>
         <SaveNotice problem={problem} isNew={!saved} onLoadSaved={loadSaved} />
         {/* Always on the page, so screen readers announce its text when it arrives. */}
-        <div role="status">
-          {showSaved && !isDirty && <p className="mb-4 font-medium">{t("saved")}</p>}
-        </div>
+        <div role="status">{showSaved && <p className="mb-4 font-medium">{t("saved")}</p>}</div>
         {/* The browser is asked to remember nothing of the CV. */}
         <form
           autoComplete="off"
@@ -150,37 +127,27 @@ export function ResumeForm(props: Props) {
         </form>
         {barShown && (
           <SaveBar
-            isNew={!saved}
+            status={saved ? t("bar.changed") : t("bar.notSaved")}
+            discardText={t("bar.discard")}
+            saveText={t("bar.save")}
             saving={saving}
-            discardRef={discardRef}
-            onDiscard={askToDiscard}
+            discardRef={question.discardRef}
+            onDiscard={question.ask}
             onSave={() => {
-              setShowSaved(false);
+              hideSaved();
               save();
             }}
           />
         )}
-        <DiscardDialog
-          open={asking && !leaving.asking}
-          title={dialogText("discardTitle")}
-          onKeep={() => setAsking(false)}
+        <UnsavedDialogs
+          question={question}
+          leaving={leaving}
+          sending={sending}
+          text={dialogText("text")}
+          savingText={dialogText("savingText")}
           onDiscard={discard}
-          // After discarding, the "Discard" button is gone. While the saved version loads it is
-          // still there, and the focus then goes to the title or to the notice.
-          finalFocus={() =>
-            discarded.current && !outdated ? titleRef.current : discardRef.current
-          }
         />
-        <DiscardDialog
-          open={leaving.asking}
-          title={dialogText("leaveTitle")}
-          text={sending ? dialogText("savingText") : undefined}
-          onKeep={leaving.stay}
-          onDiscard={leaving.leave}
-          // Back to where it was, unless the page is being left.
-          finalFocus={() => !leaving.hasLeft()}
-        />
-      </FormContext>
+      </SaveFormContext>
     </FormProvider>
   );
 }

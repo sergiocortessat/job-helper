@@ -36,7 +36,9 @@ ProfileName = Annotated[
     FreeText, Field(min_length=1, max_length=100, description="Your name for this search")
 ]
 ResumeId = Annotated[UUID, Field(description="The saved CV that offers are compared with")]
-WorkCountry = Annotated[FreeText, Field(description=f"Where you work from: {_COUNTRY}")]
+WorkCountry = Annotated[
+    FreeText | None, Field(description=f"Where you work from: {_COUNTRY}, or `null`")
+]
 Title = Annotated[FreeText, Field(description="A job title to search for")]
 Synonyms = Annotated[list[FreeText], Field(description="Other ways of writing the title")]
 Texts = list[FreeText]
@@ -120,7 +122,7 @@ class SaveSearchProfileRequest(_Body):
 
     name: ProfileName
     resume_id: ResumeId
-    work_country: WorkCountry
+    work_country: WorkCountry = None
     job_titles: list[NewJobTitleBody]
     filters: NewFiltersBody = NewFiltersBody()
     search_areas: NewSearchAreasBody = NewSearchAreasBody.model_validate(DEFAULT_SEARCH_AREAS)
@@ -157,7 +159,7 @@ class SearchProfileResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     resume_id: UUID
-    work_country: str
+    work_country: str | None
     job_titles: list[JobTitleBody]
     filters: FiltersBody
     search_areas: SearchAreasBody

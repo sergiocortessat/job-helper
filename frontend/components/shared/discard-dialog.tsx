@@ -6,15 +6,15 @@ import { Dialog } from "@/components/ui/dialog";
 type Props = {
   open: boolean;
   title: string;
-  /** Instead of saying that the changes will be lost. */
-  text?: string;
+  /** What will be lost. */
+  text: string;
   onKeep: () => void;
   onDiscard: () => void;
   /** Where the focus goes when it closes. Without it, back to where it was. */
   finalFocus?: ComponentProps<typeof Dialog>["finalFocus"];
 };
 
-/** Asks before the changes to a CV are lost: after "Discard", or when leaving the page. */
+/** Asks before the changes to a form are lost. */
 export function DiscardDialog({ open, title, text, onKeep, onDiscard, finalFocus }: Props) {
   const t = useTranslations("DiscardDialog");
 
@@ -24,7 +24,7 @@ export function DiscardDialog({ open, title, text, onKeep, onDiscard, finalFocus
       // The Escape key keeps editing.
       onOpenChange={(next) => !next && onKeep()}
       title={title}
-      description={text ?? t("text")}
+      description={text}
       finalFocus={finalFocus}
     >
       <Button variant="secondary" onClick={onKeep}>

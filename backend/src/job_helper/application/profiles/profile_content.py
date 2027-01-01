@@ -61,7 +61,7 @@ class SearchProfileContent:
     """Everything a search profile says, apart from its name."""
 
     resume_id: UUID
-    work_country: str
+    work_country: str | None
     job_titles: tuple[JobTitleContent, ...]
     filters: FiltersContent = FiltersContent()
     search_areas: SearchAreasContent = DEFAULT_SEARCH_AREAS
