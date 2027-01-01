@@ -6,14 +6,22 @@ export type FieldProblem = { path: string; message: string };
 
 export type SaveProblem =
   /** `other` is true when something was rejected that no field of the form holds. */
-  (
-    | { kind: "fields"; other: boolean }
-    | { kind: "changed"; loadFailed: boolean }
-    | { kind: "noAnswer" | "databaseDown" | "gone" | "unknown" }
-  ) & {
-    /** Found by checking for changes and not by a save: its notice does not take the focus. */
-    quiet?: boolean;
-  };
+  | ((
+      | { kind: "fields"; other: boolean }
+      | { kind: "changed"; loadFailed: boolean }
+      | { kind: "noAnswer" | "databaseDown" | "gone" | "unknown" }
+    ) & {
+      /** Found by checking for changes and not by a save: its notice does not take the focus. */
+      quiet?: boolean;
+    })
+  /** The API did not delete the item. */
+  | { kind: "deletion"; reason: DeleteProblem; quiet?: undefined };
+
+/** Why the API did not delete. */
+export type DeleteProblem =
+  | { kind: "changed" | "gone" | "noAnswer" | "databaseDown" | "unknown" }
+  /** `profiles` use the CV. It is `null` when their names could not be loaded. */
+  | { kind: "inUse"; profiles: { id: string; name: string }[] | null };
 
 /** Why the API did not save, and the fields it rejected. */
 export type Refusal = { problem: SaveProblem; fields: FieldProblem[] };
@@ -60,4 +68,19 @@ export function readRefusal(
   }
   if (fields.size === 0) other = true;
   return { problem: { kind: "fields", other }, fields: [...fields.values()] };
+}
+
+/** Reads the error of a deletion. */
+export function readDeleteProblem(
+  error: unknown,
+  codes: { changed: string; notFound: string },
+): DeleteProblem {
+  const kind = apiErrorKind(error);
+  if (kind === "apiDown") return { kind: "noAnswer" };
+  if (kind === "databaseDown") return { kind: "databaseDown" };
+
+  const code = (error as Partial<ErrorResponse> | null)?.error?.code;
+  if (code === codes.changed) return { kind: "changed" };
+  if (code === codes.notFound) return { kind: "gone" };
+  return { kind: "unknown" };
 }

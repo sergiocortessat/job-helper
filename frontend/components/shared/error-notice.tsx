@@ -10,26 +10,29 @@ type Props = {
   heading: string;
   text: string;
   /** The fields in error, each with the text of its link. */
-  links: { path: string; label: string }[];
+  links?: { path: string; label: string }[];
   /** Opens what holds a field, before its link moves the focus to it. */
-  onFollow: (path: string) => void;
+  onFollow?: (path: string) => void;
   /** Under the links. */
   children?: ReactNode;
 };
 
-/** Above a form that cannot be saved as it is. */
-export function ErrorNotice({ focusKey, heading, text, links, onFollow, children }: Props) {
+/** Above a form, why it could not be saved or its item could not be deleted. */
+export function ErrorNotice({ focusKey, heading, text, links = [], onFollow, children }: Props) {
   const headingId = useId();
   const noticeRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (focusKey) noticeRef.current?.focus();
+    if (!focusKey) return;
+    noticeRef.current?.focus();
+    // Keeps it clear of the save bar and the menu of the phone.
+    noticeRef.current?.scrollIntoView({ block: "nearest" });
   }, [focusKey]);
 
   function goTo(event: MouseEvent, path: string) {
     event.preventDefault();
     // The part has to be open before its field can have the focus.
-    flushSync(() => onFollow(path));
+    flushSync(() => onFollow?.(path));
     const field = document.getElementById(fieldId(path));
     field?.focus();
     field?.scrollIntoView({ block: "nearest" });

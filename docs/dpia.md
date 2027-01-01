@@ -99,7 +99,10 @@ The API saves the CV in the table `resumes` of a local Postgres database. It is 
 - **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV and the search profiles, and has to be deleted by hand.
 - **Edits:** the previous version of the CV is not kept.
 
-> **Gap:** the API cannot delete a CV yet, and the one-year limit does not cover the database until delivery 7. Until then, the person deletes it with a database command. Postgres refuses to delete a CV while a search profile uses it, so those profiles are changed or deleted first.
+- **Deletion:** the person deletes a whole CV from the web app or with `DELETE /resumes/{id}`, and the row is removed for good (DP-07; GDPR 17). A CV that a search profile uses is refused, so those profiles are changed or deleted first. Backups are not touched.
+- **Restriction and objection:** there is no function for either; the person who runs the application can end the storage by deleting the CV (DP-07; GDPR 18 and 21).
+
+> **Gap:** the one-year limit does not cover the database until delivery 7. Until then, the person deletes an old CV by hand.
 
 ## Search profiles in the database (v2)
 
@@ -122,8 +125,8 @@ No other personal field is stored (DP-01; GDPR 5).
 - **Access:** the same as for the CV.
 - **Logs and errors:** error messages, error details and the logs of the code carry no profile data. Postgres can write a rejected row in its own log ([security.md](security.md)). Tests and examples use fictional data (DP-11; GDPR 32, LOPDGDD 5).
 - **Rights:** the person reads and exports a profile with `GET /search-profiles/{id}`, which returns it as JSON, and corrects it with `POST /search-profiles/{id}/revise` (DP-07; GDPR 15, 16 and 20).
-- **Restriction and objection:** there is no function for either; today the application only stores and returns profiles, and the person who runs it can end that by deleting them with a database command (DP-07; GDPR 18 and 21).
-- **Deletion:** there is no delete route. Until delivery 7, the person deletes a profile with a database command (GDPR 17).
+- **Restriction and objection:** there is no function for either; today the application only stores and returns profiles, and the person who runs it can end that by deleting them from the web app or the API (DP-07; GDPR 18 and 21).
+- **Deletion:** the person deletes a whole profile from the web app or with `DELETE /search-profiles/{id}`, and the row is removed for good (DP-07; GDPR 17). Backups are not touched.
 - **Retention:** the one-year limit does not cover the database until delivery 7 (DP-01; GDPR 5).
 - **Edits:** the previous version is not kept. Data is not blocked before deletion, because the use is personal (DP-13; LOPDGDD 32).
 - **Accesses and incidents:** there is no record of either (DP-12; GDPR 33).

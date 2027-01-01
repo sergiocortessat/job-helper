@@ -97,7 +97,7 @@ Every variant has the same height, corners (12) and keyboard outline. A disabled
 | --- | --- | --- |
 | `primary` (default) | Filled with the main action colour | The main action: "Save CV", "Choose a file", "Try again" |
 | `secondary` | Surface background and control border | Other actions, such as "Discard", "Add a job" and every "Remove" |
-| `danger` | Surface background, border and text in the error colour | Only to confirm a loss: "Discard changes" |
+| `danger` | Surface background, border and text in the error colour | Only to confirm a loss: "Discard changes", "Delete CV" and "Delete profile" in their question |
 | `header` | Filled with the header's main button colour | The main action in the header: "Import CV" |
 | `header-secondary` | Surface background and the header's control border, with an icon and a name | Another action in the header: "New profile" |
 | `header-icon` | 44 x 44, surface background and the header's control border, with an icon and no text | The button of the choice menu |
@@ -204,7 +204,7 @@ The Profiles page opens the first profile. Each profile has its own page, and a 
 - A new profile starts with Europe and with no country. A help text says what a field does where its name is not enough, such as what an empty box means.
 - A saved profile whose CV is not in the list keeps it, as "A CV that is not in your list".
 
-Saving and leaving are as in [every form](#saving-and-leaving). A new profile opens its own page once it is saved, and "Discard" there goes back to Profiles. A profile cannot be deleted from the web app yet.
+Saving and leaving are as in [every form](#saving-and-leaving). A new profile opens its own page once it is saved, and "Discard" there goes back to Profiles. A saved profile can be [deleted](#deleting).
 
 ## CVs
 
@@ -242,7 +242,7 @@ A new CV and a saved CV use the same form, one surface with these parts: the nam
 
 An item without a title is named by its number, such as "Job 1". A contact detail has no "Remove": leaving its value empty drops it on save, and an added detail then loses its name too.
 
-A CV cannot be deleted from the web app yet.
+A saved CV can be [deleted](#deleting).
 
 ## Forms
 
@@ -253,11 +253,20 @@ The CV form and the profile form share this.
 - **Bar:** fixed at the bottom, above the menu on the phone, with "Discard" and "Save CV" or "Save profile". A new item always has it; a saved one only when it has changes. The Enter key in a field does not save.
 - **While saving:** both buttons are disabled and nothing in the form can be changed.
 - **Saved:** "Your CV is saved." or "Your profile is saved." stays until the next change, and the focus moves to the page title.
-- **Errors:** after a save, a notice above the form takes the focus and has one link for each field in error, in the order on screen. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
+- **Errors:** after a save, a notice above the form comes into view, takes the focus and has one link for each field in error, in the order on screen. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
 - **Changed somewhere else:** the notice says so, nothing is overwritten and what was typed stays. "Load the saved version" replaces it, with no dialog. "Discard changes" after "Discard" also loads the saved version. If it cannot be loaded, what was typed stays and the notice says so.
 - **Other failures:** the notice says why, and what was typed stays.
 - **Dialogs:** "Discard your changes?" after "Discard", and "Leave without saving?" when leaving with unsaved changes. Both have "Keep editing" and "Discard changes". While a save is running, the second one says that the item may still be saved. Closing or reloading the tab shows the browser's own question. Back and forward cannot always be stopped: see the [limits](ARCHITECTURE.md#leaving-with-unsaved-changes).
 - **Lists of items,** such as jobs or job titles: after adding, the focus goes to the new field; after removing, it stays near. "Remove" is at the top of an item on desktop and at its end on the phone.
+
+### Deleting
+
+- **Button:** "Delete profile" or "Delete CV", `secondary`, below the form and apart from the save bar. An item that is not saved yet has none.
+- **Question:** the shared dialog, "Delete this profile?" or "Delete this CV?". It names the item by its saved name and says that it cannot be brought back. With unsaved changes it also says that they will be lost. "Cancel" comes first and has the focus; only the delete button is `danger`. "Cancel" and Escape delete nothing and put the focus back on the button that opened it.
+- **While deleting:** nothing in the form can be changed, saved, discarded or deleted again, and leaving asks nothing.
+- **Deleted:** a CV opens the list of CVs. A profile opens the first remaining one, or the page that says how to create one. That page says "“{name}” was deleted.", with the focus on its title, and a screen reader hears it. The message stays until the person leaves the page. If the person used a link, Back or Forward meanwhile, they are not moved.
+- **Not deleted:** the shared error notice above the form says why and what was typed stays. It comes into view and takes the focus. It covers an item changed somewhere else (with "Load the saved version"), one that no longer exists, no answer (it may or may not have been deleted), a database that does not answer and any other failure.
+- **CV in use:** "This CV is in use". It says that nothing was deleted and links every profile that uses the CV, which wrap onto more lines. A link asks about unsaved changes as any link does. If the names cannot be loaded, or no profile uses the CV any more, it says so and has no links.
 
 ### Checking for changes
 

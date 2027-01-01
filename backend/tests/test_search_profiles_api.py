@@ -299,7 +299,7 @@ def test_looking_for_keeps_its_line_breaks(new_client, cv_id):
     assert saved["looking_for"] == "Remote Python jobs\nNo consulting"
 
 
-def test_the_profile_has_no_generic_update_or_delete(new_client, cv_id):
+def test_the_profile_has_no_generic_update(new_client, cv_id):
     client = new_client()
     saved = client.post("/search-profiles", json=save_body(cv_id)).json()
     path = f"/search-profiles/{saved['id']}"
@@ -307,10 +307,9 @@ def test_the_profile_has_no_generic_update_or_delete(new_client, cv_id):
     statuses = [
         client.put(path, json=save_body(cv_id)).status_code,
         client.patch(path, json={"name": "Other"}).status_code,
-        client.delete(path).status_code,
     ]
 
-    assert statuses == [405, 405, 405]
+    assert statuses == [405, 405]
     assert client.get(path).json() == saved
 
 
@@ -389,3 +388,171 @@ def test_a_revision_without_the_work_country_is_an_error(new_client, cv_id):
 
     assert (response.status_code, error_code(response)) == (422, "INVALID_REQUEST")
     assert client.get(f"/search-profiles/{saved['id']}").json() == saved
+
+
+UNREACHABLE_DATABASE = "postgresql://127.0.0.1:1/job_helper_test"
+
+
+def save_cv(client, name: str) -> dict:
+    preview = client.post(
+        "/resumes/import-preview", files={"file": ("cv.md", EXAMPLE.read_bytes())}
+    ).json()
+    saved = client.post("/resumes", json={"name": name, "content": preview})
+    assert saved.status_code == 201, saved.text
+    return saved.json()
+
+
+def test_a_profile_is_deleted_with_204_and_no_body_then_not_found(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    path = f"/search-profiles/{saved['id']}"
+
+    response = client.delete(path, params={"version": saved["version"]})
+
+    assert response.status_code == 204
+    assert response.content == b""
+    after = client.get(path)
+    assert after.status_code == 404
+    assert error_code(after) == "SEARCH_PROFILE_NOT_FOUND"
+
+
+def test_a_missing_or_old_profile_is_refused_and_nothing_changes(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    path = f"/search-profiles/{saved['id']}"
+    revised = client.post(f"{path}/revise", json=revise_body(saved, looking_for="Remote only"))
+    assert revised.status_code == 200, revised.text
+
+    old = client.delete(path, params={"version": saved["version"]})
+    missing = client.delete(f"/search-profiles/{uuid4()}", params={"version": 1})
+
+    assert (old.status_code, error_code(old)) == (409, "SEARCH_PROFILE_CHANGED")
+    assert (missing.status_code, error_code(missing)) == (404, "SEARCH_PROFILE_NOT_FOUND")
+    assert client.get(path).json() == revised.json()
+
+
+def test_a_cv_in_use_stays_with_409_and_no_names(new_client):
+    client = new_client()
+    cv = save_cv(client, f"CV {MARKER}")
+    saved = client.post("/search-profiles", json=save_body(cv["id"])).json()
+
+    response = client.delete(f"/resumes/{cv['id']}", params={"version": cv["version"]})
+
+    assert response.status_code == 409
+    assert error_code(response) == "RESUME_IN_USE"
+    assert response.json()["error"]["details"] == []
+    assert MARKER not in response.text
+    assert client.get(f"/resumes/{cv['id']}").json() == cv
+    assert client.get(f"/search-profiles/{saved['id']}").json() == saved
+
+
+def test_an_old_cv_version_in_use_answers_changed_before_in_use(new_client, cv_id):
+    client = new_client()
+    client.post("/search-profiles", json=save_body(cv_id))
+    cv = client.get(f"/resumes/{cv_id}").json()
+    revised = client.post(
+        f"/resumes/{cv_id}/revise",
+        json={"version": cv["version"], "name": cv["name"], "content": cv["content"]},
+    )
+    assert revised.status_code == 200, revised.text
+
+    response = client.delete(f"/resumes/{cv_id}", params={"version": cv["version"]})
+
+    assert response.status_code == 409
+    assert error_code(response) == "RESUME_CHANGED"
+    assert client.get(f"/resumes/{cv_id}").json() == revised.json()
+
+
+def test_a_cv_is_deleted_once_its_profile_is_deleted(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    client.delete(f"/search-profiles/{saved['id']}", params={"version": saved["version"]})
+
+    response = client.delete(f"/resumes/{cv_id}", params={"version": 1})
+
+    assert response.status_code == 204
+    assert client.get(f"/resumes/{cv_id}").status_code == 404
+
+
+def test_a_cv_is_deleted_once_its_profile_uses_another_cv(new_client, cv_id):
+    client = new_client()
+    other = save_cv(client, "Other CV")
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    moved = client.post(
+        f"/search-profiles/{saved['id']}/revise",
+        json=revise_body(saved, resume_id=other["id"]),
+    )
+    assert moved.status_code == 200, moved.text
+
+    response = client.delete(f"/resumes/{cv_id}", params={"version": 1})
+
+    assert response.status_code == 204
+    assert client.get(f"/resumes/{other['id']}").json() == other
+
+
+def test_a_profile_delete_without_a_valid_version_or_id_is_invalid(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    path = f"/search-profiles/{saved['id']}"
+
+    no_version = client.delete(path)
+    bad_id = client.delete("/search-profiles/not-an-id", params={"version": 1})
+
+    assert [no_version.status_code, bad_id.status_code] == [422, 422]
+    assert [error_code(no_version), error_code(bad_id)] == ["INVALID_REQUEST"] * 2
+    assert client.get(path).json() == saved
+
+
+def test_the_summary_of_a_profile_carries_its_cv(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+
+    listed = client.get("/search-profiles").json()
+
+    assert [(item["id"], item["resume_id"]) for item in listed] == [(saved["id"], cv_id)]
+
+
+def test_the_web_app_may_delete_a_profile_and_another_website_may_not(new_client, cv_id):
+    client = new_client()
+    saved = client.post("/search-profiles", json=save_body(cv_id)).json()
+    path = f"/search-profiles/{saved['id']}"
+    params = {"version": saved["version"]}
+
+    refused = client.delete(path, params=params, headers={"Origin": "http://127.0.0.1:3100"})
+
+    assert refused.status_code == 403
+    assert "access-control-allow-origin" not in refused.headers
+    assert client.get(path).json() == saved
+
+    allowed = client.delete(path, params=params, headers={"Origin": main.WEB_ORIGIN})
+
+    assert allowed.status_code == 204
+    assert allowed.headers["access-control-allow-origin"] == main.WEB_ORIGIN
+
+
+def test_a_delete_without_a_database_answers_503(monkeypatch):
+    monkeypatch.setattr(main, "load_database_url", lambda _root: UNREACHABLE_DATABASE)
+    client = TestClient(main.build_app(), base_url=main.OWN_ORIGINS[0])
+
+    response = client.delete(f"/search-profiles/{uuid4()}", params={"version": 1})
+
+    assert response.status_code == 503
+    assert error_code(response) == "DATABASE_UNAVAILABLE"
+
+
+def test_no_delete_error_or_log_repeats_the_profile_or_cv_name(new_client, caplog):
+    client = new_client()
+    cv = save_cv(client, f"CV {MARKER}")
+    saved = client.post("/search-profiles", json=save_body(cv["id"], name=f"Profile {MARKER}"))
+    profile = saved.json()
+
+    with caplog.at_level(logging.DEBUG):
+        responses = [
+            client.delete(f"/resumes/{cv['id']}", params={"version": cv["version"]}),
+            client.delete(f"/search-profiles/{profile['id']}", params={"version": 9}),
+            client.delete(f"/search-profiles/{uuid4()}", params={"version": 1}),
+        ]
+
+    assert [r.status_code for r in responses] == [409, 409, 404]
+    assert all(MARKER not in r.text for r in responses)
+    assert MARKER not in caplog.text

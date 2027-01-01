@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
+import { DeletedMessage } from "@/components/shared/deleted-message";
 import { useRetryFocus } from "@/hooks/use-retry-focus";
 import { ListNotice } from "../components/list-notice";
 import { ProfileForm } from "../components/profile-form";
@@ -13,7 +14,7 @@ import { useNames } from "../hooks/use-names";
 import { useProfile } from "../hooks/use-profile";
 import { useProfiles } from "../hooks/use-profiles";
 import { useResumes } from "../hooks/use-resumes";
-import { retriedProfile } from "../utils/just-saved";
+import { deletedProfile, retriedProfile } from "../utils/just-saved";
 import { titleSentence } from "../utils/title-sentence";
 import { toFormValues } from "../utils/to-form-values";
 import { waitFor } from "../utils/wait-for";
@@ -62,6 +63,7 @@ export function ProfileSection({ id }: { id: string }) {
         />
       }
     >
+      <DeletedMessage handOver={deletedProfile} at="/profiles" titleRef={titleRef} />
       <ListNotice kind={profiles.view.kind} onRetry={profiles.retry} />
       {state && (
         <ProfileStates state={state} loadingText={t("loadingProfile")} onRetry={tryAgain} />

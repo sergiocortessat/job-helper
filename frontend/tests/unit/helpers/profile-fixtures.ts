@@ -40,5 +40,6 @@ export function summaryOf(profile: SearchProfileResponse): SearchProfileSummaryR
     name: profile.name,
     version: profile.version,
     updated_at: profile.updated_at,
+    resume_id: profile.resume_id,
   };
 }

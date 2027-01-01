@@ -28,6 +28,8 @@ type Options = {
   /** What checking for changes found, and what to do about it in a form without changes. */
   newer?: SearchProfileResponse;
   gone?: boolean;
+  /** The item is being deleted, or was. */
+  locked?: boolean;
   onNewer?: (profile: SearchProfileResponse) => void;
   onGone?: () => void;
 };

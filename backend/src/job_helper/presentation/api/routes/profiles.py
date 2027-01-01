@@ -80,3 +80,18 @@ def revise_search_profile(
         content=request.to_content(),
     )
     return SearchProfileResponse.from_saved(revised)
+
+
+@router.delete(
+    "/{profile_id}",
+    summary="Delete a search profile",
+    status_code=HTTPStatus.NO_CONTENT,
+    responses={
+        **_NOT_FOUND,
+        409: _error("`SEARCH_PROFILE_CHANGED`"),
+        422: _error("`INVALID_REQUEST`"),
+    },
+)
+def delete_search_profile(services: Services, profile_id: UUID, version: int) -> None:
+    """Delete the profile for good. Send the version you read."""
+    services.profiles.delete(profile_id=profile_id, version=version)

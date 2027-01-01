@@ -189,6 +189,7 @@ class SearchProfileSummaryResponse(BaseModel):
     name: str
     version: int
     updated_at: datetime
+    resume_id: UUID
 
 
 def _content(

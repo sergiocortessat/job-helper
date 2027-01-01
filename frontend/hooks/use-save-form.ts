@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import type { ErrorResponse } from "@/lib/api/generated/types.gen";
-import type { FieldProblem, Refusal, SaveProblem } from "@/lib/save-problem";
+import type { DeleteProblem, FieldProblem, Refusal, SaveProblem } from "@/lib/save-problem";
 
 /** What `send` calls when its request ends. */
 type Answers<Item> = {
@@ -34,6 +34,8 @@ type Options<Values extends FieldValues, Item> = {
   gone?: boolean;
   /** Something in the form is not saved. */
   dirty: boolean;
+  /** The item is being deleted, or was: nothing is saved, loaded or compared. */
+  locked?: boolean;
   /** Fills a form that has no changes with the later version. */
   onNewer?: (item: Item) => void;
   /** The item of a form that has no changes is gone. */
@@ -47,7 +49,7 @@ type Options<Values extends FieldValues, Item> = {
 export function useSaveForm<Values extends FieldValues, Item>(options: Options<Values, Item>) {
   const { form, check, send, sending, load, notFoundCode } = options;
   const { onSaved, onRejected, onLoaded } = options;
-  const { newer, gone, dirty, onNewer, onGone } = options;
+  const { newer, gone, dirty, onNewer, onGone, locked = false } = options;
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [loading, setLoading] = useState(false);
   // True once a save finds that the saved item is not the one in the form, until it is loaded.
@@ -66,8 +68,16 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
     setProblem(problem);
   }
 
+  /** Shows why the item was not deleted. What is in the form stays. */
+  function refuseDelete(reason: DeleteProblem) {
+    form.clearErrors();
+    setUpdated(false);
+    if (reason.kind === "changed") setOutdated(true);
+    setProblem({ kind: "deletion", reason });
+  }
+
   function save() {
-    if (running.current) return;
+    if (running.current || locked) return;
     form.clearErrors();
     setProblem(null);
     setUpdated(false);
@@ -92,7 +102,7 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
 
   /** Replaces what is in the form with the saved version. If it cannot be read, nothing changes. */
   async function loadSaved() {
-    if (!load || running.current) return;
+    if (!load || running.current || locked) return;
     running.current = true;
     setLoading(true);
     setUpdated(false);
@@ -112,6 +122,8 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
 
   // Nothing typed is ever replaced: a form with changes only gets a notice.
   const compare = useEffectEvent((newer: Item | undefined, gone: boolean | undefined) => {
+    // The notice of a deletion stays as it is.
+    if (problem?.kind === "deletion") return;
     if (gone) {
       if (!dirty) onGone?.();
       else if (problem?.kind !== "gone") setProblem({ kind: "gone", quiet: true });
@@ -127,8 +139,9 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
       }
     }
   });
-  // While a save or a load runs nothing changes, and they are compared again when it ends.
-  const busy = sending || loading;
+  // While a save, a load or a deletion runs nothing changes, and they are compared again when it
+  // ends.
+  const busy = sending || loading || locked;
   useEffect(() => {
     if (!busy) compare(newer, gone);
   }, [busy, newer, gone]);
@@ -136,6 +149,7 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
   return {
     save,
     loadSaved,
+    refuseDelete,
     problem,
     outdated,
     updated,

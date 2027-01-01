@@ -1,4 +1,9 @@
-import { type Refusal, readRefusal } from "@/lib/save-problem";
+import {
+  type DeleteProblem,
+  type Refusal,
+  readDeleteProblem,
+  readRefusal,
+} from "@/lib/save-problem";
 import type { ProfileFormValues } from "../types/profile-form";
 import { isTooLong } from "./form-schema";
 
@@ -67,4 +72,9 @@ export function saveProblem(error: unknown, values: ProfileFormValues): Refusal 
     const path = formPath(field);
     return path ? { path, message: messageFor(path, values) } : null;
   });
+}
+
+/** Why the API did not delete. */
+export function deleteProblem(error: unknown): DeleteProblem {
+  return readDeleteProblem(error, CODES);
 }

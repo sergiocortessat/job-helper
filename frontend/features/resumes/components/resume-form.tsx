@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type RefObject, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { DeleteButton } from "@/components/shared/delete-button";
 import { SaveBar } from "@/components/shared/save-bar";
 import { UnsavedDialogs } from "@/components/shared/unsaved-dialogs";
 import { VersionCheck } from "@/components/shared/version-check";
@@ -14,6 +15,7 @@ import { useOpenParts } from "@/hooks/use-open-parts";
 import { type ItemCheck, leaveGone } from "@/hooks/use-saved-item";
 import { useSavedMessage } from "@/hooks/use-saved-message";
 import type { ResumeResponse } from "@/lib/api/generated/types.gen";
+import { useDeleteResume } from "../hooks/use-delete-resume";
 import { useSaveResume } from "../hooks/use-save-resume";
 import type { ResumeFormValues } from "../types/resume-form";
 import { toFormValues } from "../utils/to-form-values";
@@ -73,32 +75,43 @@ export function ResumeForm(props: Props) {
 
   // A new CV that was just saved stays on screen until its own page opens.
   const [created, setCreated] = useState(false);
-  const leaving = useLeaveGuard(!created && (isDirty || Boolean(fromFile)));
+  const deletion = useDeleteResume(saved?.id);
+  const leaving = useLeaveGuard(!created && !deletion.busy && (isDirty || Boolean(fromFile)));
 
-  const { save, loadSaved, problem, outdated, updated, clearProblem, sending, saving } =
-    useSaveResume({
-      form,
-      saved,
-      onSaved: (resume) => {
-        // The person chose to leave while saving: do not bring them back.
-        if (leaving.hasLeft()) return;
-        if (saved) {
-          show(resume);
-          announceSaved();
-        } else {
-          setCreated(true);
-          onStored(resume);
-        }
-      },
-      onLoaded: show,
-      newer: check?.newer,
-      gone: check?.gone,
-      onNewer: (resume) => keepFocus(() => fill(resume)),
-      onGone: check && (() => leaveGone(check, titleRef)),
-      onRejected: (parts) => {
-        for (const part of parts) setPartOpen(part, true);
-      },
-    });
+  const {
+    save,
+    loadSaved,
+    refuseDelete,
+    problem,
+    outdated,
+    updated,
+    clearProblem,
+    sending,
+    saving,
+  } = useSaveResume({
+    form,
+    saved,
+    onSaved: (resume) => {
+      // The person chose to leave while saving: do not bring them back.
+      if (leaving.hasLeft()) return;
+      if (saved) {
+        show(resume);
+        announceSaved();
+      } else {
+        setCreated(true);
+        onStored(resume);
+      }
+    },
+    onLoaded: show,
+    newer: check?.newer,
+    gone: check?.gone,
+    locked: deletion.busy,
+    onNewer: (resume) => keepFocus(() => fill(resume)),
+    onGone: check && (() => leaveGone(check, titleRef)),
+    onRejected: (parts) => {
+      for (const part of parts) setPartOpen(part, true);
+    },
+  });
 
   const question = useDiscardQuestion(titleRef, outdated);
 
@@ -153,6 +166,18 @@ export function ResumeForm(props: Props) {
           <JobsPart />
           <ProjectsPart />
         </form>
+        {saved && (
+          <DeleteButton
+            texts="ResumeDelete"
+            item={saved}
+            unsaved={isDirty}
+            disabled={saving}
+            onConfirm={(asked) => {
+              hideSaved();
+              deletion.remove(asked, refuseDelete);
+            }}
+          />
+        )}
         {barShown && (
           <SaveBar
             status={saved ? t("bar.changed") : t("bar.notSaved")}

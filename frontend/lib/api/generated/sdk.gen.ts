@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetErrors, CheckHealthHealthGetResponses, ListResumesResumesGetData, ListResumesResumesGetErrors, ListResumesResumesGetResponses, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetErrors, ListSearchProfilesSearchProfilesGetResponses, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetErrors, LoadResumeResumesResumeIdGetResponses, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetErrors, LoadSearchProfileSearchProfilesProfileIdGetResponses, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostErrors, PreviewResumeImportResumesImportPreviewPostResponses, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostErrors, ReviseResumeResumesResumeIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, SaveResumeResumesPostData, SaveResumeResumesPostErrors, SaveResumeResumesPostResponses, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostErrors, SaveSearchProfileSearchProfilesPostResponses } from './types.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetErrors, CheckHealthHealthGetResponses, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteErrors, DeleteResumeResumesResumeIdDeleteResponses, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteErrors, DeleteSearchProfileSearchProfilesProfileIdDeleteResponses, ListResumesResumesGetData, ListResumesResumesGetErrors, ListResumesResumesGetResponses, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetErrors, ListSearchProfilesSearchProfilesGetResponses, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetErrors, LoadResumeResumesResumeIdGetResponses, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetErrors, LoadSearchProfileSearchProfilesProfileIdGetResponses, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostErrors, PreviewResumeImportResumesImportPreviewPostResponses, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostErrors, ReviseResumeResumesResumeIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, SaveResumeResumesPostData, SaveResumeResumesPostErrors, SaveResumeResumesPostResponses, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostErrors, SaveSearchProfileSearchProfilesPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -62,6 +62,13 @@ export const saveResumeResumesPost = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
+ * Delete a CV
+ *
+ * Delete the CV for good. Send the version you read. A CV that a profile uses stays.
+ */
+export const deleteResumeResumesResumeIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteResumeResumesResumeIdDeleteData, ThrowOnError>): RequestResult<DeleteResumeResumesResumeIdDeleteResponses, DeleteResumeResumesResumeIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteResumeResumesResumeIdDeleteResponses, DeleteResumeResumesResumeIdDeleteErrors, ThrowOnError>({ url: '/resumes/{resume_id}', ...options });
+
+/**
  * Read a CV
  *
  * Return the CV with its content and its current version.
@@ -102,6 +109,13 @@ export const saveSearchProfileSearchProfilesPost = <ThrowOnError extends boolean
         ...options.headers
     }
 });
+
+/**
+ * Delete a search profile
+ *
+ * Delete the profile for good. Send the version you read.
+ */
+export const deleteSearchProfileSearchProfilesProfileIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteSearchProfileSearchProfilesProfileIdDeleteData, ThrowOnError>): RequestResult<DeleteSearchProfileSearchProfilesProfileIdDeleteResponses, DeleteSearchProfileSearchProfilesProfileIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSearchProfileSearchProfilesProfileIdDeleteResponses, DeleteSearchProfileSearchProfilesProfileIdDeleteErrors, ThrowOnError>({ url: '/search-profiles/{profile_id}', ...options });
 
 /**
  * Read a search profile

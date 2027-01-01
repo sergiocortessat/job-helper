@@ -1,4 +1,9 @@
-import { type Refusal, readRefusal } from "@/lib/save-problem";
+import {
+  type DeleteProblem,
+  type Refusal,
+  readDeleteProblem,
+  readRefusal,
+} from "@/lib/save-problem";
 import type { ResumeFormValues } from "../types/resume-form";
 
 const NAME_LIMIT = 100;
@@ -72,4 +77,9 @@ export function saveProblem(
     const path = formPath(field, formPaths);
     return path ? { path, message: messageFor(path, textAt(values, path)) } : null;
   });
+}
+
+/** Why the API did not delete. */
+export function deleteProblem(error: unknown): DeleteProblem {
+  return readDeleteProblem(error, CODES);
 }

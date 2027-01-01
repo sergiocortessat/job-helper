@@ -131,3 +131,15 @@ def test_unknown_host_is_refused_even_with_the_web_origin():
     response = client().get("/health", headers={"Origin": WEB_ORIGIN, "Host": "example.com"})
 
     assert response.status_code == 400
+
+
+def test_web_app_origin_may_preflight_a_delete_and_another_website_may_not():
+    request = {"Access-Control-Request-Method": "DELETE"}
+
+    allowed = client().options("/resumes/x", headers={"Origin": WEB_ORIGIN, **request})
+    refused = client().options("/resumes/x", headers={"Origin": "http://127.0.0.1:3100", **request})
+
+    assert allowed.status_code == 200
+    assert "DELETE" in allowed.headers["access-control-allow-methods"]
+    assert refused.status_code == 403
+    assert "access-control-allow-origin" not in refused.headers
