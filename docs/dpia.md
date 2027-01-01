@@ -161,6 +161,24 @@ Contact details are not stored as fields of their own (DP-01; GDPR 5).
 
 > **Gap:** the one-year limit does not cover these tables until delivery 7, and no function deletes a saved offer.
 
+## Job sources (v2)
+
+The backend can read offers from Himalayas and Jobicy. No search runs from the app yet, and nothing it reads is saved. The legal basis is the one in section 2: legitimate interest, the person's job search (DP-02; GDPR 6).
+
+| Recipient | What it receives | Why |
+| --- | --- | --- |
+| Himalayas | Job titles and synonyms, country codes, and page numbers | Finding offers |
+| Jobicy | Job titles and synonyms, country and region names, page size and its own page cursor | Finding offers |
+
+- **Not sent:** the CV, names, the profile name, the work country and "what I am looking for" (DP-01, DP-10; GDPR 5, 28). Each service also sees the address of the machine, as in any web request. Requests use HTTPS.
+- **Kept from an answer:** title, company, places, plain text, salary, level, contract, posting and closing dates, source, id there, page link and application link. No contact detail is taken out of the text as separate data (DP-09; GDPR 25). The text can name third parties, as in [Offers in the database](#offers-in-the-database-v2).
+- **Logs and errors:** they repeat no title, search term or offer (DP-11; GDPR 32, LOPDGDD 5).
+- **Combining sources:** a search puts together offers from several sources, so this has to be weighed when the assessment is decided (DP-14; GDPR 35). The DPIA is still pending.
+
+> **Gap:** where the two services process the requests, how long they keep them and their transfer safeguards are not verified.
+
+> **Gap:** job titles and synonyms are free text and are sent as written (only Jobicy's commas and quotes are removed, and very long terms cut). Do not write personal data in them.
+
 ## Review for v2
 
 This assessment describes the current tool. The changes below come with v2 ([ROADMAP.md](ROADMAP.md)), and each one has to be assessed here **before** its delivery is used with real data.
@@ -168,7 +186,7 @@ This assessment describes the current tool. The changes below come with v2 ([ROA
 | Delivery | What changes | What to assess |
 | --- | --- | --- |
 | 1a | Search profiles move to a local Postgres database | Assessed: see [Search profiles in the database](#search-profiles-in-the-database-v2) |
-| 2 | Offers are saved in the local database, and job sources are searched | Storage is assessed: see [Offers in the database](#offers-in-the-database-v2). The searches are not built or assessed yet |
+| 2 | Offers are saved in the local database, and job sources are searched | See [Offers in the database](#offers-in-the-database-v2) and [Job sources](#job-sources-v2). Running a search and saving its results are not built yet |
 | 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
 | 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
 | 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |

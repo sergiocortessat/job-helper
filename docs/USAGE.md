@@ -259,5 +259,6 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
 | `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 | `OFFER_NOT_FOUND` | The API has no saved offer with that id. List the offers of a profile again (`GET /search-profiles/{id}/offers`) and use an id from that list. |
+| `OFFER_SOURCE_UNAVAILABLE` | A job source could not be read. With `no_answer` or `rate_limited`, try later; with `bad_answer`, the source may have changed its format. No search runs from the app yet, so you do not see it today. |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

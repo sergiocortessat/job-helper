@@ -1,6 +1,6 @@
 """Puertos de la aplicación: interfaces que implementa la infraestructura."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
@@ -8,6 +8,7 @@ from uuid import UUID
 from job_helper.application.daily_result import DailyResult, SearchResult
 from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
+from job_helper.application.offers.offer_batch import OfferBatch
 from job_helper.application.offers.offer_content import OfferSummary
 from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria, ResolvedSearch
@@ -15,7 +16,7 @@ from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
 from job_helper.domain.offers.offer import Offer, OfferStatus
-from job_helper.domain.profiles.search_profile import SearchProfile
+from job_helper.domain.profiles.search_profile import JobTitle, SearchAreas, SearchProfile
 from job_helper.domain.resumes.resume import Resume
 
 
@@ -144,6 +145,14 @@ class JobSource(Protocol):
 
     def open_job(self, posting: JobPosting) -> JobPosting:
         """Completa la oferta con su detalle. Cuenta contra `limits.max_jobs_opened`."""
+        ...
+
+
+class OfferFetcher(Protocol):
+    """A job source that is read over its public API."""
+
+    def fetch(self, job_titles: tuple[JobTitle, ...], areas: SearchAreas) -> Iterator[OfferBatch]:
+        """Yield one batch per answer read. Raise `OfferSourceUnavailableError` on failure."""
         ...
 
 

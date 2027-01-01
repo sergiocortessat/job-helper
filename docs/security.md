@@ -12,6 +12,7 @@ Fecha: 2026-12-10.
 | Documentos adaptados | `data/tailored/` | CV y cartas con datos personales |
 | CV and search profiles in the database (v2) | Postgres on the local machine, database `job_helper` | Personal data |
 | Offers in the database (v2): the offers, what the person decided about them and the names of third parties in their text | Postgres on the local machine, database `job_helper` | Personal data |
+| Job titles, synonyms and places of a search (v2) | Sent to Himalayas and Jobicy when their sources are read | They tell what the person is looking for |
 | Secretos (claves de Anthropic, LangSmith y otros servicios) | `.env` (fuera de git) | Acceso a servicios de terceros |
 | Sesión de LinkedIn | Perfil dedicado de Chrome (depuración remota, puerto 9222) | Acceso a la cuenta de la persona |
 
@@ -27,6 +28,7 @@ Fuente: docs/CONSTITUTION.md, «Principles» y «Datos personales»; docs/COMMAN
 | Quien publica una oferta | Solo el texto que llega al modelo | Manipular la puntuación o intentar que el modelo siga instrucciones ajenas |
 | Otro usuario o proceso del equipo | Acceso local a los puertos 11434 y 9222, y a `data/` si el equipo se comparte | Leer datos personales o controlar el navegador con la sesión de LinkedIn |
 | Dependencias de terceros (PyPI, npm, paquetes APM) | Código que se ejecuta en el proyecto | Código malicioso en una actualización |
+| Job sources (Himalayas and Jobicy) | The answers to the app's requests, with text, HTML and links | Hostile or broken content would reach the app, the database and, later, the person's browser or a model |
 
 Fuente: docs/CONSTITUTION.md, «Scope»; pyproject.toml; apm.yml; entrevista (2026-12-10).
 
@@ -46,6 +48,9 @@ Fuente: docs/CONSTITUTION.md, «Scope»; pyproject.toml; apm.yml; entrevista (20
 | T-08 | A script loaded by the API's `/docs` page reads the CV, the search profiles or the offers | CV, profiles and offers in the database | The page loads every script from the local machine, from the `fastapi-offline` package that `uv.lock` pins. A test checks that it has no outside address. |
 | T-09 | A script, a font or a usage report of the web app connects to another host | CV and profiles shown in the web app | The two fonts are downloaded when the web app is built, and the web app serves them itself. The browser calls only the web app and the API on this machine, and an end-to-end test checks it. The project turns off the telemetry of Next.js. |
 | T-10 | A link of an offer, which comes from outside, runs code or opens a local file when followed | Offers in the database | The database accepts the page and application links of an offer only if they start with `http://` or `https://`. |
+| T-11 | The HTML of an offer description carries scripts or styles | Offers | The description becomes plain text, and the contents of scripts and styles are dropped. A tag written as entities stays as text, so the text has to be shown as text, never as HTML. |
+| T-12 | A job source sends a huge, slow or redirected answer, or keeps failing | The running app | Each answer is limited to 5 MB, each step of a request to 20 seconds, and no redirect is followed. A request without an answer is tried only once more. A limit of requests is waited for once, up to 60 seconds. Pages per query are capped. Partial mitigation: there is no limit for the whole search. |
+| T-13 | Search terms leak, to the job sources or through errors and logs | Job titles, synonyms and places | Only titles, synonyms and places are sent, over HTTPS, to Himalayas and Jobicy. Errors and logs repeat no term or address, and cookies are not sent back. Both services still learn what is searched and the address of the machine. |
 
 Fuente: docs/CONSTITUTION.md, «Principles» y «Datos personales»; docs/COMMANDS.md («Entorno», «Servicios locales», «Integración continua»); entrevista (2026-12-10).
 
@@ -70,7 +75,6 @@ This threat model describes the current tool. Each row has to be added to the ta
 
 | Delivery | New asset or threat | Planned mitigation |
 | --- | --- | --- |
-| 2 | Offer descriptions arrive as HTML from outside | They are cleaned before being stored or shown |
 | 3 | An offer contains instructions for the model (T-01) | Offer text is passed as data, quotes are checked, and the person reviews the result |
 | 3 and 4 | A key for Claude or a job source leaks | Keys stay in `backend/.env` and are never returned by the API or written in logs |
 | 3 | A pasted link or text is malicious | Only text is accepted at first; reading links needs its own review |

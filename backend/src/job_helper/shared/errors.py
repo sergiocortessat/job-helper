@@ -1,7 +1,7 @@
 """Catálogo de errores del proyecto, con categoría (`kind`) y código (`code`) estables."""
 
 import os
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -455,3 +455,23 @@ class OfferNotFoundError(JobHelperError):
 
     def __init__(self) -> None:
         super().__init__("There is no saved offer with that id.")
+
+
+class OfferSourceUnavailableError(JobHelperError):
+    """A job source could not be read.
+
+    It names only the source and the reason, never the search terms, the address or the answer.
+    """
+
+    kind: ClassVar[str] = "UNAVAILABLE"
+    code: ClassVar[str] = "OFFER_SOURCE_UNAVAILABLE"
+
+    def __init__(
+        self, source: str, reason: Literal["no_answer", "rate_limited", "bad_answer"]
+    ) -> None:
+        self.source = source
+        self.reason = reason
+        super().__init__(
+            f"The job source {source} could not be read: {reason}",
+            [ErrorDetail(field="source", message=reason, value=source)],
+        )
