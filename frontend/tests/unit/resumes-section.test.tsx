@@ -271,3 +271,16 @@ describe("CVs section: console", () => {
     }
   });
 });
+
+describe("CVs section: links", () => {
+  it("each row links to its CV and the header to the import page", async () => {
+    serve(list("Alpha", "Beta"));
+    renderSection();
+
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("main li a"));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/cvs/id-0", "/cvs/id-1"]);
+    const importLink = screen.getByRole("link", { name: en.CvsPage.importCv });
+    expect(importLink.getAttribute("href")).toBe("/cvs/import");
+  });
+});

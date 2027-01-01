@@ -34,6 +34,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
+  --color-backdrop: var(--backdrop);
 
   /* The variables of the two fonts are set in the root layout. */
   --font-sans: var(--font-inter);
@@ -93,6 +94,8 @@
   --accent-foreground: #15151a;
   --warning: #8f3a00;
   --destructive: #b3261e;
+  /* Behind a dialog, the same in light and dark. */
+  --backdrop: rgb(0 0 0 / 0.5);
 
   /* The sizes that change on desktop. These are the phone ones. */
   --page-title-size: 1.9375rem;
@@ -161,12 +164,12 @@
   }
   html {
     @apply font-sans;
-    /* The focused element, with its outline, is never left behind the bottom menu. */
-    scroll-padding-bottom: calc(var(--menu-height) + 0.375rem);
+    /* The focused element, with its outline, is never left behind the bottom menu or the save bar. */
+    scroll-padding-bottom: calc(var(--menu-height) + var(--save-bar-height, 0px) + 0.375rem);
   }
   body {
     @apply bg-background text-foreground;
-    padding-bottom: var(--menu-height);
+    padding-bottom: calc(var(--menu-height) + var(--save-bar-height, 0px));
   }
   h1,
   h2,

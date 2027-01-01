@@ -250,10 +250,10 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | `app/[locale]/` | The root layout and thin pages that only put sections together |
 | `features/<name>/` | One feature, self-contained |
 | `app/globals.css` | The colour, text size and radius variables of [DESIGN.md](DESIGN.md#colours), light and dark. Colours are written only here |
-| `components/ui/` | shadcn/ui components |
+| `components/ui/` | The shared button, fields, dialog, folding part and file button, built on Base UI, and any component that shadcn/ui adds |
 | `components/layout/` | The page frame, with its header and title, and the main menu |
 | `components/shared/` | App components used by two or more features |
-| `hooks/`, `providers/` | Shared hooks and providers |
+| `hooks/`, `providers/` | Shared hooks, such as the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
 | `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API and a 10-second limit; and `errors.ts`, which tells what went wrong in a call |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/utils.ts` | Helpers |
@@ -302,4 +302,20 @@ app  ->  features  ->  components, hooks, providers, lib
 | Data from the server | TanStack Query |
 | Filters | The URL |
 | Global state | No global store until something needs it |
-| Forms | React Hook Form, with Zod for the shape only; the backend has the final word |
+| Forms | React Hook Form. On "Save CV", Zod checks the shape and the names of the added contact details; the backend has the final word |
+
+### Shared components
+
+Buttons, fields and dialogs are drawn only in `components/ui/`. The rest of the web app places them and does not change their look. The rules are in [DESIGN.md](DESIGN.md#shared-components), and `tests/unit/design-system.test.ts` checks them with the tests.
+
+### Leaving with unsaved changes
+
+The App Router has no way to stop a navigation, so `hooks/use-leave-guard.ts` stops each way of leaving on its own:
+
+| Way of leaving | What happens |
+| --- | --- |
+| A link of the web app | The click is cancelled and the web app's dialog opens |
+| Back or forward | The dialog opens, using `window.navigation` |
+| Reload, closing the tab, another site | The browser shows its own question (`beforeunload`) |
+
+Limits: the browser lets a page stop back or forward only after the person has done something in it, so a second press without touching the page leaves without asking. A browser without `window.navigation` does not ask on back or forward.

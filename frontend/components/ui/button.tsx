@@ -1,15 +1,34 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { cva } from "class-variance-authority";
+import { cva, type VariantProps } from "class-variance-authority";
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-// Only one kind of button is used so far. Add variants here when a page needs another.
+// The only looks of a button. A new one is added here as a named variant, never in a page.
+// A button that stays focusable while disabled has `data-disabled` and not `disabled`.
 const buttonVariants = cva(
-  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-control bg-primary px-4 font-medium text-base text-primary-foreground whitespace-nowrap select-none transition-colors hover:bg-primary/80 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex min-h-11 shrink-0 items-center justify-center rounded-control px-4 font-medium text-base whitespace-nowrap select-none transition-colors disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        primary: "bg-primary text-primary-foreground hover:bg-primary/80",
+        secondary: "border border-input bg-card text-card-foreground hover:bg-accent",
+        danger: "border border-destructive bg-card text-destructive hover:bg-accent",
+        header: "bg-header-selected text-header-selected-foreground hover:bg-header-selected/80",
+      },
+    },
+    defaultVariants: { variant: "primary" },
+  },
 );
 
-function Button({ className, ...props }: ButtonPrimitive.Props) {
+type Props = ComponentProps<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>;
+
+function Button({ className, variant, ...props }: Props) {
   return (
-    <ButtonPrimitive data-slot="button" className={cn(buttonVariants(), className)} {...props} />
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant }), className)}
+      {...props}
+    />
   );
 }
 

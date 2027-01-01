@@ -9,6 +9,8 @@ const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5000 };
 export default defineConfig({
   testDir: "tests/e2e",
   forbidOnly: Boolean(process.env.CI),
+  // One at a time: every test uses the same API and database.
+  workers: 1,
   reporter: "list",
   use: { baseURL: WEB_URL },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

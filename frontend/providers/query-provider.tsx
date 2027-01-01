@@ -12,6 +12,10 @@ function createQueryClient() {
         // The API is on this machine, so ask even when the browser says it is offline.
         networkMode: "always",
       },
+      mutations: {
+        retry: false,
+        networkMode: "always",
+      },
     },
   });
 }

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ResumesView } from "../hooks/use-resumes";
+import { LoadError } from "./load-error";
 
 /** The text of each state. It goes inside the live region, so screen readers announce it. */
 export function ResumesStatus({ view }: { view: ResumesView }) {
@@ -23,14 +24,7 @@ export function ResumesStatus({ view }: { view: ResumesView }) {
         </div>
       );
     case "error":
-      return (
-        <div className="flex flex-col gap-2 py-4">
-          <h2 className="font-semibold text-destructive text-form-heading">
-            {t(`errors.${view.error}.title`)}
-          </h2>
-          <p className="text-muted-foreground">{t(`errors.${view.error}.text`)}</p>
-        </div>
-      );
+      return <LoadError error={view.error} />;
     case "ready":
       // The list is on screen; a screen reader only needs to hear how many there are.
       return <p className="sr-only">{t("title", { count: view.resumes.length })}</p>;
