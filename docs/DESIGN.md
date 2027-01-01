@@ -315,5 +315,4 @@ The level is WCAG 2.2 AA.
 | What | When it is decided |
 | --- | --- |
 | Score limits of Strong, Good and Fair; they come from the backend | Delivery 3 |
-| The status behind "Not for me" | Before delivery 2 |
 | The Settings screen | Not set |

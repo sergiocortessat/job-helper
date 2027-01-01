@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost } from '../sdk.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse } from '../types.gen';
+import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listProfileOffersSearchProfilesProfileIdOffersGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadOfferOffersOfferIdGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, markOfferOffersOfferIdMarkPost, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost } from '../sdk.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostError, MarkOfferOffersOfferIdMarkPostResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -262,6 +262,65 @@ export const reviseSearchProfileSearchProfilesProfileIdRevisePostMutation = (opt
     const mutationOptions: UseMutationOptions<ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, Options<ReviseSearchProfileSearchProfilesProfileIdRevisePostData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await reviseSearchProfileSearchProfilesProfileIdRevisePost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listProfileOffersSearchProfilesProfileIdOffersGetQueryKey = (options: Options<ListProfileOffersSearchProfilesProfileIdOffersGetData>) => createQueryKey('listProfileOffersSearchProfilesProfileIdOffersGet', options);
+
+/**
+ * List the offers of a search profile
+ *
+ * Return the new offers that passed the profile, and every offer with another status.
+ */
+export const listProfileOffersSearchProfilesProfileIdOffersGetOptions = (options: Options<ListProfileOffersSearchProfilesProfileIdOffersGetData>) => queryOptions<ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ReturnType<typeof listProfileOffersSearchProfilesProfileIdOffersGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listProfileOffersSearchProfilesProfileIdOffersGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listProfileOffersSearchProfilesProfileIdOffersGetQueryKey(options)
+});
+
+export const loadOfferOffersOfferIdGetQueryKey = (options: Options<LoadOfferOffersOfferIdGetData>) => createQueryKey('loadOfferOffersOfferIdGet', options);
+
+/**
+ * Read an offer
+ *
+ * Return the offer with its description and sources.
+ */
+export const loadOfferOffersOfferIdGetOptions = (options: Options<LoadOfferOffersOfferIdGetData>) => queryOptions<LoadOfferOffersOfferIdGetResponse, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, ReturnType<typeof loadOfferOffersOfferIdGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await loadOfferOffersOfferIdGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: loadOfferOffersOfferIdGetQueryKey(options)
+});
+
+/**
+ * Set the status of an offer
+ *
+ * Change the status and return the offer. Marking the same status changes nothing.
+ */
+export const markOfferOffersOfferIdMarkPostMutation = (options?: Partial<Options<MarkOfferOffersOfferIdMarkPostData>>): UseMutationOptions<MarkOfferOffersOfferIdMarkPostResponse, MarkOfferOffersOfferIdMarkPostError, Options<MarkOfferOffersOfferIdMarkPostData>> => {
+    const mutationOptions: UseMutationOptions<MarkOfferOffersOfferIdMarkPostResponse, MarkOfferOffersOfferIdMarkPostError, Options<MarkOfferOffersOfferIdMarkPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await markOfferOffersOfferIdMarkPost({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

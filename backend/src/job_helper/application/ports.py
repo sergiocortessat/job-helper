@@ -8,11 +8,13 @@ from uuid import UUID
 from job_helper.application.daily_result import DailyResult, SearchResult
 from job_helper.application.forget_result import ForgetCount
 from job_helper.application.offer_results import RelatedOffer
+from job_helper.application.offers.offer_content import OfferSummary
 from job_helper.application.run_record import RunRecord
 from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
+from job_helper.domain.offers.offer import Offer, OfferStatus
 from job_helper.domain.profiles.search_profile import SearchProfile
 from job_helper.domain.resumes.resume import Resume
 
@@ -316,4 +318,23 @@ class SearchProfileStore(Protocol):
 
     def delete(self, profile_id: UUID, *, expected_version: int) -> bool:
         """Delete the profile if the stored version is still `expected_version`; say if it was."""
+        ...
+
+
+class OfferStore(Protocol):
+    """Saved offers. Each call is one transaction."""
+
+    def list_for_profile(self, profile_id: UUID) -> list[OfferSummary]:
+        """Return every offer that is not new, and the new ones that passed this profile.
+
+        The newest saved comes first.
+        """
+        ...
+
+    def load(self, offer_id: UUID) -> Offer | None:
+        """Return the offer, or `None` if it does not exist."""
+        ...
+
+    def mark(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> bool:
+        """Set the status, dated `at` only if it changes. Say if there is such an offer."""
         ...

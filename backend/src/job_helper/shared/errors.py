@@ -445,3 +445,13 @@ class SearchProfileChangedError(JobHelperError):
             "The search profile changed since you opened it. Read it again before you try again.",
             [ErrorDetail(field="version", message="it is not the current version")],
         )
+
+
+class OfferNotFoundError(JobHelperError):
+    """There is no saved offer with that id."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "OFFER_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("There is no saved offer with that id.")

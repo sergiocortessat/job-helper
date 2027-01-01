@@ -55,11 +55,14 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
 | `application/profiles/` | Use cases of the search profiles: save, list, load, revise and delete. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
 | `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
+| `application/offers/` | Use cases of the saved offers: list those of a search profile, load one and mark its status. `offer_content.py` has the shapes they return. |
+| `domain/offers/` | `Offer`, `OfferSource` and `Evaluation`, and the codes of the statuses and salary periods. No rules yet. |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
 | `infrastructure/database/transaction.py` | One transaction, with its failures translated to the error catalogue. |
 | `infrastructure/database/resumes.py` | Table `resumes` and `PostgresResumeStore`, which implements `ResumeStore`. |
 | `infrastructure/database/search_profiles.py` | Table `search_profiles` and `PostgresSearchProfileStore`, which implements `SearchProfileStore`. |
+| `infrastructure/database/offers.py` | Tables `offers`, `offer_sources` and `evaluations`, and `PostgresOfferStore`, which implements `OfferStore`. Its methods that add an offer or an evaluation are not in the port: only tests call them. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
 
 **Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
@@ -72,7 +75,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 The `revise` of a search profile works the same way. The foreign key of the table checks that the CV of a profile exists.
 
-**Deletion.** `delete` removes the whole CV or search profile for good. Like `revise`, it receives the version the person saw, and the `DELETE` compares it again, so an item edited at the same time stays. The same foreign key holds the rule that a CV used by a profile stays: Postgres refuses the delete and `PostgresResumeStore` raises `ResumeInUseError`, so a profile saved at the same moment is not left without its CV. The API answers 204, and CORS and the origin guard let the web app send `DELETE`.
+**Deletion.** `delete` removes the whole CV or search profile for good. Like `revise`, it receives the version the person saw, and the `DELETE` compares it again, so an item edited at the same time stays. The same foreign key holds the rule that a CV used by a profile stays: Postgres refuses the delete and `PostgresResumeStore` raises `ResumeInUseError`, so a profile saved at the same moment is not left without its CV. Deleting a search profile also deletes its evaluations, and keeps the offers and their sources. The API answers 204, and CORS and the origin guard let the web app send `DELETE`.
 
 ### Adaptador de LinkedIn
 
@@ -147,6 +150,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 - Verbo de lectura: `load` (`load_criteria`, `load_profile`, `load_settings`, `load_text`); verbos de la oferta: `mark`, `reopen`, `list`, `parse`; verbos de la memoria: `add`, `similar`, `similar_to`, `set_state`, `remove`; verbo de adaptar los documentos: `tailor` (`tailor_documents`, `tailor_cv`, `tailor_letter`, `run_tailor`, `tailor_markdown`); verbo del borrado por antigüedad: `forget`. `delete` is another thing: the person removes one whole CV or search profile; `remove` stays for the memory.
 - Verbs of the CV: `preview` (read a file without saving), `save` (a new one), `revise` (an edited one), `delete`, `list` and `load`.
 - Verbs of the search profiles: `save`, `revise`, `delete`, `list` and `load`, as for the CV.
+- Verbs of the saved offers (v2): `list`, `load` and `mark`.
 
 ## Errores de dominio
 
@@ -180,9 +184,10 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version, and `delete_resume` when the version is old. |
 | `ResumeInUseError` | `CONFLICT` | `RESUME_IN_USE` | `PostgresResumeStore` when the foreign key of `search_profiles` refuses to delete a CV. With an old version, `RESUME_CHANGED` comes first. It carries no names. |
 | `InvalidSearchProfileError` | `VALIDATION` | `INVALID_SEARCH_PROFILE` | The rules of `domain/profiles/rules.py`, and `PostgresSearchProfileStore` when the CV does not exist. Each detail names its field, never its value. |
-| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile`, `revise_search_profile` and `delete_search_profile`. |
+| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile`, `revise_search_profile`, `delete_search_profile` and `list_profile_offers`. |
 | `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
 | `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version, and `delete_search_profile` when the version is old. |
+| `OfferNotFoundError` | `NOT_FOUND` | `OFFER_NOT_FOUND` | `load_offer` and `mark_offer`. |
 
 The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent. The web app can read every error answered to its own address, `INTERNAL_ERROR` included.
 

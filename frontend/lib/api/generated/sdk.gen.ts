@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetErrors, CheckHealthHealthGetResponses, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteErrors, DeleteResumeResumesResumeIdDeleteResponses, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteErrors, DeleteSearchProfileSearchProfilesProfileIdDeleteResponses, ListResumesResumesGetData, ListResumesResumesGetErrors, ListResumesResumesGetResponses, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetErrors, ListSearchProfilesSearchProfilesGetResponses, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetErrors, LoadResumeResumesResumeIdGetResponses, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetErrors, LoadSearchProfileSearchProfilesProfileIdGetResponses, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostErrors, PreviewResumeImportResumesImportPreviewPostResponses, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostErrors, ReviseResumeResumesResumeIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, SaveResumeResumesPostData, SaveResumeResumesPostErrors, SaveResumeResumesPostResponses, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostErrors, SaveSearchProfileSearchProfilesPostResponses } from './types.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetErrors, CheckHealthHealthGetResponses, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteErrors, DeleteResumeResumesResumeIdDeleteResponses, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteErrors, DeleteSearchProfileSearchProfilesProfileIdDeleteResponses, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetErrors, ListProfileOffersSearchProfilesProfileIdOffersGetResponses, ListResumesResumesGetData, ListResumesResumesGetErrors, ListResumesResumesGetResponses, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetErrors, ListSearchProfilesSearchProfilesGetResponses, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetErrors, LoadOfferOffersOfferIdGetResponses, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetErrors, LoadResumeResumesResumeIdGetResponses, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetErrors, LoadSearchProfileSearchProfilesProfileIdGetResponses, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostErrors, MarkOfferOffersOfferIdMarkPostResponses, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostErrors, PreviewResumeImportResumesImportPreviewPostResponses, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostErrors, ReviseResumeResumesResumeIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, SaveResumeResumesPostData, SaveResumeResumesPostErrors, SaveResumeResumesPostResponses, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostErrors, SaveSearchProfileSearchProfilesPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -131,6 +131,34 @@ export const loadSearchProfileSearchProfilesProfileIdGet = <ThrowOnError extends
  */
 export const reviseSearchProfileSearchProfilesProfileIdRevisePost = <ThrowOnError extends boolean = false>(options: Options<ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ThrowOnError>): RequestResult<ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ThrowOnError> => (options.client ?? client).post<ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses, ReviseSearchProfileSearchProfilesProfileIdRevisePostErrors, ThrowOnError>({
     url: '/search-profiles/{profile_id}/revise',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the offers of a search profile
+ *
+ * Return the new offers that passed the profile, and every offer with another status.
+ */
+export const listProfileOffersSearchProfilesProfileIdOffersGet = <ThrowOnError extends boolean = false>(options: Options<ListProfileOffersSearchProfilesProfileIdOffersGetData, ThrowOnError>): RequestResult<ListProfileOffersSearchProfilesProfileIdOffersGetResponses, ListProfileOffersSearchProfilesProfileIdOffersGetErrors, ThrowOnError> => (options.client ?? client).get<ListProfileOffersSearchProfilesProfileIdOffersGetResponses, ListProfileOffersSearchProfilesProfileIdOffersGetErrors, ThrowOnError>({ url: '/search-profiles/{profile_id}/offers', ...options });
+
+/**
+ * Read an offer
+ *
+ * Return the offer with its description and sources.
+ */
+export const loadOfferOffersOfferIdGet = <ThrowOnError extends boolean = false>(options: Options<LoadOfferOffersOfferIdGetData, ThrowOnError>): RequestResult<LoadOfferOffersOfferIdGetResponses, LoadOfferOffersOfferIdGetErrors, ThrowOnError> => (options.client ?? client).get<LoadOfferOffersOfferIdGetResponses, LoadOfferOffersOfferIdGetErrors, ThrowOnError>({ url: '/offers/{offer_id}', ...options });
+
+/**
+ * Set the status of an offer
+ *
+ * Change the status and return the offer. Marking the same status changes nothing.
+ */
+export const markOfferOffersOfferIdMarkPost = <ThrowOnError extends boolean = false>(options: Options<MarkOfferOffersOfferIdMarkPostData, ThrowOnError>): RequestResult<MarkOfferOffersOfferIdMarkPostResponses, MarkOfferOffersOfferIdMarkPostErrors, ThrowOnError> => (options.client ?? client).post<MarkOfferOffersOfferIdMarkPostResponses, MarkOfferOffersOfferIdMarkPostErrors, ThrowOnError>({
+    url: '/offers/{offer_id}/mark',
     ...options,
     headers: {
         'Content-Type': 'application/json',

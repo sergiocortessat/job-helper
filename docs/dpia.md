@@ -96,7 +96,7 @@ The API saves the CV in the table `resumes` of a local Postgres database. It is 
 
 - **Imported file:** it is read in memory or in a temporary file that is deleted at the end of the request. Only the fields the person reviews are saved.
 - **Access:** any program of the local machine, because there is no login and Postgres does not ask for a password ([security.md](security.md)). The disk of the development machine is encrypted with FileVault (checked on 2026-12-29).
-- **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV and the search profiles, and has to be deleted by hand.
+- **Backups:** none is automatic. The person can make one by hand ([COMMANDS.md](COMMANDS.md#api-and-database-v2)); it holds the whole CV, the search profiles and the offers, and has to be deleted by hand.
 - **Edits:** the previous version of the CV is not kept.
 
 - **Deletion:** the person deletes a whole CV from the web app or with `DELETE /resumes/{id}`, and the row is removed for good (DP-07; GDPR 17). A CV that a search profile uses is refused, so those profiles are changed or deleted first. Backups are not touched.
@@ -133,6 +133,34 @@ No other personal field is stored (DP-01; GDPR 5).
 
 > **Gap:** `looking_for` is free text, so it can hold sensitive data if the person writes it, and the API gives no warning (DP-05; GDPR 9). Do not write health data or similar data there.
 
+## Offers in the database (v2)
+
+The same local database has the tables `offers`, `offer_sources` and `evaluations`. Offers are kept only to show them and to follow what the person decided about them. Nothing saves real offers yet. The legal basis is the one in section 2: legitimate interest, the person's job search (DP-02; GDPR 6).
+
+| Table and fields | Content | Why it is needed |
+| --- | --- | --- |
+| `offers`: `title`, `company`, `description` | Title, company and full text of the offer | Showing what the offer is |
+| `offers`: `worldwide`, `regions`, `countries`, `workplace` | Where the job can be done, and how | Showing and filtering by place |
+| `offers`: `salary_min`, `salary_max`, `salary_currency`, `salary_period`, `seniority`, `contract_type` | Conditions of the job | Showing what is offered |
+| `offers`: `posted_on`, `closes_on`, `added_at` | Publication, closing and saved dates | Knowing how old an offer is, and ordering the list |
+| `offers`: `status`, `status_changed_at` | What the person decided or what happened, and when | Following each application |
+| `offer_sources` | Source name, id there, link to the page and application link | Going back to the offer and not saving it twice |
+| `evaluations` | For one profile: whether the offer passed its filters, the rule that left it out and the notices | Listing the offers of each profile |
+
+Contact details are not stored as fields of their own (DP-01; GDPR 5).
+
+- **Third parties:** the text of an offer can name people such as recruiters. The application gives them no notice; the person responsible declared the use personal (DP-06; GDPR 14).
+- **Defaults:** a new offer starts as `new`, and a detail the source did not give starts empty (DP-09; GDPR 25).
+- **Access:** the same as for the CV.
+- **Recipients:** offers are stored only in the local database and are sent to nobody.
+- **Logs and errors:** error messages, error details and the logs of the code repeat no value of an offer. Postgres can write a rejected row in its own log ([security.md](security.md)). Tests use fictional offers (DP-11; GDPR 32, LOPDGDD 5).
+- **Rights:** the person reads and exports an offer with `GET /offers/{id}`, which returns it as JSON (GDPR 15 and 20), changes its status with `POST /offers/{id}/mark`, and deletes a search profile and with it its evaluations. There is no function to delete or correct one offer, or to restrict or object (DP-07; GDPR 16, 17, 18 and 21).
+- **Blocking:** the evaluations of a deleted profile are not blocked first, because the use is personal (DP-13; LOPDGDD 32).
+- **Retention:** one year, as for all data; see the gap below (DP-01; GDPR 5).
+- **Accesses:** they are not recorded (DP-12; GDPR 33).
+
+> **Gap:** the one-year limit does not cover these tables until delivery 7, and no function deletes a saved offer.
+
 ## Review for v2
 
 This assessment describes the current tool. The changes below come with v2 ([ROADMAP.md](ROADMAP.md)), and each one has to be assessed here **before** its delivery is used with real data.
@@ -140,6 +168,7 @@ This assessment describes the current tool. The changes below come with v2 ([ROA
 | Delivery | What changes | What to assess |
 | --- | --- | --- |
 | 1a | Search profiles move to a local Postgres database | Assessed: see [Search profiles in the database](#search-profiles-in-the-database-v2) |
+| 2 | Offers are saved in the local database, and job sources are searched | Storage is assessed: see [Offers in the database](#offers-in-the-database-v2). The searches are not built or assessed yet |
 | 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
 | 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
 | 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |

@@ -52,7 +52,9 @@ def test_build_app_allows_only_the_web_app_in_cors(monkeypatch):
     monkeypatch.setattr(
         main,
         "create_api_services",
-        lambda _url: ApiServices(check_health=lambda: None, resumes=None, profiles=None),
+        lambda _url: ApiServices(
+            check_health=lambda: None, resumes=None, profiles=None, offers=None
+        ),
     )
     api = TestClient(main.build_app(), base_url="http://127.0.0.1:8000")
 

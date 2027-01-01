@@ -13,7 +13,7 @@ WEB_ORIGIN = "http://localhost:3100"
 
 def client(check_health=lambda: None) -> TestClient:
     app = create_app(
-        ApiServices(check_health=check_health, resumes=None, profiles=None),
+        ApiServices(check_health=check_health, resumes=None, profiles=None, offers=None),
         allowed_origins=[API_ORIGIN],
         web_origins=[WEB_ORIGIN],
     )

@@ -31,6 +31,9 @@ from job_helper.application.offer_results import (
     ReopenResult,
     SimilarOffersResult,
 )
+from job_helper.application.offers import list_profile_offers as list_profile_offers_use_case
+from job_helper.application.offers import load_offer as load_offer_use_case
+from job_helper.application.offers import mark_offer as mark_saved_offer_use_case
 from job_helper.application.profiles import delete_search_profile as delete_profile_use_case
 from job_helper.application.profiles import list_search_profiles as list_profiles_use_case
 from job_helper.application.profiles import load_search_profile as load_profile_use_case
@@ -54,6 +57,7 @@ from job_helper.infrastructure.config_files import (
 )
 from job_helper.infrastructure.daily_graph import run_daily_graph
 from job_helper.infrastructure.database.connection import PostgresProbe, create_database_engine
+from job_helper.infrastructure.database.offers import PostgresOfferStore
 from job_helper.infrastructure.database.resumes import PostgresResumeStore
 from job_helper.infrastructure.database.search_profiles import PostgresSearchProfileStore
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
@@ -73,6 +77,7 @@ from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
 from job_helper.presentation.api.services import (
     ApiServices,
+    OfferServices,
     ProfileServices,
     ResumeServices,
 )
@@ -138,10 +143,12 @@ def load_database_url(root: Path) -> str:
 def create_api_services(database_url: str) -> ApiServices:
     """Connect the use cases of the API with Postgres."""
     engine = create_database_engine(database_url)
+    profiles = PostgresSearchProfileStore(engine)
     return ApiServices(
         check_health=partial(check_health_use_case.check_health, PostgresProbe(engine)),
         resumes=_create_resume_services(PostgresResumeStore(engine)),
-        profiles=_create_profile_services(PostgresSearchProfileStore(engine)),
+        profiles=_create_profile_services(profiles),
+        offers=_create_offer_services(PostgresOfferStore(engine), profiles),
     )
 
 
@@ -165,6 +172,16 @@ def _create_profile_services(store: PostgresSearchProfileStore) -> ProfileServic
         load=partial(load_profile_use_case.load_search_profile, store),
         revise=partial(revise_profile_use_case.revise_search_profile, store, now=_now),
         delete=partial(delete_profile_use_case.delete_search_profile, store),
+    )
+
+
+def _create_offer_services(
+    store: PostgresOfferStore, profiles: PostgresSearchProfileStore
+) -> OfferServices:
+    return OfferServices(
+        list=partial(list_profile_offers_use_case.list_profile_offers, profiles, store),
+        load=partial(load_offer_use_case.load_offer, store),
+        mark=partial(mark_saved_offer_use_case.mark_offer, store, now=_now),
     )
 
 

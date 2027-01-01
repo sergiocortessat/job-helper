@@ -724,6 +724,208 @@
           }
         }
       }
+    },
+    "/search-profiles/{profile_id}/offers": {
+      "get": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "List the offers of a search profile",
+        "description": "Return the new offers that passed the profile, and every offer with another status.",
+        "operationId": "list_profile_offers_search_profiles__profile_id__offers_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOffersResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/offers/{offer_id}": {
+      "get": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Read an offer",
+        "description": "Return the offer with its description and sources.",
+        "operationId": "load_offer_offers__offer_id__get",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`OFFER_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/offers/{offer_id}/mark": {
+      "post": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Set the status of an offer",
+        "description": "Change the status and return the offer. Marking the same status changes nothing.",
+        "operationId": "mark_offer_offers__offer_id__mark_post",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkOfferRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`OFFER_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -984,6 +1186,31 @@
         "title": "JobTitleBody",
         "description": "A job title, complete."
       },
+      "MarkOfferRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "saved",
+              "applied",
+              "interview",
+              "offer",
+              "rejected",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "`dismissed` is your \"Not for me\"; `rejected` means the company said no"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "MarkOfferRequest",
+        "description": "The new status of an offer."
+      },
       "NewFiltersBody": {
         "properties": {
           "excluded_title_words": {
@@ -1134,6 +1361,435 @@
         "type": "object",
         "title": "NewSearchAreasBody",
         "description": "Where a new profile searches."
+      },
+      "OfferCountsResponse": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "saved": {
+            "type": "integer",
+            "title": "Saved"
+          },
+          "applied": {
+            "type": "integer",
+            "title": "Applied"
+          },
+          "interview": {
+            "type": "integer",
+            "title": "Interview"
+          },
+          "offer": {
+            "type": "integer",
+            "title": "Offer"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "dismissed": {
+            "type": "integer",
+            "title": "Dismissed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new",
+          "saved",
+          "applied",
+          "interview",
+          "offer",
+          "rejected",
+          "dismissed"
+        ],
+        "title": "OfferCountsResponse",
+        "description": "How many listed offers are in each status."
+      },
+      "OfferResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "worldwide": {
+            "type": "boolean",
+            "title": "Worldwide"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "saved",
+              "applied",
+              "interview",
+              "offer",
+              "rejected",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "posted_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted On"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Changed At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "salary_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Min"
+          },
+          "salary_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max"
+          },
+          "salary_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Currency"
+          },
+          "salary_period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "hourly",
+                  "weekly",
+                  "fortnightly",
+                  "monthly",
+                  "annual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Period"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "closes_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes On"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/OfferSourceResponse"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "worldwide",
+          "regions",
+          "countries",
+          "workplace",
+          "status",
+          "posted_on",
+          "added_at",
+          "status_changed_at",
+          "description",
+          "salary_min",
+          "salary_max",
+          "salary_currency",
+          "salary_period",
+          "seniority",
+          "contract_type",
+          "closes_on",
+          "sources"
+        ],
+        "title": "OfferResponse",
+        "description": "A saved offer with everything that is kept about it."
+      },
+      "OfferSourceResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "apply_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "external_id",
+          "page_url",
+          "apply_url"
+        ],
+        "title": "OfferSourceResponse",
+        "description": "One place the offer was found."
+      },
+      "OfferSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "worldwide": {
+            "type": "boolean",
+            "title": "Worldwide"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "saved",
+              "applied",
+              "interview",
+              "offer",
+              "rejected",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "posted_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted On"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Changed At"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "worldwide",
+          "regions",
+          "countries",
+          "workplace",
+          "status",
+          "posted_on",
+          "added_at",
+          "status_changed_at",
+          "notices"
+        ],
+        "title": "OfferSummaryResponse",
+        "description": "An offer in the list, with the notices of the search profile."
+      },
+      "ProfileOffersResponse": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OfferCountsResponse"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferSummaryResponse"
+            },
+            "type": "array",
+            "title": "Offers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "offers"
+        ],
+        "title": "ProfileOffersResponse",
+        "description": "The offers of a search profile, newest saved first, and their counts."
       },
       "ProjectBody": {
         "properties": {
