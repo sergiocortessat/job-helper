@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  backend:
     runs-on: ubuntu-latest
     # Temporary database, only reachable from this job: it needs no password.
     services:
