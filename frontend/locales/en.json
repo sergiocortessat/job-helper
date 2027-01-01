@@ -6,7 +6,13 @@
   "Header": {
     "productName": "job-helper",
     "menuLabel": "Main menu",
-    "cvs": "CVs"
+    "cvs": "CVs",
+    "theme": "Theme: {choice}",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "NotFoundPage": {
     "title": "Page not found",

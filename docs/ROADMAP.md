@@ -16,7 +16,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 0b. Backend folder | Done |
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
-| 1b. Web app for my data | In progress: tasks 1 and 2 of [5](#tasks-of-delivery-1b) done, task 3 in review |
+| 1b. Web app for my data | In progress: tasks 1 to 3 of [6](#tasks-of-delivery-1b) done, task 4 in review |
 | 2. Search without AI | Pending |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
@@ -45,6 +45,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Repository | One repository with two independent parts: `backend/` and `frontend/`. The root holds only what both share. |
 | Frontend structure | Presentation only, one folder per feature ([ARCHITECTURE.md](ARCHITECTURE.md#frontend)). |
 | Design | Yellow header, and cards only where needed ([DESIGN.md](DESIGN.md)). |
+| Light and dark | The person chooses System, Light or Dark in the web app. System is the default, and the choice stays in the browser. |
 | Frontend package manager | pnpm. |
 | Web app and API | The browser calls the API directly, from `http://localhost:3100`. The API accepts that one address. The web app never forwards requests, for the reason in [security.md](security.md) (T-06). |
 | API client | Generated with Hey API. TypeScript stays at 6 until Hey API supports 7. |
@@ -332,9 +333,10 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 
 1. **Project and tools.** The Next.js project, the generated client, the checks, CI, `make dev`, and a page that says whether the API answers. Done.
 2. **Look and first page.** Colours, fonts, header, phone menu, light and dark, and the list of saved CVs. Done.
-3. **CVs.** Import the `.md` file, review, edit and save. In review.
-4. **Profiles.** List, create and edit.
-5. **Delete a CV.** A small task, not started: delete a whole saved CV. The API has no route for it yet, so it needs the API and the web app.
+3. **CVs.** Import the `.md` file, review, edit and save. Done.
+4. **Theme switch.** The person chooses System, Light or Dark in the header. In review.
+5. **Profiles.** List, create and edit.
+6. **Delete a CV.** A small task, not started: delete a whole saved CV. The API has no route for it yet, so it needs the API and the web app.
 
 ### Sessions
 

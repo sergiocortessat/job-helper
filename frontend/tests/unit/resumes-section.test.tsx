@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { onlineManager } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,7 +142,8 @@ describe("CVs section: states", () => {
 
     await screen.findByText(en.CvsPage.emptyTitle);
     expect(screen.getByText(en.CvsPage.emptyText)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    // The header has the theme button, so only the content is checked.
+    expect(within(screen.getByRole("main")).queryByRole("button")).toBeNull();
   });
 
   it("shows the loading text and no list", () => {

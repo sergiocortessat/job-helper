@@ -80,7 +80,8 @@ test("shows the empty state with no button", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No saved CVs yet");
   await expect(page.getByText(en.CvsPage.emptyTitle)).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  // The header has the theme button, so only the content is checked.
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
 });
 
 test("shows loading with two placeholder bars until the list arrives", async ({ page }) => {

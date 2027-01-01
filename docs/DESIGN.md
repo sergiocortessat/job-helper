@@ -6,8 +6,8 @@ How the web app looks and behaves. Read it before changing anything visible. Fol
 
 - **Drawings:** [the canvas](https://claude.ai/artifact/B68P8jGHt6iy8US6ruCWMp), page "Combined", version 1. Only its owner can open it; this document is enough without it.
 - **Drawn, in light:** Jobs on desktop and on the phone, an open offer on the phone, and Profiles on desktop. All data in the drawings is fictional.
-- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs pages](#cvs) were approved from pictures on 2026-12-31, and the canvas has no drawing of them.
-- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs list, the import page, the form with errors, a dialog and "Page not found", in light and dark. They also test the keyboard and reflow at 320.
+- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs pages](#cvs) were approved from pictures on 2026-12-31, and the canvas has no drawing of them. The [theme button](#header-and-menu) and its menu were approved from pictures on 2027-01-01.
+- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs list, the import page, the form with errors, a dialog, "Page not found" and the open theme menu, in light and dark. They also test the keyboard and reflow at 320.
 - **Not tested yet:** a screen reader, zoom, Safari, Firefox, a real phone and its on-screen keyboard. Test each new page in the real app, and check it in dark.
 
 ## Colours
@@ -37,7 +37,7 @@ Each colour has a role. The values are CSS variables in one file, `frontend/app/
 - Below the header, yellow means only "this matches you". For that reason a selected option, which is a ticked choice in a form such as Remote, is black in light and off-white in dark.
 - Red, the error colour, is only for errors and for confirming a loss.
 - An error always has text, not only the error colour.
-- Light or dark follows the system setting. There is no switch.
+- The person chooses System, Light or Dark with the [theme button](#header-and-menu). System is the default and follows the system setting, also when it changes while the page is open.
 - The header is yellow in light and not in dark. In dark, a divider line separates it from the page.
 - A control in the header, such as the Profile selector, has the surface colour as its background and the header's control border.
 
@@ -76,11 +76,11 @@ Nothing is smaller than 13. Form fields are at least 16, because iOS zooms in be
 - Buttons, fields, tabs and menu links are at least 44 high. No target is under 24 x 24.
 - Content is up to 1180 wide, with a side margin of 5 % on desktop and 16 on the phone.
 - No shadows, gradients, glass or decorative pictures.
-- Icons come from Lucide and are never shown without a name.
+- Icons come from Lucide and are never shown without a name. A button that shows only an icon has an accessible name.
 
 ## Shared components
 
-Buttons, fields, dialogs, the folding part and the file button are in `frontend/components/ui/`. These are the rules:
+Buttons, fields, dialogs, the folding part, the file button and the choice menu are in `frontend/components/ui/`. These are the rules:
 
 1. Every button uses the shared `Button`, or its style (`buttonVariants`) when it is a link. The trigger of the folding part is not one: it belongs to that component.
 2. A page only places it, for example with space around it or full width on the phone. It never changes its padding, height, colour, corners or text size.
@@ -91,7 +91,7 @@ Buttons, fields, dialogs, the folding part and the file button are in `frontend/
 
 ### Buttons
 
-Every variant has the same size, corners (12) and keyboard outline. A disabled one is the same button at half opacity.
+Every variant has the same height, corners (12) and keyboard outline. A disabled one is the same button at half opacity.
 
 | Variant | Look | Used for |
 | --- | --- | --- |
@@ -99,13 +99,15 @@ Every variant has the same size, corners (12) and keyboard outline. A disabled o
 | `secondary` | Surface background and control border | Other actions, such as "Discard", "Add a job" and every "Remove" |
 | `danger` | Surface background, border and text in the error colour | Only to confirm a loss: "Discard changes" |
 | `header` | Filled with the header's main button colour | The main action in the header: "Import CV" |
+| `header-icon` | 44 x 44, surface background and the header's control border, with an icon and no text | The button of the choice menu |
 
-### Fields, dialog, folding part and file button
+### Fields, dialog, folding part, file button and choice menu
 
 - **Field:** the label is above, with an optional hint under the box in quiet text. With an error, the border is 2 px in the error colour and the error text is under the box. A long text is in a box that grows with it, where the browser can do that. The fields ask the browser not to remember them.
 - **Dialog:** a surface over the backdrop, with a title, a text and its buttons. The focus starts on the first button, which loses nothing. The Escape key closes it, which also loses nothing.
 - **Folding part:** a full-width button with a chevron. What was typed in a closed part is kept.
 - **File button:** a button that opens the file window. The same file can be chosen again.
+- **Choice menu:** a `header-icon` button that shows the icon of the chosen option. Its menu is under it, aligned to its right edge, 176 wide, on the surface colour with the control border and corners of 12. Each row is at least 44 high, with an icon and a name. The chosen row has a tick at its end, heavier text and the row hover colour. Choosing an option or pressing Escape closes the menu and puts the focus back on the button.
 
 ## Header and menu
 
@@ -113,6 +115,15 @@ The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a 
 
 - **Desktop, from 1024:** the menu is in the header, and the current page is a fully round tab.
 - **Phone, below 1024:** the menu is fixed at the bottom, on the surface colour with a divider on top, with an icon and a label. It stays clear of the safe area of the phone and hides no content or focused element.
+
+**Theme button.** It is at the end of the first header line, on desktop and on the phone. It is a [choice menu](#fields-dialog-folding-part-file-button-and-choice-menu) with three options: System (`SunMoon`), Light (`Sun`) and Dark (`Moon`).
+
+- Its accessible name says the choice, as in "Theme: System".
+- A choice changes the page at once, without a reload, and what was typed in a form stays.
+- The choice is kept in this browser only. If the browser does not let the app save it, it lasts until the page is loaded again.
+- After a reload the chosen colours are there from the first paint. The button shows System until the code of the app has run.
+- Another tab that is already open changes only when it is loaded again.
+- `frontend/tests/e2e/theme.spec.ts` checks the reload without a flash, the live system setting, the keyboard, unsaved text, and the open menu at 320 and 1280 in light and dark.
 
 | Page | Title | Also in the header | Main action |
 | --- | --- | --- | --- |
