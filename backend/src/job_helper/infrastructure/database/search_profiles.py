@@ -58,7 +58,7 @@ class SearchProfileRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     resume_id: Mapped[UUID] = mapped_column(ForeignKey(ResumeRow.id))
-    work_country: Mapped[str] = mapped_column(Text)
+    work_country: Mapped[str | None] = mapped_column(Text)
     job_titles: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB)
     search_areas: Mapped[dict[str, Any]] = mapped_column(JSONB)

@@ -1,11 +1,14 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { FileText, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/lib/i18n/navigation";
 
 // Only the pages that exist. `label` is a key of the "Header" texts.
-const ITEMS = [{ href: "/cvs", label: "cvs", Icon: FileText }] as const;
+const ITEMS = [
+  { href: "/profiles", label: "profiles", Icon: User },
+  { href: "/cvs", label: "cvs", Icon: FileText },
+] as const;
 
 /** "page" for the page of the item, and true for the pages under it, such as /cvs/import. */
 function currentIn(pathname: string, href: string) {
@@ -29,9 +32,12 @@ export function MainMenu() {
             <Link
               href={href}
               aria-current={currentIn(pathname, href)}
-              className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-control font-medium text-xs aria-[current]:font-semibold lg:h-11 lg:flex-row lg:rounded-full lg:px-5 lg:text-base lg:aria-[current]:bg-header-selected lg:aria-[current]:text-header-selected-foreground"
+              className="group flex h-13 flex-col items-center justify-center gap-0.5 rounded-control font-medium text-xs aria-[current]:font-semibold lg:h-11 lg:flex-row lg:rounded-full lg:px-5 lg:text-base lg:aria-[current]:bg-header-selected lg:aria-[current]:text-header-selected-foreground"
             >
-              <Icon className="size-5 lg:hidden" />
+              {/* On the phone, the current page also has a filled shape behind its icon. */}
+              <span className="grid h-7 w-13 place-items-center rounded-full group-aria-[current]:bg-primary group-aria-[current]:text-primary-foreground lg:hidden">
+                <Icon aria-hidden="true" className="size-5" />
+              </span>
               {t(label)}
             </Link>
           </li>

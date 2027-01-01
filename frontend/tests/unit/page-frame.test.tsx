@@ -37,13 +37,15 @@ describe("page frame", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Test title");
   });
 
-  it("marks the current page in the menu and shows only CVs", () => {
+  it("marks the current page in the menu and shows Profiles and CVs", () => {
     withMessages(<PageFrame title="t">content</PageFrame>);
 
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0].getAttribute("href")).toBe("/cvs");
-    expect(links[0].getAttribute("aria-current")).toBe("page");
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute("href")).toBe("/profiles");
+    expect(links[0].getAttribute("aria-current")).toBe(null);
+    expect(links[1].getAttribute("href")).toBe("/cvs");
+    expect(links[1].getAttribute("aria-current")).toBe("page");
   });
 });
 

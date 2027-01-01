@@ -15,7 +15,7 @@ The current tool does not need Node. The [web app](#web-app-next-version) does.
 
 ## Web app (next version)
 
-Today it works with CVs: it lists the saved ones, imports a `.md` file or starts an empty form, and lets you review, edit and save. It cannot delete a CV yet. The CV goes only to the API on your machine. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
+Today it works with CVs and search profiles. It lists the saved CVs, imports a `.md` file or starts an empty form, and lets you review, edit and save. It also creates and edits search profiles, each of which needs a saved CV. It cannot delete a CV or a profile yet. The CVs and profiles go only to the API on your machine. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
 
 ```bash
 make install

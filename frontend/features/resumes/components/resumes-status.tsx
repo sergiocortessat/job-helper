@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ResumesView } from "../hooks/use-resumes";
-import { LoadError } from "./load-error";
+import { CvsLoadError } from "./load-error";
 
 /** The text of each state. It goes inside the live region, so screen readers announce it. */
 export function ResumesStatus({ view }: { view: ResumesView }) {
@@ -24,7 +24,7 @@ export function ResumesStatus({ view }: { view: ResumesView }) {
         </div>
       );
     case "error":
-      return <LoadError error={view.error} />;
+      return <CvsLoadError error={view.error} />;
     case "ready":
       // The list is on screen; a screen reader only needs to hear how many there are.
       return <p className="sr-only">{t("title", { count: view.resumes.length })}</p>;

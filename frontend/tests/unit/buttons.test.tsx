@@ -11,6 +11,7 @@ const LOOKS = {
   secondary: "border-input",
   danger: "border-destructive",
   header: "bg-header-selected",
+  "header-secondary": "border-header-border",
 } as const;
 
 describe("the shared button", () => {

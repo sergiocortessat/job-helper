@@ -129,7 +129,7 @@
 
 /* The room that the bottom menu of the phone takes (components/layout/main-menu.tsx). */
 :root {
-  --menu-height: calc(3.75rem + 1px + env(safe-area-inset-bottom));
+  --menu-height: calc(4rem + 1px + env(safe-area-inset-bottom));
 }
 
 /* The side margins of the header and the content. */

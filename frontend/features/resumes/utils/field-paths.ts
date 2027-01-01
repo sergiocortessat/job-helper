@@ -1,9 +1,10 @@
 import type { Path } from "react-hook-form";
 import type { ResumeFormValues } from "../types/resume-form";
 
-/** The id of the box of a field, such as `field-roles-0-title`. It holds nothing of the CV. */
-export function fieldId(path: string): string {
-  return `field-${path.replaceAll(".", "-")}`;
+/** The part of the form that holds a field, such as `contact` for `fullName`. */
+export function partOf(path: string): string {
+  const first = path.split(".")[0];
+  return first === "fullName" ? "contact" : first;
 }
 
 /** Every field of the form, in the order on screen. */

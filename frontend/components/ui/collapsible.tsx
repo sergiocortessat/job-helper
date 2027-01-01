@@ -8,13 +8,18 @@ export const Collapsible = CollapsiblePrimitive.Root;
 
 type TriggerProps = Omit<ComponentProps<typeof CollapsiblePrimitive.Trigger>, "className"> & {
   className?: string;
+  /** "inline" is as wide as its text, with the chevron next to it. */
+  variant?: "row" | "inline";
 };
 
-export function CollapsibleTrigger({ className, children, ...props }: TriggerProps) {
+export function CollapsibleTrigger(allProps: TriggerProps) {
+  const { className, children, variant = "row", ...props } = allProps;
+
   return (
     <CollapsiblePrimitive.Trigger
       className={cn(
-        "group flex min-h-11 w-full items-center justify-between gap-3 rounded-control text-left",
+        "group flex min-h-11 items-center gap-3 rounded-control text-left",
+        variant === "row" ? "w-full justify-between" : "gap-2 self-start font-semibold",
         className,
       )}
       {...props}

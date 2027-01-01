@@ -1,15 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type MouseEvent, useEffect, useId, useRef } from "react";
-import { flushSync } from "react-dom";
 import { get, useFormContext, useFormState } from "react-hook-form";
+import { ErrorNotice } from "@/components/shared/error-notice";
 import { Button } from "@/components/ui/button";
+import { useSaveFormContext } from "@/hooks/form-context";
+import type { SaveProblem } from "@/lib/save-problem";
 import { isContactName } from "../constants/contact-names";
-import { partOf, useResumeFormContext } from "../hooks/form-context";
 import type { ResumeFormValues } from "../types/resume-form";
-import { fieldId, fieldPaths } from "../utils/field-paths";
-import type { SaveProblem } from "../utils/save-problem";
+import { fieldPaths, partOf } from "../utils/field-paths";
 
 type Props = {
   /** What the last save said, or `null`. */
@@ -22,16 +21,9 @@ type Props = {
 export function SaveNotice({ problem, isNew, onLoadSaved }: Props) {
   const t = useTranslations("SaveNotice");
   const label = useFieldLabel();
-  const headingId = useId();
-  const noticeRef = useRef<HTMLElement>(null);
   const { control, getValues } = useFormContext<ResumeFormValues>();
   const { errors } = useFormState({ control });
-  const { saving, setPartOpen } = useResumeFormContext();
-
-  // Each failed save gives a new `problem`.
-  useEffect(() => {
-    if (problem) noticeRef.current?.focus();
-  }, [problem]);
+  const { saving, setPartOpen } = useSaveFormContext();
 
   if (!problem) return null;
 
@@ -58,41 +50,15 @@ export function SaveNotice({ problem, isNew, onLoadSaved }: Props) {
     text = t("otherOnly.text");
   }
 
-  function goTo(event: MouseEvent, path: string) {
-    event.preventDefault();
-    // The part has to be open before its field can have the focus.
-    flushSync(() => setPartOpen(partOf(path), true));
-    const field = document.getElementById(fieldId(path));
-    field?.focus();
-    field?.scrollIntoView({ block: "nearest" });
-  }
-
   return (
-    <section
-      ref={noticeRef}
-      tabIndex={-1}
-      aria-labelledby={headingId}
-      className="wrap-anywhere mb-4 flex flex-col items-start gap-2 rounded-surface border-2 border-destructive bg-card p-4 text-card-foreground lg:px-6"
+    <ErrorNotice
+      // Each failed save gives a new `problem`.
+      focusKey={problem}
+      heading={heading}
+      text={text}
+      links={paths.map((path) => ({ path, label: label(path, getValues()) }))}
+      onFollow={(path) => setPartOpen(partOf(path), true)}
     >
-      <h2 id={headingId} className="font-semibold text-destructive text-form-heading">
-        {heading}
-      </h2>
-      <p>{text}</p>
-      {paths.length > 0 && (
-        <ul className="flex flex-wrap gap-x-5 gap-y-1">
-          {paths.map((path) => (
-            <li key={path}>
-              <a
-                href={`#${fieldId(path)}`}
-                className="inline-flex min-h-6 items-center underline"
-                onClick={(event) => goTo(event, path)}
-              >
-                {label(path, getValues())}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
       {problem.kind === "fields" && problem.other && <p>{t("other")}</p>}
       {problem.kind === "changed" && (
         <>
@@ -102,7 +68,7 @@ export function SaveNotice({ problem, isNew, onLoadSaved }: Props) {
           </Button>
         </>
       )}
-    </section>
+    </ErrorNotice>
   );
 }
 

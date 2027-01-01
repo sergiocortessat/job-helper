@@ -109,7 +109,7 @@ The API saves search profiles in the table `search_profiles` of the same local d
 | --- | --- | --- |
 | `name` | Name of the profile | Telling profiles apart |
 | `resume_id` | The saved CV of the profile | Offers will be compared with it |
-| `work_country` | Country the person works from | Saying what to search and what to drop |
+| `work_country` | Country the person works from. Optional | Saying which remote offers to drop: those that clearly say they do not hire there. With no country, `search_areas` alone decides. It never affects hybrid or on-site offers |
 | `job_titles` | Job titles and their synonyms | Saying what to search |
 | `filters` | Excluded title words, description words, technologies, seniority, companies, sectors and contract types; accepted languages; workplace; maximum age of an offer | Saying what to drop |
 | `search_areas` | Worldwide, or regions and countries | Saying where to search |
@@ -118,7 +118,7 @@ The API saves search profiles in the table `search_profiles` of the same local d
 
 No other personal field is stored (DP-01; GDPR 5).
 
-- **Defaults:** the filters and `looking_for` start empty, and `search_areas` starts as Europe (DP-09; GDPR 25).
+- **Defaults:** `work_country`, the filters and `looking_for` start empty, and `search_areas` starts as Europe (DP-09; GDPR 25).
 - **Access:** the same as for the CV.
 - **Logs and errors:** error messages, error details and the logs of the code carry no profile data. Postgres can write a rejected row in its own log ([security.md](security.md)). Tests and examples use fictional data (DP-11; GDPR 32, LOPDGDD 5).
 - **Rights:** the person reads and exports a profile with `GET /search-profiles/{id}`, which returns it as JSON, and corrects it with `POST /search-profiles/{id}/revise` (DP-07; GDPR 15, 16 and 20).

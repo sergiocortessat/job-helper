@@ -12,8 +12,8 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * The form is only drawn in the browser, after a file is read or a CV arrives, so its first draw
- * already has the right width.
+ * The forms are only drawn in the browser, after a file is read or the API answers, so their first
+ * draw already has the right width.
  */
 export function useIsDesktop(): boolean {
   return useSyncExternalStore(

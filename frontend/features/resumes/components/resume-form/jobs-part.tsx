@@ -2,12 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { useFieldArray, useFormContext } from "react-hook-form";
-import { useRemovalFocus } from "../../hooks/use-removal-focus";
+import { FormPart } from "@/components/shared/form-part";
+import { ItemGroup } from "@/components/shared/item-group";
+import { ItemList } from "@/components/shared/item-list";
+import { useRemovalFocus } from "@/hooks/use-removal-focus";
 import type { ResumeFormValues } from "../../types/resume-form";
 import { BulletList } from "./bullet-list";
-import { FormPart } from "./form-part";
-import { ItemGroup } from "./item-group";
-import { ItemList } from "./item-list";
 import { ResumeField } from "./resume-field";
 
 const FIELDS = ["title", "company", "period", "location"] as const;

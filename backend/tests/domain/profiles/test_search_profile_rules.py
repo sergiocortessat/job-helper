@@ -203,3 +203,9 @@ def test_the_country_codes_are_the_assigned_ones():
     assert {"ES", "PL", "GB"} <= COUNTRY_CODES
     assert "UK" not in COUNTRY_CODES
     assert all(len(code) == 2 and code.isupper() for code in COUNTRY_CODES)
+
+
+def test_a_profile_without_a_work_country_passes():
+    checked = check_search_profile(profile(work_country=None))
+
+    assert checked.work_country is None

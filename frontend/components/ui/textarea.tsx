@@ -8,15 +8,24 @@ export function Textarea({
   id,
   className,
   autoComplete = "off",
+  tall,
   ...props
-}: ComponentProps<"textarea">) {
+}: ComponentProps<"textarea"> & {
+  /** Starts with room for a few lines, for a text of some sentences. */
+  tall?: boolean;
+}) {
   return (
     <Field.Control
       id={id}
       render={
         <textarea
           autoComplete={autoComplete}
-          className={cn(controlClasses, "field-sizing-content resize-y py-2.5", className)}
+          className={cn(
+            controlClasses,
+            "field-sizing-content resize-y py-2.5",
+            tall && "min-h-25",
+            className,
+          )}
           {...props}
         />
       }

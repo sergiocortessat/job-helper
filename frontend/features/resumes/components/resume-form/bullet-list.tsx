@@ -3,11 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useContext, useId } from "react";
 import { useFieldArray, useFormContext } from "react-hook-form";
+import { ItemHeadingId } from "@/components/shared/item-group";
 import { Button } from "@/components/ui/button";
-import { useResumeFormContext } from "../../hooks/form-context";
-import { useRemovalFocus } from "../../hooks/use-removal-focus";
+import { useSaveFormContext } from "@/hooks/form-context";
+import { useRemovalFocus } from "@/hooks/use-removal-focus";
 import type { ResumeFormValues } from "../../types/resume-form";
-import { ItemHeadingId } from "./item-group";
 import { ResumeField } from "./resume-field";
 
 type Props = { name: `${"roles" | "projects"}.${number}.bullets` };
@@ -18,7 +18,7 @@ export function BulletList({ name }: Props) {
   const headingId = useId();
   const itemHeadingId = useContext(ItemHeadingId);
   const { control } = useFormContext<ResumeFormValues>();
-  const { saving } = useResumeFormContext();
+  const { saving } = useSaveFormContext();
   const { fields, append, remove } = useFieldArray({ control, name, keyName: "key" });
   const { listRef, addRef, removeAt } = useRemovalFocus("line", remove);
 

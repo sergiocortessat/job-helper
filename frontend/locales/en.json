@@ -6,6 +6,7 @@
   "Header": {
     "productName": "job-helper",
     "menuLabel": "Main menu",
+    "profiles": "Profiles",
     "cvs": "CVs",
     "theme": "Theme: {choice}",
     "themes": {
@@ -239,6 +240,250 @@
       },
       "jobLine": "Job {number}: line {line}",
       "projectLine": "Project {number}: line {line}"
+    }
+  },
+  "ProfilesPage": {
+    "tabTitle": "Profiles - job-helper",
+    "newTabTitle": "New profile - job-helper",
+    "profileTabTitle": "Profile - job-helper",
+    "pendingTitle": "Your profiles",
+    "pendingProfileTitle": "Your profile",
+    "emptyTitle": "No profiles yet",
+    "newTitle": "New profile",
+    "notFoundTitle": "This profile does not exist",
+    "notFoundText": "It may have been removed, or the address is wrong.",
+    "goToProfiles": "Go to your profiles",
+    "tabsLabel": "Your profiles",
+    "newProfile": "New profile",
+    "loadingList": "Loading your profiles…",
+    "loadingProfile": "Loading your profile…",
+    "tryAgain": "Try again",
+    "listFailed": "The list of your profiles could not be loaded.",
+    "noCv": {
+      "heading": "First, save a CV",
+      "text": "A profile compares offers with one of your CVs, so it needs one.",
+      "importCv": "Import CV"
+    },
+    "noProfile": {
+      "heading": "Create your first profile",
+      "text": "A profile says which jobs to look for, and where. You can have several."
+    },
+    "errors": {
+      "apiDown": {
+        "title": "The API does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "databaseDown": {
+        "title": "The database does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "unknownError": {
+        "title": "Something went wrong",
+        "text": "This page could not be loaded. Try again."
+      }
+    }
+  },
+  "ProfileTitle": {
+    "sentence": "{titles}, {workplaces}, {places}",
+    "sentenceNoWorkplace": "{titles}, {places}",
+    "titles": {
+      "one": "{first}",
+      "two": "{first} and {second}",
+      "more": "{first} and {count, plural, one {# other} other {# others}}"
+    },
+    "workplaces": {
+      "one": "{first}",
+      "two": "{first} or {second}",
+      "three": "{first}, {second} or {third}"
+    },
+    "workplace": {
+      "remote": "remote",
+      "hybrid": "hybrid",
+      "on_site": "on site"
+    },
+    "places": {
+      "worldwide": "anywhere in the world",
+      "one": "in {first}",
+      "two": "in {first} and {second}",
+      "three": "in {first}, {second} and {third}",
+      "more": "in {first}, {second} and {count, plural, one {# other} other {# others}}"
+    },
+    "regions": {
+      "europe": "Europe",
+      "africa": "Africa",
+      "asia": "Asia",
+      "middle_east": "the Middle East",
+      "north_america": "North America",
+      "latin_america": "Latin America",
+      "oceania": "Oceania"
+    },
+    "countries": {
+      "US": "the United States",
+      "GB": "the United Kingdom",
+      "NL": "the Netherlands",
+      "AE": "the United Arab Emirates",
+      "PH": "the Philippines",
+      "DO": "the Dominican Republic",
+      "BS": "the Bahamas",
+      "GM": "the Gambia"
+    }
+  },
+  "ProfileForm": {
+    "basics": {
+      "heading": "Basics",
+      "note": "The CV, country and languages of this search.",
+      "summary": "{cv}, from {country}"
+    },
+    "where": {
+      "heading": "Where",
+      "note": "Europe is only the starting point."
+    },
+    "want": {
+      "heading": "What you want",
+      "written": "Written"
+    },
+    "titles": {
+      "heading": "Job titles",
+      "note": "Every title is searched, with its synonyms.",
+      "item": "Job title {number}",
+      "add": "Add a job title",
+      "remove": "Remove"
+    },
+    "skip": {
+      "heading": "Skip offers with",
+      "note": "An offer that matches any of these is left out.",
+      "summary": "{count, plural, =0 {No filters} one {# filter} other {# filters}}",
+      "more": "More filters",
+      "moreCount": "More filters ({count})"
+    },
+    "fields": {
+      "name": "Profile name",
+      "resumeId": "CV to compare with",
+      "workCountry": "You work from",
+      "acceptedLanguages": "Languages you accept",
+      "regions": "Regions",
+      "countries": "Countries",
+      "workplace": "Workplace",
+      "lookingFor": "In your words",
+      "jobTitles": "Job titles",
+      "jobTitle": "Job title",
+      "synonyms": "Also search for",
+      "excludedTitleWords": "Words in the title",
+      "excludedTechnologies": "Technologies",
+      "excludedCompanies": "Companies",
+      "maxOfferAgeDays": "Oldest offer, in days",
+      "excludedDescriptionWords": "Words in the description",
+      "excludedSeniority": "Seniority",
+      "excludedSectors": "Sectors",
+      "excludedContractTypes": "Contract types"
+    },
+    "hints": {
+      "workCountry": "Optional. Leaves out remote offers that clearly do not hire in this country. Offers that do not say are kept.",
+      "acceptedLanguages": "An offer that requires another language is left out. With none here, there is no limit.",
+      "countries": "Adds to the regions above. To search only some countries, clear the regions.",
+      "workplace": "With none chosen, there is no limit.",
+      "maxOfferAgeDays": "Leave it empty for no limit.",
+      "lookingFor": "Used when offers are scored against your CV."
+    },
+    "placeholders": {
+      "resumeId": "Choose a CV",
+      "workCountry": "Choose a country",
+      "acceptedLanguages": "Add a language",
+      "countries": "Add a country",
+      "synonyms": "Add a synonym",
+      "excludedTitleWords": "Add a word",
+      "excludedTechnologies": "Add a technology",
+      "excludedCompanies": "Add a company",
+      "excludedDescriptionWords": "Add a word",
+      "excludedSeniority": "Add a level",
+      "excludedSectors": "Add a sector",
+      "excludedContractTypes": "Add a type"
+    },
+    "regions": {
+      "europe": "Europe",
+      "africa": "Africa",
+      "asia": "Asia",
+      "middle_east": "Middle East",
+      "north_america": "North America",
+      "latin_america": "Latin America",
+      "oceania": "Oceania",
+      "worldwide": "Whole world"
+    },
+    "workplaces": {
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "on_site": "On site"
+    },
+    "missingCv": "A CV that is not in your list",
+    "noResults": "No results",
+    "values": {
+      "remove": "Remove {value}",
+      "added": "{value} added",
+      "removed": "{value} removed",
+      "repeated": "{value} already there"
+    },
+    "saved": "Your profile is saved.",
+    "bar": {
+      "notSaved": "This profile is not saved yet",
+      "changed": "You have unsaved changes",
+      "discard": "Discard",
+      "save": "Save profile"
+    },
+    "discard": {
+      "text": "Your changes to this profile will be lost.",
+      "savingText": "Your profile is being saved. If you leave now, it may still be saved, and you will not see whether it was."
+    },
+    "errors": {
+      "nameEmpty": "Write a name.",
+      "nameLong": "Use up to 100 characters.",
+      "nameTaken": "Another profile has this name. Choose a different one.",
+      "cvEmpty": "Choose a CV.",
+      "cvGone": "This CV no longer exists. Choose another one.",
+      "noTitle": "Add at least one job title.",
+      "titleEmpty": "Write a job title.",
+      "noArea": "Choose a region, a country or the whole world.",
+      "unknownName": "Choose a name from the list, or delete the text.",
+      "days": "Use a whole number from 1 to 36500, or leave it empty.",
+      "cannotSave": "This cannot be saved."
+    }
+  },
+  "ProfileNotice": {
+    "fields": {
+      "heading": "{count, plural, one {# field needs a change} other {# fields need a change}}",
+      "text": "Nothing was saved. Correct {count, plural, one {it} other {them}} and press “Save profile” again."
+    },
+    "other": "Something else in this profile could not be saved.",
+    "otherOnly": {
+      "heading": "The profile could not be saved",
+      "text": "Nothing was saved. What you typed is still here."
+    },
+    "changed": {
+      "heading": "This profile changed somewhere else",
+      "text": "Your changes were not saved, so nothing is overwritten. Copy what you need before you load the saved version.",
+      "load": "Load the saved version",
+      "loadFailed": "The saved version could not be loaded. What you typed is still here."
+    },
+    "noAnswer": {
+      "heading": "The API did not answer",
+      "text": "The profile may or may not be saved. What you typed is still here.",
+      "newProfile": "Check your profiles in another tab before saving again, so you do not save it twice.",
+      "savedProfile": "If it was saved, the next save says that this profile changed somewhere else: that change is your own."
+    },
+    "databaseDown": {
+      "heading": "The database does not answer",
+      "text": "Nothing was saved. What you typed is still here."
+    },
+    "gone": {
+      "heading": "This profile no longer exists",
+      "text": "Nothing was saved. Copy what you need before you leave this page."
+    },
+    "unknown": {
+      "heading": "Something went wrong",
+      "text": "The profile may not be saved. What you typed is still here."
+    },
+    "labels": {
+      "title": "Job title {number}",
+      "synonyms": "Job title {number}: also search for"
     }
   }
 }

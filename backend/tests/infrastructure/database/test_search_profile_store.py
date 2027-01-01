@@ -201,3 +201,15 @@ def test_postgres_rejects_a_repeated_name_whatever_the_capitals(empty_database, 
         connection.execute(text(statement))
 
     assert caught.value.orig.diag.constraint_name == "uq_search_profiles_name"
+
+
+def test_a_profile_without_a_work_country_is_stored_as_null(store, empty_database):
+    saved = profile(work_country=None)
+    store.add(saved)
+
+    assert store.load(saved.id) == saved
+    with empty_database.connect() as connection:
+        stored = connection.execute(
+            text("SELECT work_country FROM search_profiles WHERE id = :id"), {"id": saved.id}
+        ).scalar_one()
+    assert stored is None

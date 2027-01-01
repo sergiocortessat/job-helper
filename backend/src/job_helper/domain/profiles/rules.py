@@ -103,7 +103,7 @@ def _unknown(field: str, codes: tuple[str, ...], known: Collection[str]) -> Iter
 
 
 def _unknown_codes(profile: SearchProfile) -> Iterator[ErrorDetail]:
-    if profile.work_country not in COUNTRY_CODES:
+    if profile.work_country is not None and profile.work_country not in COUNTRY_CODES:
         yield ErrorDetail(field="work_country", message="unknown code")
     filters, areas = profile.filters, profile.search_areas
     yield from _unknown("filters.accepted_languages", filters.accepted_languages, LANGUAGE_CODES)

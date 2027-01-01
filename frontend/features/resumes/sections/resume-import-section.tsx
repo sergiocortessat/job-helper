@@ -10,7 +10,7 @@ import { useRouter } from "@/lib/i18n/navigation";
 import { ResumeForm } from "../components/resume-form";
 import { useResumeImport } from "../hooks/use-resume-import";
 import type { ResumeFormValues } from "../types/resume-form";
-import { keepJustSaved } from "../utils/just-saved";
+import { justSavedResume } from "../utils/just-saved";
 import { emptyFormValues, toFormValues } from "../utils/to-form-values";
 
 type NewResume = { from: "file" | "empty"; values: ResumeFormValues };
@@ -33,7 +33,7 @@ export function ResumeImportSection() {
   }, [newResume]);
 
   function openSavedPage(resume: ResumeResponse) {
-    keepJustSaved(resume);
+    justSavedResume.keep(resume);
     router.replace(`/cvs/${resume.id}`);
   }
 

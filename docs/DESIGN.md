@@ -1,13 +1,13 @@
 # Design
 
-How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app has these colours and fonts, the header, the menu and the [CVs pages](#cvs). The other pages arrive with the [deliveries](ROADMAP.md#deliveries). Sizes are in px.
+How the web app looks and behaves. Read it before changing anything visible. Folders are in [ARCHITECTURE.md](ARCHITECTURE.md#frontend) and code rules in [STYLE.md](STYLE.md#typescript). The web app has these colours and fonts, the header, the menu, the [Profiles pages](#profiles) and the [CVs pages](#cvs). The other pages arrive with the [deliveries](ROADMAP.md#deliveries). Sizes are in px.
 
 ## What was drawn and checked
 
 - **Drawings:** [the canvas](https://claude.ai/artifact/B68P8jGHt6iy8US6ruCWMp), page "Combined", version 1. Only its owner can open it; this document is enough without it.
 - **Drawn, in light:** Jobs on desktop and on the phone, an open offer on the phone, and Profiles on desktop. All data in the drawings is fictional.
-- **Not drawn:** the final layout in dark, the CVs and Settings pages, and Profiles on the phone. The [CVs pages](#cvs) were approved from pictures on 2026-12-31, and the canvas has no drawing of them. The [theme button](#header-and-menu) and its menu were approved from pictures on 2027-01-01.
-- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs list, the import page, the form with errors, a dialog, "Page not found" and the open theme menu, in light and dark. They also test the keyboard and reflow at 320.
+- **Not drawn:** the final layout in dark, and the CVs and Settings pages. The canvas does not draw Profiles on the phone either. The [CVs pages](#cvs) were approved from pictures on 2026-12-31. The [Profiles pages](#profiles), on the phone and in their final desktop design, were approved from pictures on 2027-01-01. The [theme button](#header-and-menu) and its menu were approved from pictures on 2027-01-01.
+- **Checked:** the light design passed an automatic check of the WCAG 2.2 A and AA rules, on static HTML pictures. In the built app, the tests run that check on the CVs list, the import page, the form with errors, a dialog, "Page not found" and the open theme menu, in light and dark. On Profiles they run it, and look for sideways scrolling, on the list, the form with errors, an open list and a dialog, at 320 and 1280 in light and dark. They also test the keyboard and reflow at 320.
 - **Not tested yet:** a screen reader, zoom, Safari, Firefox, a real phone and its on-screen keyboard. Test each new page in the real app, and check it in dark.
 
 ## Colours
@@ -80,9 +80,9 @@ Nothing is smaller than 13. Form fields are at least 16, because iOS zooms in be
 
 ## Shared components
 
-Buttons, fields, dialogs, the folding part, the file button and the choice menu are in `frontend/components/ui/`. These are the rules:
+Buttons, fields, dialogs, the folding part, the file button, the choice menu, the lists, the boxes of values, the tickable choices and the tabs are in `frontend/components/ui/`. These are the rules:
 
-1. Every button uses the shared `Button`, or its style (`buttonVariants`) when it is a link. The trigger of the folding part is not one: it belongs to that component.
+1. Every button uses the shared `Button`, or its style (`buttonVariants`) when it is a link. The trigger of the folding part is not one, and neither are the remove buttons of the chips and of the Select: they belong to their components.
 2. A page only places it, for example with space around it or full width on the phone. It never changes its padding, height, colour, corners or text size.
 3. A new look, such as "Cancel" or "Delete", is added once to the shared button as a named variant, and written in the table below.
 4. The same applies to fields, dialogs and every other component in `components/ui/`.
@@ -99,22 +99,35 @@ Every variant has the same height, corners (12) and keyboard outline. A disabled
 | `secondary` | Surface background and control border | Other actions, such as "Discard", "Add a job" and every "Remove" |
 | `danger` | Surface background, border and text in the error colour | Only to confirm a loss: "Discard changes" |
 | `header` | Filled with the header's main button colour | The main action in the header: "Import CV" |
+| `header-secondary` | Surface background and the header's control border, with an icon and a name | Another action in the header: "New profile" |
 | `header-icon` | 44 x 44, surface background and the header's control border, with an icon and no text | The button of the choice menu |
 
 ### Fields, dialog, folding part, file button and choice menu
 
 - **Field:** the label is above, with an optional hint under the box in quiet text. With an error, the border is 2 px in the error colour and the error text is under the box. A long text is in a box that grows with it, where the browser can do that. The fields ask the browser not to remember them.
 - **Dialog:** a surface over the backdrop, with a title, a text and its buttons. The focus starts on the first button, which loses nothing. The Escape key closes it, which also loses nothing.
-- **Folding part:** a full-width button with a chevron. What was typed in a closed part is kept.
+- **Folding part:** a full-width button with a chevron. The inline one, such as "More filters", is only as wide as its text, with the chevron next to it. What was typed in a closed part is kept.
 - **File button:** a button that opens the file window. The same file can be chosen again.
 - **Choice menu:** a `header-icon` button that shows the icon of the chosen option. Its menu is under it, aligned to its right edge, 176 wide, on the surface colour with the control border and corners of 12. Each row is at least 44 high, with an icon and a name. The chosen row has a tick at its end, heavier text and the row hover colour. Choosing an option or pressing Escape closes the menu and puts the focus back on the button.
+
+### Lists, boxes of values, choices and tabs
+
+| Component | Look and behaviour |
+| --- | --- |
+| Select | A box that opens a list under it. The chosen option has a tick. A long list, such as the countries, has a box to type in that finds a name by any part of it, and says "No results" when none matches. Escape closes it and keeps the value. In a list whose value may be empty, a chosen value has a 44 x 44 button with an X before the arrow, named "Remove {value}": it puts the focus back on the box and does not open the list. A required list, such as the CV, does not have it |
+| Box of free values | Each value is a chip with a remove button. Enter, a comma, a line break (also in pasted text) or leaving the box adds what is typed. In a box of company names a comma is part of the name. Backspace in an empty box removes the last value. A value that is already there is not added, and the box says so |
+| Box of values from a fixed list | Chips too, chosen from a list that opens while typing. A chosen name is not offered again. Enter chooses the highlighted one, and leaving the box adds a name typed in full. Other text stays in the box, and saving is refused |
+| Tickable choice | A named group of boxes, each with a tick. A ticked one is filled with the selected option colour |
+| Tabs | Fully round links to sibling pages, in the header. The current one has the header's selected colours. They wrap onto more lines |
+
+Names are searched without regard to accents, capitals or punctuation, and those that start with the typed text come first. Enter in these components never saves the form.
 
 ## Header and menu
 
 The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a page title that says something. The menu shows only the pages that exist and marks the current one, also on the pages under it. "Page not found" and "Something went wrong" have the same header.
 
 - **Desktop, from 1024:** the menu is in the header, and the current page is a fully round tab.
-- **Phone, below 1024:** the menu is fixed at the bottom, on the surface colour with a divider on top, with an icon and a label. It stays clear of the safe area of the phone and hides no content or focused element.
+- **Phone, below 1024:** the menu is fixed at the bottom, on the surface colour with a divider on top, with an icon and a label. The icon of the current page is on a filled shape, in the selected option colour. It stays clear of the safe area of the phone and hides no content or focused element.
 
 **Theme button.** It is at the end of the first header line, on desktop and on the phone. It is a [choice menu](#fields-dialog-folding-part-file-button-and-choice-menu) with three options: System (`SunMoon`), Light (`Sun`) and Dark (`Moon`).
 
@@ -128,7 +141,7 @@ The header holds the product name, a menu (Jobs, Profiles, CVs, Settings) and a 
 | Page | Title | Also in the header | Main action |
 | --- | --- | --- | --- |
 | Jobs | A sentence with the result: "6 new offers, 2 of them strong" | The Profile selector, and tabs with counts (New, Saved, Applied, Interview, All) | Search now, in the header |
-| Profiles | A sentence that sums up the search: "Backend and Python developer roles, remote or hybrid, anywhere in Europe" | One tab per profile, and "New profile" | Save profile, in the bar at the bottom |
+| Profiles | A sentence that sums up the saved profile: see [Profiles](#profiles) | One tab per profile, and "New profile" | "Save profile", in the bar at the bottom |
 | CVs | The number of saved CVs: "2 saved CVs" | "Import CV" | "Import CV", in the header; "Try again" after an error |
 | Import a CV, and a saved CV | See [CVs](#cvs) | Nothing | "Choose a file", then "Save CV" in the bar at the bottom |
 
@@ -159,7 +172,38 @@ On Jobs there is one main action in the header and one in the open offer: Search
 
 ## Profiles
 
-One surface, with sections divided by lines. It has two columns on desktop. On the phone the sections collapse, and a closed one shows a summary line. With unsaved changes, a bar at the bottom says "You have unsaved changes" and has Discard and Save profile.
+The Profiles page opens the first profile. Each profile has its own page, and a new one has one too.
+
+**Title.** On a saved profile it is a sentence made from what is saved, and typing does not change it: job titles, workplaces and places, as in "Backend Developer and Python Developer, remote or hybrid, in Europe". With three or more job titles it names the first and counts the others. With no workplace chosen, that part is left out. The places are "anywhere in the world", or the regions and then the countries by name; with four or more, two are named and the rest counted. A new profile is "New profile". The title of the browser tab never holds profile data.
+
+**Tabs.** Under the title, one tab for each profile and the "New profile" button at the end of the row. On a new profile, "New profile" is a tab and there is no button.
+
+| State | What shows |
+| --- | --- |
+| No saved CV, and no profile | "No profiles yet", then "First, save a CV" with "Import CV". No tabs |
+| A saved CV, and no profile | "No profiles yet", then "Create your first profile" with "New profile" |
+| Loading, or an error | As on a [saved CV](#the-form), with "Try again" |
+| The profile does not exist | "This profile does not exist", and a link to Profiles |
+| On a profile's page, only the list of profiles fails | The page stays, with a notice and "Try again" where the tabs would be |
+
+**Form.** One surface with five parts divided by lines, each heading above its fields.
+
+| Part | Fields |
+| --- | --- |
+| Basics | Profile name, the CV to compare with, the country you work from (optional; a list with a search box and a button that removes the chosen country) and the languages you accept |
+| Job titles | One item for each title, with its synonyms, and "Add a job title" |
+| Where | Regions with "Whole world", countries, and workplaces |
+| Skip offers with | Words in the title, technologies, companies, the oldest offer in days, and "More filters" |
+| What you want | A long text, in your words |
+
+- **Desktop, from 1024:** two columns. Basics, Where and What you want are on the left; Job titles and Skip offers with are on the right.
+- **Phone, below 1024:** one column in the order of the table. Each part folds and starts closed; a closed one shows a summary.
+- **More filters** holds the words in the description, seniority, sectors and contract types. It starts closed, says how many values it holds, as in "More filters (3)", and opens for an error inside it.
+- **Whole world** replaces the regions and countries: ticking it clears them, and choosing a region or a country clears it.
+- A new profile starts with Europe and with no country. A help text says what a field does where its name is not enough, such as what an empty box means.
+- A saved profile whose CV is not in the list keeps it, as "A CV that is not in your list".
+
+Saving and leaving are as in [every form](#saving-and-leaving). A new profile opens its own page once it is saved, and "Discard" there goes back to Profiles. A profile cannot be deleted from the web app yet.
 
 ## CVs
 
@@ -188,21 +232,25 @@ A new CV and a saved CV use the same form, one surface with these parts: the nam
 | | Desktop, from 1024 | Phone, below 1024 |
 | --- | --- | --- |
 | Parts | Heading and count on the left, fields on the right | Each part folds and starts closed; a closed one shows a summary |
-| "Remove" of a section, group, job or project | At the top of the item | At the end of the item |
 
-An item without a title is named by its number, such as "Job 1". A contact detail has no "Remove": leaving its value empty drops it on save, and an added detail then loses its name too. After adding, the focus goes to the new field; after removing, it stays near.
+An item without a title is named by its number, such as "Job 1". A contact detail has no "Remove": leaving its value empty drops it on save, and an added detail then loses its name too.
+
+A CV cannot be deleted from the web app yet.
+
+## Forms
+
+The CV form and the profile form share this.
 
 ### Saving and leaving
 
-- **Bar:** fixed at the bottom, above the menu on the phone, with "Discard" and "Save CV". A new CV always has it; a saved CV only when it has changes. The Enter key in a field does not save.
+- **Bar:** fixed at the bottom, above the menu on the phone, with "Discard" and "Save CV" or "Save profile". A new item always has it; a saved one only when it has changes. The Enter key in a field does not save.
 - **While saving:** both buttons are disabled and nothing in the form can be changed.
-- **Saved:** "Your CV is saved." stays until the next change, and the focus moves to the page title.
-- **Errors:** a notice above the form takes the focus and has one link for each field in error. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
+- **Saved:** "Your CV is saved." or "Your profile is saved." stays until the next change, and the focus moves to the page title.
+- **Errors:** a notice above the form takes the focus and has one link for each field in error, in the order on screen. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
 - **Changed somewhere else:** the notice says so, nothing is overwritten and what was typed stays. "Load the saved version" replaces it, with no dialog. "Discard changes" after "Discard" also loads the saved version. If it cannot be loaded, what was typed stays and the notice says so.
 - **Other failures:** the notice says why, and what was typed stays.
-- **Dialogs:** "Discard your changes?" after "Discard", and "Leave without saving?" when leaving with unsaved changes. Both have "Keep editing" and "Discard changes". While a save is running, the second one says that the CV may still be saved. Closing or reloading the tab shows the browser's own question. Back and forward cannot always be stopped: see the [limits](ARCHITECTURE.md#leaving-with-unsaved-changes).
-
-A CV cannot be deleted from the web app yet.
+- **Dialogs:** "Discard your changes?" after "Discard", and "Leave without saving?" when leaving with unsaved changes. Both have "Keep editing" and "Discard changes". While a save is running, the second one says that the item may still be saved. Closing or reloading the tab shows the browser's own question. Back and forward cannot always be stopped: see the [limits](ARCHITECTURE.md#leaving-with-unsaved-changes).
+- **Lists of items,** such as jobs or job titles: after adding, the focus goes to the new field; after removing, it stays near. "Remove" is at the top of an item on desktop and at its end on the phone.
 
 ## Every page
 
