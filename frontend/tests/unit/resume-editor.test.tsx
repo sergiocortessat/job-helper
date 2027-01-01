@@ -355,7 +355,8 @@ describe("discarding", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(en.DiscardDialog.discardTitle)).toBeTruthy();
     const keep = within(dialog).getByRole("button", { name: en.DiscardDialog.keep });
-    expect(document.activeElement).toBe(keep);
+    // The dialog moves the focus a moment after it opens.
+    await waitFor(() => expect(document.activeElement).toBe(keep));
 
     fireEvent.click(keep);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
