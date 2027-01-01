@@ -9,6 +9,8 @@ function createQueryClient() {
       queries: {
         // Show an error at once; the person decides when to try again.
         retry: false,
+        // What was opened stays in memory until the tab is closed or reloaded.
+        gcTime: Number.POSITIVE_INFINITY,
         // The API is on this machine, so ask even when the browser says it is offline.
         networkMode: "always",
       },

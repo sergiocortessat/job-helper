@@ -27,11 +27,13 @@ export function useLeaveGuard(unsaved: boolean) {
     }
 
     function onClick(event: MouseEvent) {
-      const path = linkedPath(event);
-      if (left.current || !path) return;
+      const opened = openedLink(event);
+      if (left.current || !opened) return;
       // The `Link` of Next.js does nothing when the click is already cancelled.
       event.preventDefault();
-      setPending({ go: () => router.push(path) });
+      const { link, path } = opened;
+      // Clicked again, so the link does what it would have done the first time.
+      setPending({ go: () => (link.isConnected ? link.click() : router.push(path)) });
     }
 
     function onTraverse(event: NavigateEvent) {
@@ -67,8 +69,8 @@ export function useLeaveGuard(unsaved: boolean) {
   };
 }
 
-/** The path that a click would open in this tab, if it is another page of the web app. */
-function linkedPath(event: MouseEvent): string | null {
+/** The link and path that a click would open in this tab, if it is another page of the web app. */
+function openedLink(event: MouseEvent): { link: HTMLAnchorElement; path: string } | null {
   // A middle click, or a click with a key, opens another tab or downloads.
   if (event.button !== 0 || event.defaultPrevented) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
@@ -81,5 +83,5 @@ function linkedPath(event: MouseEvent): string | null {
   // Another site loads another document, which `beforeunload` covers. The same path, such as
   // a link to a field, keeps the page.
   if (url.origin !== location.origin || url.pathname === location.pathname) return null;
-  return url.pathname + url.search + url.hash;
+  return { link, path: url.pathname + url.search + url.hash };
 }

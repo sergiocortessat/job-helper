@@ -5,10 +5,13 @@ import { type RefObject, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { SaveBar } from "@/components/shared/save-bar";
 import { UnsavedDialogs } from "@/components/shared/unsaved-dialogs";
+import { VersionCheck } from "@/components/shared/version-check";
 import { SaveFormContext } from "@/hooks/form-context";
 import { useDiscardQuestion } from "@/hooks/use-discard-question";
+import { useKeptFocus } from "@/hooks/use-kept-focus";
 import { useLeaveGuard } from "@/hooks/use-leave-guard";
 import { useOpenParts } from "@/hooks/use-open-parts";
+import { type ItemCheck, leaveGone } from "@/hooks/use-saved-item";
 import { useSavedMessage } from "@/hooks/use-saved-message";
 import type { ResumeResponse } from "@/lib/api/generated/types.gen";
 import { useSaveResume } from "../hooks/use-save-resume";
@@ -28,6 +31,8 @@ type Props = {
   saved?: ResumeResponse;
   /** A CV read from a file is not saved, even before anything changes. */
   fromFile?: boolean;
+  /** What checking for changes says about the saved CV. */
+  check?: ItemCheck<ResumeResponse>;
   /** True when this page was opened by saving a new CV. */
   justSaved?: boolean;
   /** The page title, which takes the focus after saving or discarding. */
@@ -39,9 +44,10 @@ type Props = {
 
 /** The form of a CV, new or saved. */
 export function ResumeForm(props: Props) {
-  const { values, saved, fromFile, justSaved, titleRef, onStored, onDiscardNew } = props;
+  const { values, saved, fromFile, justSaved, check, titleRef, onStored, onDiscardNew } = props;
   const t = useTranslations("ResumeForm");
   const dialogText = useTranslations("DiscardDialog");
+  const noticeText = useTranslations("SaveNotice");
   // Errors come from a save and stay until the next one.
   const form = useForm<ResumeFormValues>({
     defaultValues: values,
@@ -50,12 +56,18 @@ export function ResumeForm(props: Props) {
   const { isDirty } = form.formState;
 
   const { openParts, setPartOpen } = useOpenParts();
+  const keepFocus = useKeptFocus();
   const { showSaved, announceSaved, hideSaved } = useSavedMessage(justSaved, isDirty);
 
-  /** Fills the form again with a CV the API sent. */
-  function show(resume: ResumeResponse) {
+  /** Fills the form with a CV the API sent, and leaves the focus where it is. */
+  function fill(resume: ResumeResponse) {
     form.reset(toFormValues(resume.content, resume.name));
     onStored(resume);
+  }
+
+  /** Fills the form again after a save or a load, and moves to the title. */
+  function show(resume: ResumeResponse) {
+    fill(resume);
     titleRef.current?.focus();
   }
 
@@ -63,25 +75,30 @@ export function ResumeForm(props: Props) {
   const [created, setCreated] = useState(false);
   const leaving = useLeaveGuard(!created && (isDirty || Boolean(fromFile)));
 
-  const { save, loadSaved, problem, outdated, clearProblem, sending, saving } = useSaveResume({
-    form,
-    saved,
-    onSaved: (resume) => {
-      // The person chose to leave while saving: do not bring them back.
-      if (leaving.hasLeft()) return;
-      if (saved) {
-        show(resume);
-        announceSaved();
-      } else {
-        setCreated(true);
-        onStored(resume);
-      }
-    },
-    onLoaded: show,
-    onRejected: (parts) => {
-      for (const part of parts) setPartOpen(part, true);
-    },
-  });
+  const { save, loadSaved, problem, outdated, updated, clearProblem, sending, saving } =
+    useSaveResume({
+      form,
+      saved,
+      onSaved: (resume) => {
+        // The person chose to leave while saving: do not bring them back.
+        if (leaving.hasLeft()) return;
+        if (saved) {
+          show(resume);
+          announceSaved();
+        } else {
+          setCreated(true);
+          onStored(resume);
+        }
+      },
+      onLoaded: show,
+      newer: check?.newer,
+      gone: check?.gone,
+      onNewer: (resume) => keepFocus(() => fill(resume)),
+      onGone: check && (() => leaveGone(check, titleRef)),
+      onRejected: (parts) => {
+        for (const part of parts) setPartOpen(part, true);
+      },
+    });
 
   const question = useDiscardQuestion(titleRef, outdated);
 
@@ -95,6 +112,8 @@ export function ResumeForm(props: Props) {
     } else {
       form.reset(toFormValues(saved.content, saved.name));
       clearProblem();
+      // With nothing left to keep, a gone CV leaves the page.
+      if (check?.gone) leaveGone(check, titleRef);
     }
   }
 
@@ -103,6 +122,15 @@ export function ResumeForm(props: Props) {
   return (
     <FormProvider {...form}>
       <SaveFormContext value={{ saving, openParts, setPartOpen }}>
+        {check && (
+          <VersionCheck
+            state={check.state}
+            onRetry={check.retry}
+            updated={updated}
+            noticeHeading={problem?.quiet ? noticeText(`${problem.kind}.heading`) : undefined}
+            titleRef={titleRef}
+          />
+        )}
         <SaveNotice problem={problem} isNew={!saved} onLoadSaved={loadSaved} />
         {/* Always on the page, so screen readers announce its text when it arrives. */}
         <div role="status">{showSaved && <p className="mb-4 font-medium">{t("saved")}</p>}</div>

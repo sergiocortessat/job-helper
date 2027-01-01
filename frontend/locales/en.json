@@ -173,6 +173,12 @@
       "line": "Write the line, or remove it."
     }
   },
+  "VersionCheck": {
+    "checking": "Checking for changes…",
+    "failed": "The app could not check for changes. What you see may be old.",
+    "tryAgain": "Try again",
+    "updated": "The form now shows a newer version."
+  },
   "DiscardDialog": {
     "discardTitle": "Discard your changes?",
     "text": "Your changes to this CV will be lost.",

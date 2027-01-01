@@ -13,7 +13,7 @@ import { toFormValues } from "../utils/to-form-values";
 /** The page of a saved CV. */
 export function ResumeSection({ id }: { id: string }) {
   const t = useTranslations("ResumePage");
-  const { view, retry, replace, justSaved } = useResume(id);
+  const { view, check, retry, replace, justSaved } = useResume(id);
   const { titleRef, tryAgain } = useRetryFocus(view.kind, retry);
 
   let title = t("pendingTitle");
@@ -35,6 +35,7 @@ export function ResumeSection({ id }: { id: string }) {
           values={toFormValues(view.item.content, view.item.name)}
           saved={view.item}
           justSaved={justSaved}
+          check={check}
           titleRef={titleRef}
           onStored={replace}
         />

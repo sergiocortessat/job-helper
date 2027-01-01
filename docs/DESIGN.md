@@ -182,8 +182,9 @@ The Profiles page opens the first profile. Each profile has its own page, and a 
 | --- | --- |
 | No saved CV, and no profile | "No profiles yet", then "First, save a CV" with "Import CV". No tabs |
 | A saved CV, and no profile | "No profiles yet", then "Create your first profile" with "New profile" |
-| Loading, or an error | As on a [saved CV](#the-form), with "Try again" |
-| The profile does not exist | "This profile does not exist", and a link to Profiles |
+| First visit: loading, or an error | As on a [saved CV](#the-form), with "Try again" |
+| A profile seen before | Its form at once, with the [check for changes](#checking-for-changes) |
+| The profile does not exist | "This profile does not exist", and a link to Profiles. Also when a check finds that it is gone and the form has no changes |
 | On a profile's page, only the list of profiles fails | The page stays, with a notice and "Try again" where the tabs would be |
 
 **Form.** One surface with five parts divided by lines, each heading above its fields.
@@ -227,7 +228,13 @@ The person chooses a `.md` file, or starts with an empty form. The file only fil
 
 ### The form
 
-A new CV and a saved CV use the same form, one surface with these parts: the name of the CV, the contact details, the text sections, the skills, the jobs and the projects. The title of a saved CV's page is its name. That page also has loading, "does not exist" and error states.
+A new CV and a saved CV use the same form, one surface with these parts: the name of the CV, the contact details, the text sections, the skills, the jobs and the projects. The title of a saved CV's page is its name.
+
+| State of a saved CV's page | What shows |
+| --- | --- |
+| First visit: loading, or an error | A loading text, or an error with "Try again" |
+| A CV seen before | Its form at once, with the [check for changes](#checking-for-changes) |
+| The CV does not exist | "This CV does not exist", and a link to the CVs. Also when a check finds that it is gone and the form has no changes |
 
 | | Desktop, from 1024 | Phone, below 1024 |
 | --- | --- | --- |
@@ -246,11 +253,28 @@ The CV form and the profile form share this.
 - **Bar:** fixed at the bottom, above the menu on the phone, with "Discard" and "Save CV" or "Save profile". A new item always has it; a saved one only when it has changes. The Enter key in a field does not save.
 - **While saving:** both buttons are disabled and nothing in the form can be changed.
 - **Saved:** "Your CV is saved." or "Your profile is saved." stays until the next change, and the focus moves to the page title.
-- **Errors:** a notice above the form takes the focus and has one link for each field in error, in the order on screen. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
+- **Errors:** after a save, a notice above the form takes the focus and has one link for each field in error, in the order on screen. Each field also shows its own text. A link moves the focus to its field. On the phone, every part with an error opens by itself.
 - **Changed somewhere else:** the notice says so, nothing is overwritten and what was typed stays. "Load the saved version" replaces it, with no dialog. "Discard changes" after "Discard" also loads the saved version. If it cannot be loaded, what was typed stays and the notice says so.
 - **Other failures:** the notice says why, and what was typed stays.
 - **Dialogs:** "Discard your changes?" after "Discard", and "Leave without saving?" when leaving with unsaved changes. Both have "Keep editing" and "Discard changes". While a save is running, the second one says that the item may still be saved. Closing or reloading the tab shows the browser's own question. Back and forward cannot always be stopped: see the [limits](ARCHITECTURE.md#leaving-with-unsaved-changes).
 - **Lists of items,** such as jobs or job titles: after adding, the focus goes to the new field; after removing, it stays near. "Remove" is at the top of an item on desktop and at its end on the phone.
+
+### Checking for changes
+
+The form of a saved item opens from the copy in memory, and the app asks for changes behind it ([how](ARCHITECTURE.md#saved-items-in-memory)). The form can be used while it does.
+
+| State | What shows |
+| --- | --- |
+| A check that answers within 500 ms | Nothing |
+| A longer one | "Checking for changes…" in small quiet text (14), in the gap between the header and the form. It takes no room, so nothing on the page moves |
+| A later version, form without changes | The form takes it. A screen reader is told "The form now shows a newer version.", and the focus stays on the same field or button |
+| A later version, form with changes | The notice of "Changed somewhere else" |
+| The item is gone, form with changes | The notice that it no longer exists |
+| The check failed | "The app could not check for changes. What you see may be old." and "Try again", above the form |
+
+A notice that comes from a check does not take the focus, and a screen reader is told its heading.
+
+**Notice with "Try again".** One shared look: a surface with a text and a `secondary` button, above what it is about. The page stays usable. It is used for a failed check and for a list of profiles that could not be loaded. "Try again" keeps the focus while it runs. When the notice of a check goes away with the focus on its button, the focus moves to the page title.
 
 ## Every page
 

@@ -1,12 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { PageFrame } from "@/components/layout/page-frame";
 import { useRetryFocus } from "@/hooks/use-retry-focus";
 import { useRouter } from "@/lib/i18n/navigation";
+import { askForItem } from "@/lib/saved-item";
 import { FirstSteps } from "../components/first-steps";
 import { ProfileStates } from "../components/profile-states";
+import { profileQuery } from "../hooks/use-profile";
 import { useProfiles } from "../hooks/use-profiles";
 import { useResumes } from "../hooks/use-resumes";
 import { retriedProfile } from "../utils/just-saved";
@@ -16,6 +19,7 @@ import { waitFor } from "../utils/wait-for";
 export function ProfilesSection() {
   const t = useTranslations("ProfilesPage");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const profiles = useProfiles();
   const resumes = useResumes();
 
@@ -24,8 +28,9 @@ export function ProfilesSection() {
   useEffect(() => {
     if (!first) return;
     if (retried.current) retriedProfile.keep(first);
+    askForItem(queryClient, profileQuery(first.id));
     router.replace(`/profiles/${first.id}`);
-  }, [first, router]);
+  }, [first, router, queryClient]);
 
   const waiting = first ? ({ kind: "loading" } as const) : waitFor(profiles.view, resumes.view);
 

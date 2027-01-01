@@ -6,9 +6,14 @@ export type FieldProblem = { path: string; message: string };
 
 export type SaveProblem =
   /** `other` is true when something was rejected that no field of the form holds. */
-  | { kind: "fields"; other: boolean }
-  | { kind: "changed"; loadFailed: boolean }
-  | { kind: "noAnswer" | "databaseDown" | "gone" | "unknown" };
+  (
+    | { kind: "fields"; other: boolean }
+    | { kind: "changed"; loadFailed: boolean }
+    | { kind: "noAnswer" | "databaseDown" | "gone" | "unknown" }
+  ) & {
+    /** Found by checking for changes and not by a save: its notice does not take the focus. */
+    quiet?: boolean;
+  };
 
 /** Why the API did not save, and the fields it rejected. */
 export type Refusal = { problem: SaveProblem; fields: FieldProblem[] };

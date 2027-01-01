@@ -26,7 +26,7 @@ export function ProfileSection({ id }: { id: string }) {
   const { nameOf } = useNames("region", COUNTRIES);
   const profiles = useProfiles();
   const resumes = useResumes();
-  const { view, retry, replace, justSaved } = useProfile(id);
+  const { view, check, retry, replace, justSaved } = useProfile(id);
 
   // The form needs the profile and the CVs. A profile that does not exist needs nothing else.
   const state = view.kind === "notFound" ? view : waitFor(view, resumes.view);
@@ -72,6 +72,7 @@ export function ProfileSection({ id }: { id: string }) {
           saved={ready}
           resumes={resumes.view.items}
           justSaved={justSaved}
+          check={check}
           titleRef={titleRef}
           onStored={replace}
         />

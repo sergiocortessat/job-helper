@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import type { ErrorResponse } from "@/lib/api/generated/types.gen";
 import type { FieldProblem, Refusal, SaveProblem } from "@/lib/save-problem";
@@ -28,16 +28,32 @@ type Options<Values extends FieldValues, Item> = {
   /** Receives the fields that have an error, to open what holds them. */
   onRejected: (paths: string[]) => void;
   onLoaded: (item: Item) => void;
+  /** A later version of the item than the one in the form, found by checking for changes. */
+  newer?: Item;
+  /** The check found that the item no longer exists. */
+  gone?: boolean;
+  /** Something in the form is not saved. */
+  dirty: boolean;
+  /** Fills a form that has no changes with the later version. */
+  onNewer?: (item: Item) => void;
+  /** The item of a form that has no changes is gone. */
+  onGone?: () => void;
 };
 
-/** Saving a form, and loading the saved version again after a conflict. */
+/**
+ * Saving a form, loading the saved version again after a conflict, and what to do when a check
+ * finds that the saved item changed.
+ */
 export function useSaveForm<Values extends FieldValues, Item>(options: Options<Values, Item>) {
   const { form, check, send, sending, load, notFoundCode } = options;
   const { onSaved, onRejected, onLoaded } = options;
+  const { newer, gone, dirty, onNewer, onGone } = options;
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [loading, setLoading] = useState(false);
   // True once a save finds that the saved item is not the one in the form, until it is loaded.
   const [outdated, setOutdated] = useState(false);
+  // True after the form took a later version by itself, to tell a screen reader.
+  const [updated, setUpdated] = useState(false);
   // Stops a second press that arrives before the button is drawn as disabled.
   const running = useRef(false);
 
@@ -54,6 +70,7 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
     if (running.current) return;
     form.clearErrors();
     setProblem(null);
+    setUpdated(false);
 
     // A copy of what is sent, to choose the error texts by it.
     const values = structuredClone(form.getValues());
@@ -78,6 +95,7 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
     if (!load || running.current) return;
     running.current = true;
     setLoading(true);
+    setUpdated(false);
     try {
       const item = await load();
       setProblem(null);
@@ -92,15 +110,39 @@ export function useSaveForm<Values extends FieldValues, Item>(options: Options<V
     }
   }
 
+  // Nothing typed is ever replaced: a form with changes only gets a notice.
+  const compare = useEffectEvent((newer: Item | undefined, gone: boolean | undefined) => {
+    if (gone) {
+      if (!dirty) onGone?.();
+      else if (problem?.kind !== "gone") setProblem({ kind: "gone", quiet: true });
+    } else if (newer) {
+      if (!dirty) {
+        setProblem(null);
+        setOutdated(false);
+        setUpdated(true);
+        onNewer?.(newer);
+      } else if (!outdated) {
+        setOutdated(true);
+        setProblem({ kind: "changed", loadFailed: false, quiet: true });
+      }
+    }
+  });
+  // While a save or a load runs nothing changes, and they are compared again when it ends.
+  const busy = sending || loading;
+  useEffect(() => {
+    if (!busy) compare(newer, gone);
+  }, [busy, newer, gone]);
+
   return {
     save,
     loadSaved,
     problem,
     outdated,
+    updated,
     clearProblem: () => setProblem(null),
     /** A save has been sent and has no answer yet. */
     sending,
     /** Nothing in the form can be changed. */
-    saving: sending || loading,
+    saving: busy,
   };
 }
