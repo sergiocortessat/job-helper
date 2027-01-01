@@ -12,7 +12,7 @@ OWN_ORIGIN = "http://127.0.0.1:8000"
 
 def client(check_health=lambda: None) -> TestClient:
     app = create_app(
-        ApiServices(check_health=check_health, resumes=None, profiles=None),
+        ApiServices(check_health=check_health, resumes=None, profiles=None, offers=None),
         allowed_origins=[OWN_ORIGIN],
     )
 

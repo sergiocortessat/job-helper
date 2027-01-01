@@ -258,5 +258,6 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `PAGE_STRUCTURE` | LinkedIn pudo cambiar la página; comprueba que su interfaz está en inglés (ver el [README](../README.md#5-chrome-and-the-linkedin-session)). |
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
 | `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
+| `OFFER_NOT_FOUND` | The API has no saved offer with that id. List the offers of a profile again (`GET /search-profiles/{id}/offers`) and use an id from that list. |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

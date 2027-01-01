@@ -178,6 +178,20 @@ export type JobTitleBody = {
 };
 
 /**
+ * MarkOfferRequest
+ *
+ * The new status of an offer.
+ */
+export type MarkOfferRequest = {
+    /**
+     * Status
+     *
+     * `dismissed` is your "Not for me"; `rejected` means the company said no
+     */
+    status: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'dismissed';
+};
+
+/**
  * NewFiltersBody
  *
  * The filters of a new profile. Leave out the ones you do not need.
@@ -275,6 +289,223 @@ export type NewSearchAreasBody = {
      * Each one an ISO 3166-1 alpha-2 code in capitals, such as `ES`
      */
     countries?: Array<string>;
+};
+
+/**
+ * OfferCountsResponse
+ *
+ * How many listed offers are in each status.
+ */
+export type OfferCountsResponse = {
+    /**
+     * New
+     */
+    new: number;
+    /**
+     * Saved
+     */
+    saved: number;
+    /**
+     * Applied
+     */
+    applied: number;
+    /**
+     * Interview
+     */
+    interview: number;
+    /**
+     * Offer
+     */
+    offer: number;
+    /**
+     * Rejected
+     */
+    rejected: number;
+    /**
+     * Dismissed
+     */
+    dismissed: number;
+};
+
+/**
+ * OfferResponse
+ *
+ * A saved offer with everything that is kept about it.
+ */
+export type OfferResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Company
+     */
+    company: string | null;
+    /**
+     * Worldwide
+     */
+    worldwide: boolean;
+    /**
+     * Regions
+     */
+    regions: Array<string>;
+    /**
+     * Countries
+     */
+    countries: Array<string>;
+    /**
+     * Workplace
+     */
+    workplace: string | null;
+    /**
+     * Status
+     */
+    status: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'dismissed';
+    /**
+     * Posted On
+     */
+    posted_on: string | null;
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Status Changed At
+     */
+    status_changed_at: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Salary Min
+     */
+    salary_min: number | null;
+    /**
+     * Salary Max
+     */
+    salary_max: number | null;
+    /**
+     * Salary Currency
+     */
+    salary_currency: string | null;
+    /**
+     * Salary Period
+     */
+    salary_period: 'hourly' | 'weekly' | 'fortnightly' | 'monthly' | 'annual' | null;
+    /**
+     * Seniority
+     */
+    seniority: string | null;
+    /**
+     * Contract Type
+     */
+    contract_type: string | null;
+    /**
+     * Closes On
+     */
+    closes_on: string | null;
+    /**
+     * Sources
+     */
+    sources: Array<OfferSourceResponse>;
+};
+
+/**
+ * OfferSourceResponse
+ *
+ * One place the offer was found.
+ */
+export type OfferSourceResponse = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Page Url
+     */
+    page_url: string;
+    /**
+     * Apply Url
+     */
+    apply_url: string | null;
+};
+
+/**
+ * OfferSummaryResponse
+ *
+ * An offer in the list, with the notices of the search profile.
+ */
+export type OfferSummaryResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Company
+     */
+    company: string | null;
+    /**
+     * Worldwide
+     */
+    worldwide: boolean;
+    /**
+     * Regions
+     */
+    regions: Array<string>;
+    /**
+     * Countries
+     */
+    countries: Array<string>;
+    /**
+     * Workplace
+     */
+    workplace: string | null;
+    /**
+     * Status
+     */
+    status: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'dismissed';
+    /**
+     * Posted On
+     */
+    posted_on: string | null;
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Status Changed At
+     */
+    status_changed_at: string;
+    /**
+     * Notices
+     */
+    notices: Array<string>;
+};
+
+/**
+ * ProfileOffersResponse
+ *
+ * The offers of a search profile, newest saved first, and their counts.
+ */
+export type ProfileOffersResponse = {
+    counts: OfferCountsResponse;
+    /**
+     * Offers
+     */
+    offers: Array<OfferSummaryResponse>;
 };
 
 /**
@@ -1119,3 +1350,117 @@ export type ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses = {
 };
 
 export type ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse = ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses[keyof ReviseSearchProfileSearchProfilesProfileIdRevisePostResponses];
+
+export type ListProfileOffersSearchProfilesProfileIdOffersGetData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/search-profiles/{profile_id}/offers';
+};
+
+export type ListProfileOffersSearchProfilesProfileIdOffersGetErrors = {
+    /**
+     * `SEARCH_PROFILE_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type ListProfileOffersSearchProfilesProfileIdOffersGetError = ListProfileOffersSearchProfilesProfileIdOffersGetErrors[keyof ListProfileOffersSearchProfilesProfileIdOffersGetErrors];
+
+export type ListProfileOffersSearchProfilesProfileIdOffersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileOffersResponse;
+};
+
+export type ListProfileOffersSearchProfilesProfileIdOffersGetResponse = ListProfileOffersSearchProfilesProfileIdOffersGetResponses[keyof ListProfileOffersSearchProfilesProfileIdOffersGetResponses];
+
+export type LoadOfferOffersOfferIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Offer Id
+         */
+        offer_id: string;
+    };
+    query?: never;
+    url: '/offers/{offer_id}';
+};
+
+export type LoadOfferOffersOfferIdGetErrors = {
+    /**
+     * `OFFER_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type LoadOfferOffersOfferIdGetError = LoadOfferOffersOfferIdGetErrors[keyof LoadOfferOffersOfferIdGetErrors];
+
+export type LoadOfferOffersOfferIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OfferResponse;
+};
+
+export type LoadOfferOffersOfferIdGetResponse = LoadOfferOffersOfferIdGetResponses[keyof LoadOfferOffersOfferIdGetResponses];
+
+export type MarkOfferOffersOfferIdMarkPostData = {
+    body: MarkOfferRequest;
+    path: {
+        /**
+         * Offer Id
+         */
+        offer_id: string;
+    };
+    query?: never;
+    url: '/offers/{offer_id}/mark';
+};
+
+export type MarkOfferOffersOfferIdMarkPostErrors = {
+    /**
+     * `OFFER_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type MarkOfferOffersOfferIdMarkPostError = MarkOfferOffersOfferIdMarkPostErrors[keyof MarkOfferOffersOfferIdMarkPostErrors];
+
+export type MarkOfferOffersOfferIdMarkPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: OfferResponse;
+};
+
+export type MarkOfferOffersOfferIdMarkPostResponse = MarkOfferOffersOfferIdMarkPostResponses[keyof MarkOfferOffersOfferIdMarkPostResponses];

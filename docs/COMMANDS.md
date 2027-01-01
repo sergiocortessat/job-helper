@@ -63,7 +63,7 @@ $(brew --prefix postgresql@17)/bin/pg_dump --format=custom --file=job_helper.dum
 $(brew --prefix postgresql@17)/bin/pg_restore --dbname=job_helper job_helper.dump
 ```
 
-The backup holds the whole CV and the search profiles. Keep it out of the repository and delete it when it is no longer needed.
+The backup holds the whole database: the CV, the search profiles and the offers. Keep it out of the repository and delete it when it is no longer needed.
 
 The person runs these commands, because they use the real database. An agent that needs to try them uses a temporary database.
 

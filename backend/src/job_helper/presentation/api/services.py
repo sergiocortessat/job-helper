@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
+from job_helper.application.offers.offer_content import ProfileOffers, SavedOffer
 from job_helper.application.profiles.profile_content import (
     SavedSearchProfile,
     SearchProfileSummary,
@@ -42,12 +43,22 @@ class ProfileServices:
 
 
 @dataclass(frozen=True)
+class OfferServices:
+    """Use cases of the offers."""
+
+    list: Callable[..., ProfileOffers]
+    load: Callable[[UUID], SavedOffer]
+    mark: Callable[..., SavedOffer]
+
+
+@dataclass(frozen=True)
 class ApiServices:
     """One callable per use case."""
 
     check_health: Callable[[], None]
     resumes: ResumeServices
     profiles: ProfileServices
+    offers: OfferServices
 
 
 def _get_services(request: Request) -> ApiServices:

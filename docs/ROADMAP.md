@@ -17,7 +17,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
 | 1b. Web app for my data | Done |
-| 2. Search without AI | Pending |
+| 2. Search without AI | In progress |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
 | 5. CV and cover letter | Pending |
@@ -34,6 +34,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | Profiles | Several from the start, each with its own filters and CV. |
 | Sources | Search by job title across the whole market. No fixed list of companies. |
 | Location | Europe is the starting value. Countries can be chosen and filtered, and the search is never limited to one or two. |
+| Offer statuses | `new`, `saved`, `applied`, `interview`, `offer`, `rejected` and `dismissed`. An offer has one status for all profiles, and it can be changed to any other. `dismissed` is "Not for me", decided by the person (2027-01-01); `rejected` only means that the company said no. |
 | Models | Three tiers: light, standard and strong. Claude by default, Ollama as a secondary option in `.env`, and room for more providers. |
 | Spending | No money cap; the cost is shown. Each search has editable limits: 100 extractions and 50 scores. |
 | Database | Local Postgres 17. Neon when the app is hosted: create the Neon project with Postgres 17, because Neon uses 18 by default. 17 is also available on Supabase. No Docker for development. |
@@ -187,9 +188,9 @@ The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, imp
 | --- | --- |
 | `resumes` | The structured CV as JSON, based on `MasterCv`. |
 | `search_profiles` | Name, job titles, filters, location, "what I am looking for" and CV. |
-| `offers` | One row per offer: title, company, countries, text, extracted data and status (new, saved, applied, interview, offer, rejected). |
-| `offer_sources` | Source, external id and link. An offer can have several. |
-| `evaluations` | The result of an offer for one profile: filters, score, reasons, quotes and gaps. |
+| `offers` | One row per offer: title, company, places (worldwide, regions and countries), workplace, text, salary, level, contract type, publication and closing dates, the date it was saved, its [status](#decisions) and the date of that status. Delivery 3 adds the extracted data. |
+| `offer_sources` | Source, id there, link to its page and, if given, application link. An offer can have several. |
+| `evaluations` | The result of an offer for one profile: whether it passed the filters, the rule that left it out and the notices. Delivery 3 adds the score, reasons, quotes and gaps. |
 | `search_runs` | Step, counters, warnings and errors per source. |
 | `documents` | Generated CVs and cover letters. |
 | `model_calls` | Task, provider, model, tokens, estimated cost, duration and error. |
@@ -353,6 +354,17 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 7. **Delete a CV and a profile.** Done. Delete a whole saved CV or search profile, from the API and the web app.
    - **CV in use** (decided by the person, 2027-01-01): a CV that a profile uses is not deleted. The web app names the profiles that use it, so the person can choose another CV in them or delete them first.
    - **Memory:** deleting an item also drops its [copy in memory](ARCHITECTURE.md#saved-items-in-memory).
+
+### Tasks of delivery 2
+
+1. **Offers and their statuses.** The "Not for me" decision, the three tables, list, open and mark over the API, and a migration. Every status can be changed to any other, so interview, offer and rejected work from here. Done.
+2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Before building it, ask the person to allow a few small real requests, saying what is sent.
+3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters.
+4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration.
+5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px.
+   - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there.
+6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
+   - **Draw before building:** the text and place of the number of offers left out by their title, which suggests adding a synonym.
 
 ### Sessions
 
