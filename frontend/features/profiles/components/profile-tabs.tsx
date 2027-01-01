@@ -1,11 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { ComponentProps } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { TabNav } from "@/components/ui/tab-nav";
 import type { SearchProfileSummaryResponse } from "@/lib/api/generated/types.gen";
 import { Link } from "@/lib/i18n/navigation";
+import { askForItem } from "@/lib/saved-item";
+import { profileQuery } from "../hooks/use-profile";
 
 type Props = {
   profiles: SearchProfileSummaryResponse[];
@@ -18,10 +22,12 @@ type Props = {
 /** One tab for each profile, and the way to a new one, in the header. */
 export function ProfileTabs({ profiles, currentId, isNew }: Props) {
   const t = useTranslations("ProfilesPage");
-  const tabs = profiles.map(({ id, name }) => ({
+  const queryClient = useQueryClient();
+  const tabs: ComponentProps<typeof TabNav>["tabs"][number][] = profiles.map(({ id, name }) => ({
     href: `/profiles/${id}`,
     label: name,
     current: id === currentId,
+    onOpen: id === currentId ? undefined : () => askForItem(queryClient, profileQuery(id)),
   }));
   if (isNew) tabs.push({ href: "/profiles/new", label: t("newProfile"), current: true });
 

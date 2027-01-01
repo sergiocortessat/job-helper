@@ -17,7 +17,10 @@ type Props = {
   onLoadSaved: () => void;
 };
 
-/** Above the form after a failed save. It takes the focus, and links each field in error. */
+/**
+ * Above the form after a failed save, where it takes the focus and links each field in error, or
+ * after a check that found changes.
+ */
 export function ProfileNotice({ problem, isNew, onLoadSaved }: Props) {
   const t = useTranslations("ProfileNotice");
   const label = useFieldLabel();
@@ -54,7 +57,7 @@ export function ProfileNotice({ problem, isNew, onLoadSaved }: Props) {
   return (
     <ErrorNotice
       // Each failed save gives a new `problem`.
-      focusKey={problem}
+      focusKey={problem.quiet ? undefined : problem}
       heading={heading}
       text={text}
       links={paths.map((path) => ({ path, label: label(path) }))}

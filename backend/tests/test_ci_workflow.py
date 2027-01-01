@@ -34,7 +34,7 @@ def triggers(workflow: dict):
 
 
 def backend_job(workflow: dict) -> dict:
-    return workflow["jobs"]["checks"]
+    return workflow["jobs"]["backend"]
 
 
 def frontend_job(workflow: dict) -> dict:
@@ -100,7 +100,7 @@ def test_frontend_job_uses_only_the_e2e_database():
 def test_actions_pinned_and_no_secrets():
     workflow = load_workflow()
     jobs = workflow["jobs"]
-    assert set(jobs) == {"checks", "frontend"}
+    assert set(jobs) == {"backend", "frontend"}
     uses = [step["uses"] for job in jobs.values() for step in job["steps"] if "uses" in step]
     assert uses
     for action in uses:

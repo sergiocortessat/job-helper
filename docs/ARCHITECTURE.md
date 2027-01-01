@@ -252,12 +252,12 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | `app/globals.css` | The colour, text size and radius variables of [DESIGN.md](DESIGN.md#colours), light and dark. Colours are written only here. A colour that differs is one `light-dark()` pair, and `data-theme` on `<html>` picks the side |
 | `components/ui/` | The shared button, fields, dialog, folding part, file button, choice menu, lists, boxes of values, tickable choices and tabs, most built on Base UI, and any component that shadcn/ui adds |
 | `components/layout/` | The page frame, with its header and title, the main menu and the theme switch |
-| `components/shared/` | App components used by two or more features: the parts the CV and profile forms share, such as the foldable parts, lists of items, text field, save bar, error notice, dialogs and loading states |
+| `components/shared/` | App components used by two or more features: the parts the CV and profile forms share, such as the foldable parts, lists of items, text field, save bar, error notice, dialogs and loading states, the [check for changes](#saved-items-in-memory) and the notice with "Try again" |
 | `hooks/`, `providers/` | Shared hooks, such as saving a form, reading a saved item and the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
 | `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API and a 10-second limit; and `errors.ts`, which tells what went wrong in a call |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/theme.ts` | The theme choice: reads it, applies it and saves it, without React |
-| `lib/` (other files) | Logic without React that features and components share: reading a save error, the loading state of a request, handing a new item to its page, field ids, searching names, splitting typed values and class names |
+| `lib/` (other files) | Logic without React that features and components share: the [copy of a saved item](#saved-items-in-memory), reading a save error, the loading state of a request, handing a new item to its page, field ids, searching names, splitting typed values and class names |
 | `locales/` | The visible texts |
 | `tests/unit/`, `tests/e2e/` | Tests |
 
@@ -300,7 +300,7 @@ app  ->  features  ->  components, hooks, providers, lib
 
 | What | Where it lives |
 | --- | --- |
-| Data from the server | TanStack Query |
+| Data from the server | TanStack Query, [in memory](#saved-items-in-memory) |
 | Filters | The URL |
 | Theme | `localStorage` of the browser, and `data-theme` on `<html>` for Light or Dark, through `lib/theme.ts`. It is not sent to the API |
 | Global state | No global store until something needs it |
@@ -309,6 +309,29 @@ app  ->  features  ->  components, hooks, providers, lib
 The codes of countries, languages, regions and workplaces are constants in `features/profiles/constants/codes.ts`, and a test compares them with the backend's. The names of countries and languages come from `Intl.DisplayNames` in the language of the page. The server and the browser may know different names, so they are drawn only after the API answers, which happens in the browser.
 
 The server does not know the theme choice. So `app/[locale]/layout.tsx` puts a small script of `lib/theme.ts` in the `<head>`, which sets `data-theme` before the first paint and before the code of the app runs. Without it, a page with a stored choice would first show the colours of the system.
+
+### Saved items in memory
+
+Every profile, CV and list that was read stays in the memory of the browser tab until the tab is closed or reloaded (`gcTime: Infinity` in `providers/query-provider.tsx`). None of it is written to the storage of the browser. The one exception to keeping it: when the person leaves the page of an item that is gone, or that has only an error and no copy, that query is removed.
+
+A list is drawn from its copy and asked for again. A saved item also follows these rules, in `lib/saved-item.ts` and `hooks/use-saved-item.ts`:
+
+- **Version decides.** An answer with an older `version` than the copy never replaces it. After a save, the request still running is cancelled and the saved item becomes the copy, also if the person has left the page.
+- **Each visit asks again.** The form is filled from the copy at once, and the API is asked behind it. Nothing else asks: not the focus of the window, nor the network coming back. An item that was just created, or that a tap asked for in the last 10 seconds, is not asked for twice.
+- **A tap asks with the page.** A profile tab that is not the current one, a row of the CV list, and the move from `/profiles` to the first profile ask for the item at the same time as its page. With `Link`, this is `onNavigate`, which does not run for a click that opens another tab or for one that the leave guard cancelled.
+
+What the answer does to a form that was filled from a copy (`hooks/use-save-form.ts`, which waits for a running save or load to end):
+
+| Answer | Form without changes | Form with changes |
+| --- | --- | --- |
+| The same version | Nothing | Nothing |
+| A later version | It is filled with it, and the focus stays on the same field or button | What was typed stays, with the notice that the item changed somewhere else |
+| The item is gone | The page says that it does not exist | What was typed stays, with a notice. After "Discard changes", the page says that it does not exist |
+| The check fails | The form stays, with a notice and "Try again" | The same |
+
+When "Load the saved version" fails, only its own notice shows, not also the one of the check. What the person sees is in [DESIGN.md](DESIGN.md#checking-for-changes).
+
+**Pages.** `experimental.staleTimes` in `next.config.ts` keeps a visited page in the browser for 30 days, for dynamic and static pages. Without it, Next.js asks the web server for a dynamic page on each visit, and the copy cannot be drawn at once. The flag is experimental in Next.js. It is safe here because the pages hold no data of the person: the browser reads that from the API.
 
 ### Shared components
 
@@ -320,7 +343,7 @@ The App Router has no way to stop a navigation, so `hooks/use-leave-guard.ts` st
 
 | Way of leaving | What happens |
 | --- | --- |
-| A link of the web app | The click is cancelled and the web app's dialog opens |
+| A link of the web app | The click is cancelled and the web app's dialog opens. "Discard changes" clicks the same link again, so it does what it would have done |
 | Back or forward | The dialog opens, using `window.navigation` |
 | Reload, closing the tab, another site | The browser shows its own question (`beforeunload`) |
 

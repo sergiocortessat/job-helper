@@ -5,8 +5,8 @@ import { flushSync } from "react-dom";
 import { fieldId } from "@/lib/field-id";
 
 type Props = {
-  /** The notice takes the focus when it appears, and each time this changes. */
-  focusKey: object;
+  /** The notice takes the focus when it appears, and each time this changes. Without it, never. */
+  focusKey?: object;
   heading: string;
   text: string;
   /** The fields in error, each with the text of its link. */
@@ -17,7 +17,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Above a form after a failed save. */
+/** Above a form that cannot be saved as it is. */
 export function ErrorNotice({ focusKey, heading, text, links, onFollow, children }: Props) {
   const headingId = useId();
   const noticeRef = useRef<HTMLElement>(null);

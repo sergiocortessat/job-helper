@@ -7,17 +7,18 @@ import { useSaveForm } from "@/hooks/use-save-form";
 import { apiClient } from "@/lib/api/client";
 import {
   listResumesResumesGetQueryKey,
-  loadResumeResumesResumeIdGetOptions,
   reviseResumeResumesResumeIdRevisePostMutation,
   saveResumeResumesPostMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { ResumeResponse } from "@/lib/api/generated/types.gen";
+import { keepCopy, loadCopy } from "@/lib/saved-item";
 import { CONTACT_NAMES, type ContactName } from "../constants/contact-names";
 import type { ResumeFormValues } from "../types/resume-form";
 import { partOf } from "../utils/field-paths";
 import { formSchema } from "../utils/form-schema";
 import { saveProblem } from "../utils/save-problem";
 import { toRequest } from "../utils/to-request";
+import { resumeQuery } from "./use-resume";
 
 type Options = {
   form: UseFormReturn<ResumeFormValues>;
@@ -27,9 +28,14 @@ type Options = {
   /** Receives the parts that have an error, to open them. */
   onRejected: (parts: string[]) => void;
   onLoaded: (resume: ResumeResponse) => void;
+  /** What checking for changes found, and what to do about it in a form without changes. */
+  newer?: ResumeResponse;
+  gone?: boolean;
+  onNewer?: (resume: ResumeResponse) => void;
+  onGone?: () => void;
 };
 
-export function useSaveResume({ form, saved, onSaved, onRejected, onLoaded }: Options) {
+export function useSaveResume({ form, saved, onSaved, onRejected, onLoaded, ...latest }: Options) {
   const t = useTranslations("ResumeForm.contact.names");
   const queryClient = useQueryClient();
   // Also when the person has left the form by the time the answer arrives.
@@ -37,13 +43,18 @@ export function useSaveResume({ form, saved, onSaved, onRejected, onLoaded }: Op
     queryClient.invalidateQueries({
       queryKey: listResumesResumesGetQueryKey({ client: apiClient }),
     });
+  // The saved item replaces the copy in memory, also after the person has left.
+  const keep = async (resume: ResumeResponse) => {
+    await keepCopy(queryClient, resumeQuery(resume.id).queryKey, resume);
+    await refreshList();
+  };
   const create = useMutation({
     ...saveResumeResumesPostMutation({ client: apiClient }),
-    onSuccess: refreshList,
+    onSuccess: keep,
   });
   const revise = useMutation({
     ...reviseResumeResumesResumeIdRevisePostMutation({ client: apiClient }),
-    onSuccess: refreshList,
+    onSuccess: keep,
   });
 
   function check(values: ResumeFormValues) {
@@ -58,15 +69,9 @@ export function useSaveResume({ form, saved, onSaved, onRejected, onLoaded }: Op
     }));
   }
 
-  function loadResume(id: string) {
-    return queryClient.fetchQuery({
-      ...loadResumeResumesResumeIdGetOptions({ client: apiClient, path: { resume_id: id } }),
-      staleTime: 0,
-      gcTime: 0,
-    });
-  }
-
   return useSaveForm<ResumeFormValues, ResumeResponse>({
+    ...latest,
+    dirty: form.formState.isDirty,
     form,
     check,
     send: (values, { onSuccess, onRefused, onSettled }) => {
@@ -90,7 +95,7 @@ export function useSaveResume({ form, saved, onSaved, onRejected, onLoaded }: Op
       }
     },
     sending: create.isPending || revise.isPending,
-    load: saved && (() => loadResume(saved.id)),
+    load: saved && (() => loadCopy(queryClient, resumeQuery(saved.id), "RESUME_NOT_FOUND")),
     notFoundCode: "RESUME_NOT_FOUND",
     onSaved,
     onRejected: (paths) => onRejected(paths.map(partOf)),

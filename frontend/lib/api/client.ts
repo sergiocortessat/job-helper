@@ -1,6 +1,6 @@
 import { client } from "./generated/client.gen";
 
-const TIME_LIMIT_MS = 10_000;
+export const TIME_LIMIT_MS = 10_000;
 
 /** `fetch` with a time limit. The request still ends when TanStack Query cancels it. */
 function fetchWithTimeLimit(request: RequestInfo | URL) {

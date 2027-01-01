@@ -139,4 +139,4 @@ make client
 
 ## Integración continua
 
-`.github/workflows/ci.yml` runs on every push and every pull request, in a clean environment and with the pinned versions. It has two jobs, `checks` for the backend and `frontend` for the web app, with the same checks as the table above. Each one starts its own temporary Postgres 17.
+`.github/workflows/ci.yml` runs on every push and every pull request, in a clean environment and with the pinned versions. It has two jobs, `backend` and `frontend` (the web app), with the same checks as the table above. Each one starts its own temporary Postgres 17.
