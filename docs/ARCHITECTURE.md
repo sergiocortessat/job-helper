@@ -58,6 +58,8 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `application/offers/` | Use cases of the saved offers: list those of a search profile, load one and mark its status. `offer_content.py` has the shapes they return. |
 | `domain/offers/` | `Offer`, `OfferSource`, `Evaluation` and `FoundOffer` (an offer as a source gives it, not saved yet), and the codes of the statuses and salary periods. `title_match.py` has `title_matches`: whether a title has all the words of a job title or synonym. |
 | `domain/regions.py` | The countries of each region a search profile can choose. The file names its source and the differences. |
+| `domain/place_names.py` | The names of countries and regions in English and Spanish. |
+| `domain/search/` | The [rules without AI](ROADMAP.md#rules-without-ai). `evaluation.py` has `evaluate_offer` (one offer against one profile), `filters.py` the filters, `location.py` the location rule, `location_phrases.py` the reading of the text, `duplicates.py` the finding and joining of duplicates, and `verdict.py` the codes and the result. Nothing runs them yet. |
 | `application/offers/offer_batch.py` | `OfferBatch`: the offers of one answer of a source, the entries skipped, the unknown places and whether offers were left unread. |
 | `application/ports.py` | All the ports. `OfferFetcher` is the one of a job source: `fetch` receives the job titles and search areas and yields batches. |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
@@ -70,7 +72,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `infrastructure/sources/common.py` | What both sources share: the search terms, and batches with no offer or unknown place twice and no closed offer. |
 | `infrastructure/sources/http.py` | `SourceClient`: requests one at a time, their pace and limits, the second try and the wait. |
 | `infrastructure/sources/html_text.py` | Turns the HTML of a description into plain text. |
-| `infrastructure/sources/places.py` | Turns place names into region and country codes. |
+| `infrastructure/sources/places.py` | Turns place names into region and country codes, with the names of `domain/place_names.py`. |
 | `infrastructure/sources/offer_fields.py` | Reads the fields of an offer and leaves out what cannot be kept. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
 
@@ -163,6 +165,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 - Verbs of the search profiles: `save`, `revise`, `delete`, `list` and `load`, as for the CV.
 - Verbs of the saved offers (v2): `list`, `load` and `mark`.
 - Job sources (v2): `fetch` reads offers from a source, and `title_matches` compares a title with the job titles.
+- Rules of a search (v2): `evaluate` an offer against a profile, `check` one group of rules, and `join` the copies of an offer.
 
 ## Errores de dominio
 

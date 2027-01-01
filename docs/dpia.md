@@ -114,7 +114,7 @@ The API saves search profiles in the table `search_profiles` of the same local d
 | `resume_id` | The saved CV of the profile | Offers will be compared with it |
 | `work_country` | Country the person works from. Optional | Saying which remote offers to drop: those that clearly say they do not hire there. With no country, `search_areas` alone decides. It never affects hybrid or on-site offers |
 | `job_titles` | Job titles and their synonyms | Saying what to search |
-| `filters` | Excluded title words, description words, technologies, seniority, companies, sectors and contract types; accepted languages; workplace; maximum age of an offer | Saying what to drop |
+| `filters` | Excluded title words, description words, technologies, seniority, companies, sectors and contract types; accepted languages; workplace; maximum age of an offer | Saying what to drop. The sector is not checked yet |
 | `search_areas` | Worldwide, or regions and countries | Saying where to search |
 | `looking_for` | Free text: what the person is looking for. It holds whatever the person writes | Saying what to search and what to drop |
 | `id`, `version`, `created_at`, `updated_at` | Identifier, version, and creation and edit dates | Telling profiles apart and not losing an edit |

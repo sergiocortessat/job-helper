@@ -29,11 +29,11 @@ HIMALAYAS_NAMES = [
 
 
 def test_every_assigned_code_has_a_name() -> None:
-    assert set(places._COUNTRY_NAMES) == set(COUNTRY_CODES)
+    assert set(places.COUNTRY_NAMES) == set(COUNTRY_CODES)
 
 
 def test_no_name_belongs_to_two_codes() -> None:
-    names = [name for names in places._COUNTRY_NAMES.values() for name in names]
+    names = [name for names in places.COUNTRY_NAMES.values() for name in names]
     keys = [places._key(name) for name in names]
     assert len(keys) == len(set(keys))
 
