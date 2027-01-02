@@ -145,18 +145,21 @@ The same local database has the tables `offers`, `offer_sources` and `evaluation
 | `offers`: `salary_min`, `salary_max`, `salary_currency`, `salary_period`, `seniority`, `contract_type` | Conditions of the job | Showing what is offered |
 | `offers`: `posted_on`, `closes_on`, `added_at` | Publication, closing and saved dates | Knowing how old an offer is, and ordering the list |
 | `offers`: `status`, `status_changed_at` | What the person decided or what happened, and when | Following each application |
-| `offer_sources` | Source name, id there, link to the page and application link | Going back to the offer and not saving it twice |
+| `offer_sources` | Source name, id there, link to the page, application link and, per link, places, text and closing date | Going back to the offer, not saving it twice, and choosing and judging the copy for each profile |
 | `evaluations` | For one profile: whether the offer passed its filters, the rule that left it out and the notices | Listing the offers of each profile |
-| `search_runs` | Profile and its version, status, start and end times, counters and, per source, its state, failure reason, numbers of countries, unknown places and skipped entries, and whether offers were left unread | Showing progress and result, and not asking the sources again too soon |
+| `search_runs` | Profile and its version, status, start and end times, counters and, per source, its state, failure reason, numbers of countries, codes of the finished countries and steps, times (start of the reading, end and wait), numbers of unknown places and skipped entries, and whether offers were left unread | Showing progress and result, going on with a search, and not asking the sources again too soon |
 
 Contact details are not stored as fields of their own (DP-01; GDPR 5). `search_runs` holds no title, search term, company or other text of an offer or profile (DP-01, DP-09; GDPR 5, 25).
 
+- **Grouping:** the saved texts of offers of one company are compared in memory to show them as one row, and to save a new ad as `dismissed` when the person had dismissed the others. The comparison stores and sends nothing new.
+- **Links:** the API returns the text of one link only (the first for the profile asked for, or the one first saved). The details of a link are deleted with its offer.
+
 - **Third parties:** the text of an offer can name people such as recruiters. The application gives them no notice; the person responsible declared the use personal (DP-06; GDPR 14).
-- **Defaults:** a new offer starts as `new`, and a detail the source did not give starts empty (DP-09; GDPR 25).
+- **Defaults:** a new offer starts as `new`, or as `dismissed` if it is another ad of a job the person had dismissed, and a detail the source did not give starts empty (DP-09; GDPR 25).
 - **Access:** the same as for the CV.
 - **Recipients:** offers are stored only in the local database and are sent to nobody.
 - **Logs and errors:** error messages, error details and the logs of the code repeat no value of an offer. Postgres can write a rejected row in its own log ([security.md](security.md)). Tests use fictional offers (DP-11; GDPR 32, LOPDGDD 5).
-- **Rights:** the person reads and exports an offer with `GET /offers/{id}`, which returns it as JSON (GDPR 15 and 20), changes its status with `POST /offers/{id}/mark`, reads a search with `GET /searches/{id}`, and deletes a search profile and with it its evaluations and searches. There is no function to delete or correct one offer, or to restrict or object (DP-07; GDPR 16, 17, 18 and 21).
+- **Rights:** the person reads and exports an offer with `GET /offers/{id}`, which returns it as JSON (GDPR 15 and 20), changes its status with `POST /offers/{id}/mark`, reads a search with `GET /searches/{id}`, and deletes a search profile and with it its evaluations and searches. There is no function to delete or correct one offer, or to restrict or object (DP-07; GDPR 16, 17, 18 and 21). No route returns the text of every link of an offer.
 - **Blocking:** the evaluations of a deleted profile are not blocked first, because the use is personal (DP-13; LOPDGDD 32).
 - **Retention:** one year, as for all data; see the gap below (DP-01; GDPR 5).
 - **Accesses:** they are not recorded (DP-12; GDPR 33).
@@ -173,7 +176,7 @@ A search that the person starts from the API reads offers from Himalayas and Job
 | Jobicy | Job titles and synonyms, country and region names, page size and its own page cursor | Finding offers |
 
 - **Not sent:** the CV, names, the profile name, the work country and "what I am looking for" (DP-01, DP-10; GDPR 5, 28). Each service also sees the address of the machine, as in any web request. Requests use HTTPS.
-- **Kept from an answer:** title, company, places, plain text, salary, level, contract, posting and closing dates, source, id there, page link and application link. No contact detail is taken out of the text as separate data (DP-09; GDPR 25). The text can name third parties, as in [Offers in the database](#offers-in-the-database-v2).
+- **Kept from an answer:** title, company, places, plain text, salary, level, contract, posting and closing dates, source, id there, page link and application link. Places, text and closing date are also kept for each link. No contact detail is taken out of the text as separate data (DP-09; GDPR 25). The text can name third parties, as in [Offers in the database](#offers-in-the-database-v2).
 - **Logs and errors:** they repeat no title, search term or offer (DP-11; GDPR 32, LOPDGDD 5).
 - **Combining sources:** a search puts together and saves offers from two sources, so this has to be weighed when the assessment is decided (DP-14; GDPR 35). The DPIA is still pending.
 

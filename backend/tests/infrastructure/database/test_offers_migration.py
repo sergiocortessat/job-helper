@@ -6,7 +6,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from offer_data import add_cv, add_profile
-from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy import Connection, inspect, text
 
 from job_helper.infrastructure.database.base import Base
 
@@ -15,13 +15,14 @@ TABLES = ("offers", "offer_sources", "evaluations")
 
 
 @pytest.fixture
-def migrations(engine: Engine, alembic_config: Config, empty_database) -> Iterator[Connection]:
+def migrations(
+    empty_database, alembic_connection: Connection, alembic_config: Config
+) -> Iterator[Connection]:
     """The test database at the revision before the offers migration, with no rows.
 
     Whatever the test does, the database is left at the head revision.
     """
-    connection = engine.connect()
-    alembic_config.attributes["connection"] = connection
+    connection = alembic_connection
     try:
         command.downgrade(alembic_config, BEFORE)
         connection.commit()
@@ -30,8 +31,6 @@ def migrations(engine: Engine, alembic_config: Config, empty_database) -> Iterat
         connection.rollback()
         command.upgrade(alembic_config, "head")
         connection.commit()
-        del alembic_config.attributes["connection"]
-        connection.close()
 
 
 def saved_data(connection: Connection) -> tuple[list, list]:

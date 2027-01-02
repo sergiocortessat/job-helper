@@ -8,6 +8,8 @@ import json
 import logging
 import re
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Literal
 
 import httpx
@@ -18,6 +20,8 @@ _TIMEOUT_SECONDS = 20.0
 _SECONDS_BETWEEN_REQUESTS = 1.0
 _SECONDS_BEFORE_SECOND_TRY = 5
 _MAX_RETRY_AFTER_SECONDS = 60
+# A longer wait asked by a source is kept as this one.
+_MAX_SAVED_WAIT = timedelta(hours=24)
 _MAX_ANSWER_BYTES = 5 * 1024 * 1024
 
 # At INFO, `httpx` logs the whole address of each request.
@@ -38,11 +42,13 @@ class SourceClient:
         client: httpx.Client,
         clock: Callable[[], float],
         sleep: Callable[[float], None],
+        now: Callable[[], datetime],
     ) -> None:
         self._source = source
         self._client = client
         self._clock = clock
         self._sleep = sleep
+        self._now = now
         self._last_start: float | None = None
         self._has_waited_for_limit = False
 
@@ -124,11 +130,38 @@ class SourceClient:
             or not is_seconds
             or int(retry_after) > _MAX_RETRY_AFTER_SECONDS
         ):
-            raise self._failure("rate_limited")
+            raise self._failure("rate_limited", _read_retry_at(retry_after, self._now()))
         self._has_waited_for_limit = True
         self._sleep(int(retry_after))
 
     def _failure(
-        self, reason: Literal["no_answer", "rate_limited", "bad_answer"]
+        self,
+        reason: Literal["no_answer", "rate_limited", "bad_answer"],
+        retry_at: datetime | None = None,
     ) -> OfferSourceUnavailableError:
-        return OfferSourceUnavailableError(self._source, reason)
+        return OfferSourceUnavailableError(self._source, reason, retry_at)
+
+
+def _read_retry_at(retry_after: str | None, now: datetime) -> datetime | None:
+    """The time a `Retry-After` header gives, as seconds or as an HTTP date.
+
+    At most a day ahead. `None` for a header that is missing, past, zero or unreadable:
+    no time is guessed.
+    """
+    if retry_after is None:
+        return None
+    latest = now + _MAX_SAVED_WAIT
+    try:
+        if re.fullmatch(r"[0-9]+", retry_after):
+            seconds = min(int(retry_after), _MAX_SAVED_WAIT.total_seconds())
+            retry_at = now + timedelta(seconds=seconds)
+        else:
+            retry_at = parsedate_to_datetime(retry_after)
+            # A date without a time zone is read as UTC, as HTTP dates are.
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=UTC)
+        if retry_at <= now:
+            return None
+        return min(retry_at, latest).astimezone(UTC).replace(microsecond=0)
+    except (ValueError, OverflowError):
+        return None

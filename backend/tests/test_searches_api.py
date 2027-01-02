@@ -1,9 +1,11 @@
 """The search routes with the real database and fake job sources. The offers are fictional."""
 
+import dataclasses
 import logging
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -13,10 +15,14 @@ from offer_data import NOW, add_profile, count_rows
 from job_helper import bootstrap, main
 from job_helper.application.offers.offer_batch import OfferBatch
 from job_helper.domain.offers.offer import FoundOffer, OfferSource
+from job_helper.domain.profiles.search_profile import SearchAreas
+from job_helper.domain.search.country_order import country_order
 from job_helper.domain.search.run import SearchCounts, SearchRun, SourceProgress
+from job_helper.infrastructure.database.search_profiles import PostgresSearchProfileStore
 from job_helper.infrastructure.database.search_runs import PostgresSearchRunStore
 from job_helper.infrastructure.search_thread import SearchThread
 from job_helper.presentation.api.app import create_app
+from job_helper.shared.errors import OfferSourceUnavailableError
 
 FOREIGN_ORIGIN = "https://elsewhere.example.test"
 UNREACHABLE_DATABASE = "postgresql://127.0.0.1:1/job_helper_test"
@@ -42,7 +48,9 @@ class _Source:
         self.reached = threading.Event()
         self.proceed = threading.Event()
 
-    def fetch(self, job_titles: object, areas: object) -> Iterator[OfferBatch]:
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
         external_id = uuid4().hex
         source = OfferSource(
             source="jobicy",
@@ -255,7 +263,9 @@ class _ClosingRunner(SearchThread):
 class _Broken:
     """A source whose unexpected failure repeats the title of an offer."""
 
-    def fetch(self, job_titles: object, areas: object) -> Iterator[OfferBatch]:
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
         raise RuntimeError(f"unexpected failure for {SECRET_TITLE}")
 
 
@@ -353,3 +363,266 @@ def test_an_unexpected_error_ends_the_search_as_failed_and_shows_no_text_of_it(
     assert SECRET_TITLE not in read.text
     assert SECRET_TITLE not in caplog.text
     assert "RuntimeError" in caplog.text
+
+
+# The limit, the wait and the continuation (RF-10 to RF-14, scenarios 6 and 7). Fictional data,
+# a fake clock and fake sources: no real HTTP and no real waiting.
+
+START = datetime(2027, 1, 2, 9, 0, tzinfo=UTC)
+EUROPE = SearchAreas(worldwide=False, regions=("europe",), countries=())
+EUROPE_COUNTRIES = 52
+
+
+class _Clock:
+    """The time the API uses. The test moves it."""
+
+    def __init__(self, at: datetime) -> None:
+        self.at = at
+
+    def now(self) -> datetime:
+        return self.at
+
+    def move(self, **delta: int) -> None:
+        self.at += timedelta(**delta)
+
+
+def _country_offer(code: str) -> FoundOffer:
+    source = OfferSource(
+        source="himalayas",
+        external_id=f"fictional-{code}",
+        page_url=f"https://jobs.example.test/{code}",
+        apply_url=None,
+    )
+    return FoundOffer(
+        title="Backend developer",
+        company=f"Company {code}",
+        worldwide=False,
+        regions=("europe",),
+        countries=(),
+        workplace="remote",
+        description=None,
+        salary_min=None,
+        salary_max=None,
+        salary_currency=None,
+        salary_period=None,
+        seniority=None,
+        contract_type=None,
+        posted_on=None,
+        closes_on=None,
+        source=source,
+    )
+
+
+class _Himalayas:
+    """A fictional source read country by country. It gives one offer per country and records
+    the countries it yields. With `stop_after`, one call stops after that many countries with a
+    limit, and `retry_after` seconds later is the time it gives (None: no time)."""
+
+    def __init__(self, clock: _Clock) -> None:
+        self.clock = clock
+        self.stop_after: int | None = None
+        self.retry_after: int | None = None
+        self.calls = 0
+        self.yielded: list[str] = []
+
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
+        self.calls += 1
+        countries = country_order(areas)
+        asked = [country for country in countries if country not in done_steps]
+        done = len(countries) - len(asked)
+        read_now = 0
+        for code in asked:
+            if self.stop_after is not None and read_now == self.stop_after:
+                retry_at = None
+                if self.retry_after is not None:
+                    retry_at = self.clock.now() + timedelta(seconds=self.retry_after)
+                raise OfferSourceUnavailableError("himalayas", "rate_limited", retry_at)
+            done += 1
+            read_now += 1
+            self.yielded.append(code)
+            yield OfferBatch(
+                offers=(_country_offer(code),),
+                unknown_places=("Atlantis",),
+                countries_done=done,
+                countries_total=len(countries),
+                finished_step=code,
+            )
+
+
+class _Jobicy:
+    """A fictional source with no steps and no offers. It counts its calls."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
+        self.calls += 1
+        return iter(())
+
+
+@pytest.fixture
+def timed(empty_database, database_url, api_engines, monkeypatch, runner):
+    """An API whose time is a fake clock, with a fake Himalayas and a fake Jobicy."""
+    clock = _Clock(START)
+    monkeypatch.setattr(bootstrap, "_now", clock.now)
+    himalayas, jobicy = _Himalayas(clock), _Jobicy()
+    app = _app(database_url, {"jobicy": jobicy, "himalayas": himalayas}, runner)
+    client = TestClient(app, base_url=main.OWN_ORIGINS[0])
+    return SimpleNamespace(
+        clock=clock,
+        himalayas=himalayas,
+        jobicy=jobicy,
+        client=client,
+        runner=runner,
+        profile=add_profile(empty_database),
+        database=empty_database,
+    )
+
+
+def _search(timed, profile_id: UUID | str):
+    """Start a search; when it is accepted, wait for it to end, then read it."""
+    started = timed.client.post(f"/search-profiles/{profile_id}/searches")
+    if started.status_code == 202:
+        timed.runner.wait_until_idle()
+        return started, timed.client.get(f"/searches/{started.json()['id']}").json()
+    return started, None
+
+
+def _source(read: dict, name: str) -> dict:
+    return next(source for source in read["sources"] if source["source"] == name)
+
+
+def test_a_limit_at_19_of_52_says_incomplete_and_keeps_no_time(timed) -> None:
+    timed.himalayas.stop_after = 19
+
+    started, read = _search(timed, timed.profile.id)
+
+    assert started.status_code == 202, started.text
+    assert read["status"] == "completed"
+    assert read["incomplete"] is True
+    himalayas = _source(read, "himalayas")
+    assert (
+        himalayas["state"],
+        himalayas["countries_done"],
+        himalayas["countries_total"],
+        himalayas["countries_missing"],
+        himalayas["complete"],
+        himalayas["retry_at"],
+    ) == ("failed", 19, EUROPE_COUNTRIES, 33, False, None)
+    assert {"source": "himalayas", "code": "rate_limited", "count": None} in read["warnings"]
+    assert _source(read, "jobicy")["complete"] is True
+
+
+def test_a_limit_with_a_wait_keeps_the_time_and_refuses_a_search_before_it(timed) -> None:
+    timed.himalayas.stop_after = 19
+    timed.himalayas.retry_after = 300
+    _, read = _search(timed, timed.profile.id)
+
+    retry_at = START + timedelta(seconds=300)
+    assert read["incomplete"] is True
+    assert datetime.fromisoformat(_source(read, "himalayas")["retry_at"]) == retry_at
+
+    timed.clock.move(seconds=60)
+    refused = timed.client.post(f"/search-profiles/{timed.profile.id}/searches")
+
+    assert refused.status_code == 409, refused.text
+    assert _error_code(refused) == "SEARCH_TOO_SOON"
+    available = datetime.fromisoformat(refused.json()["error"]["details"][0]["message"])
+    assert available == retry_at
+    assert timed.himalayas.calls == 1
+    assert timed.jobicy.calls == 1
+
+
+def test_after_the_wait_the_search_asks_only_the_missing_countries_up_to_52(timed) -> None:
+    timed.himalayas.stop_after = 19
+    timed.himalayas.retry_after = 300
+    _, first = _search(timed, timed.profile.id)
+    assert _source(first, "himalayas")["countries_missing"] == 33
+    assert first["counts"]["new"] == 19
+
+    timed.clock.move(seconds=300)
+    timed.himalayas.stop_after = None
+    started, second = _search(timed, timed.profile.id)
+
+    assert started.status_code == 202, started.text
+    first_part, second_part = timed.himalayas.yielded[:19], timed.himalayas.yielded[19:]
+    assert len(second_part) == 33
+    assert not set(first_part) & set(second_part)
+    assert len(set(first_part + second_part)) == EUROPE_COUNTRIES
+    himalayas = _source(second, "himalayas")
+    assert (himalayas["state"], himalayas["countries_done"], himalayas["countries_missing"]) == (
+        "done",
+        EUROPE_COUNTRIES,
+        0,
+    )
+    assert himalayas["complete"] is True
+    assert second["incomplete"] is False
+    # RF-11: the offers and the warnings of this search count only what it read.
+    assert second["counts"]["new"] == 33
+    assert second["counts"]["read"] == 33
+    unknown = {w["code"]: w["count"] for w in second["warnings"] if w["source"] == "himalayas"}
+    assert unknown["unknown_places"] == 33
+
+
+def test_a_search_in_the_wait_asks_only_the_source_that_is_free(timed) -> None:
+    timed.himalayas.stop_after = 19
+    timed.himalayas.retry_after = 7200
+    _search(timed, timed.profile.id)
+
+    timed.clock.move(hours=1)
+    started, read = _search(timed, timed.profile.id)
+
+    assert started.status_code == 202, started.text
+    assert timed.jobicy.calls == 2
+    assert timed.himalayas.calls == 1
+    himalayas = _source(read, "himalayas")
+    assert (himalayas["state"], himalayas["countries_done"]) == ("failed", 19)
+    assert datetime.fromisoformat(himalayas["retry_at"]) == START + timedelta(seconds=7200)
+
+
+def test_another_profile_in_the_wait_does_not_ask_himalayas(timed) -> None:
+    timed.himalayas.stop_after = 19
+    timed.himalayas.retry_after = 300
+    _search(timed, timed.profile.id)
+
+    timed.clock.move(seconds=60)
+    other = add_profile(timed.database, name="Other")
+    started, read = _search(timed, other.id)
+
+    assert started.status_code == 202, started.text
+    assert timed.himalayas.calls == 1
+    assert timed.jobicy.calls == 2
+    himalayas = _source(read, "himalayas")
+    assert himalayas["state"] == "failed"
+    assert datetime.fromisoformat(himalayas["retry_at"]) == START + timedelta(seconds=300)
+
+
+def test_an_edited_profile_waits_too_and_after_the_wait_starts_from_the_first_country(
+    timed,
+) -> None:
+    timed.himalayas.stop_after = 19
+    timed.himalayas.retry_after = 300
+    _search(timed, timed.profile.id)
+
+    edited = dataclasses.replace(timed.profile, version=2, updated_at=START)
+    assert PostgresSearchProfileStore(timed.database).replace(edited, expected_version=1)
+
+    timed.clock.move(seconds=60)
+    started, read = _search(timed, timed.profile.id)
+    assert started.status_code == 202, started.text
+    assert read["profile_version"] == 2
+    assert timed.himalayas.calls == 1
+    assert _source(read, "himalayas")["state"] == "failed"
+
+    timed.clock.move(seconds=240)
+    timed.himalayas.stop_after = None
+    started, read = _search(timed, timed.profile.id)
+
+    assert started.status_code == 202, started.text
+    assert timed.himalayas.calls == 2
+    assert len(timed.himalayas.yielded) == 19 + EUROPE_COUNTRIES
+    assert _source(read, "himalayas")["countries_done"] == EUROPE_COUNTRIES

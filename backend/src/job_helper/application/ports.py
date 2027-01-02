@@ -16,6 +16,7 @@ from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
+from job_helper.domain.offers.grouping import SavedAd
 from job_helper.domain.offers.offer import Evaluation, Offer, OfferStatus
 from job_helper.domain.profiles.search_profile import JobTitle, SearchAreas, SearchProfile
 from job_helper.domain.resumes.resume import Resume
@@ -154,8 +155,17 @@ class JobSource(Protocol):
 class OfferFetcher(Protocol):
     """A job source that is read over its public API."""
 
-    def fetch(self, job_titles: tuple[JobTitle, ...], areas: SearchAreas) -> Iterator[OfferBatch]:
-        """Yield one batch per answer read. Raise `OfferSourceUnavailableError` on failure."""
+    def fetch(
+        self,
+        job_titles: tuple[JobTitle, ...],
+        areas: SearchAreas,
+        done_steps: tuple[str, ...] = (),
+    ) -> Iterator[OfferBatch]:
+        """Yield one batch per answer read. Raise `OfferSourceUnavailableError` on failure.
+
+        A source that is read in steps does not ask for the ones in `done_steps`, and says
+        with a batch each time it finishes one.
+        """
         ...
 
 
@@ -364,15 +374,22 @@ class OfferBatchWriter(Protocol):
         ...
 
     def save_joined(self, offer: Offer) -> None:
-        """Write the details of a saved offer and add its new sources.
+        """Write the details of a saved offer and of its sources, and add its new ones.
 
-        The status, its date and the date it was added are never written. A source that
-        belongs to another offer stays there.
+        The status, its date and the date it was added are never written, and neither are
+        the URLs of a saved source. A source that belongs to another offer stays as it is.
         """
         ...
 
     def load_new_offers(self, profile_id: UUID) -> list[Offer]:
         """Return the new offers that have an evaluation of the profile."""
+        ...
+
+    def load_company_ads(self, company: str, profile_id: UUID) -> list[SavedAd]:
+        """Return the saved offers of a company, each with what the profile says of it.
+
+        `company` is written as `duplicate_key` writes it.
+        """
         ...
 
 
@@ -399,6 +416,21 @@ class OfferStore(Protocol):
         """Set the status, dated `at` only if it changes. Say if there is such an offer."""
         ...
 
+    def load_texts(self, offer_ids: Sequence[UUID]) -> dict[UUID, str | None]:
+        """The text of each of these offers."""
+        ...
+
+    def mark_many(
+        self,
+        offer_ids: Sequence[UUID],
+        status: OfferStatus,
+        *,
+        from_status: OfferStatus,
+        at: datetime,
+    ) -> list[UUID]:
+        """Change to `status` the offers that are in `from_status`, and return their ids."""
+        ...
+
 
 class SearchRunStore(Protocol):
     """Saved searches. Each call is one transaction."""
@@ -417,6 +449,13 @@ class SearchRunStore(Protocol):
 
     def load_last(self, profile_id: UUID) -> SearchRun | None:
         """Return the search of the profile that started last, or `None`."""
+        ...
+
+    def load_retry_times(self, now: datetime) -> dict[str, datetime]:
+        """For each source that has to wait, the latest time it asked for, after `now`.
+
+        It looks at the searches of every profile.
+        """
         ...
 
     def save_progress(self, run: SearchRun) -> bool:

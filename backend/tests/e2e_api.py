@@ -31,7 +31,9 @@ ALEMBIC_FILE = Path(__file__).resolve().parent.parent / "alembic.ini"
 class _EmptySource:
     """A job source that gives nothing, in place of each real one."""
 
-    def fetch(self, job_titles: object, areas: object) -> Iterator[OfferBatch]:
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
         return iter(())
 
 

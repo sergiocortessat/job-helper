@@ -1,7 +1,7 @@
 """Table of the searches and its repository."""
 
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +32,10 @@ from job_helper.shared.errors import (
 _ONE_RUNNING = "uq_search_runs_one_running"
 _PROFILE_KEY = "fk_search_runs_profile_id_search_profiles"
 _STATUSES = ", ".join(f"'{status}'" for status in RUN_STATUSES)
+# The fields of a source's progress that are times, kept as ISO text inside the JSON.
+_PROGRESS_TIMES = ("since", "done_at", "retry_at")
+# A source asks to wait at most a day, and a search takes far less than another one.
+_SEARCHES_THAT_CAN_STILL_WAIT = timedelta(hours=48)
 
 
 class SearchRunRow(Base):
@@ -109,6 +113,20 @@ class PostgresSearchRunStore:
             row = session.scalar(statement)
             return _to_run(row) if row is not None else None
 
+    def load_retry_times(self, now: datetime) -> dict[str, datetime]:
+        statement = select(SearchRunRow.sources).where(
+            SearchRunRow.started_at >= now - _SEARCHES_THAT_CAN_STILL_WAIT
+        )
+        latest: dict[str, datetime] = {}
+        with transaction(self._engine) as session:
+            for sources in session.scalars(statement):
+                for progress in map(_to_source_progress, sources):
+                    retry_at = progress.retry_at
+                    if retry_at is None or retry_at <= now:
+                        continue
+                    latest[progress.source] = max(retry_at, latest.get(progress.source, retry_at))
+        return latest
+
     def save_progress(self, run: SearchRun) -> bool:
         statement = (
             update(SearchRunRow)
@@ -134,12 +152,30 @@ def _progress(run: SearchRun) -> dict[str, Any]:
     return {
         "status": run.status,
         "finished_at": run.finished_at,
-        "sources": [asdict(progress) for progress in run.sources],
+        "sources": [_to_json(progress) for progress in run.sources],
         "new_count": run.counts.new,
         "already_listed_count": run.counts.already_listed,
         "excluded_by_title_count": run.counts.excluded_by_title,
         "excluded_by_rules_count": run.counts.excluded_by_rules,
     }
+
+
+def _to_json(progress: SourceProgress) -> dict[str, Any]:
+    data = asdict(progress)
+    for name in _PROGRESS_TIMES:
+        if data[name] is not None:
+            data[name] = data[name].isoformat()
+    return data
+
+
+def _to_source_progress(data: dict[str, Any]) -> SourceProgress:
+    """A row saved before a field existed gets the default of that field."""
+    values = dict(data)
+    values["done_steps"] = tuple(values.get("done_steps", ()))
+    for name in _PROGRESS_TIMES:
+        if values.get(name) is not None:
+            values[name] = datetime.fromisoformat(values[name])
+    return SourceProgress(**values)
 
 
 def _to_run(row: SearchRunRow) -> SearchRun:
@@ -151,7 +187,7 @@ def _to_run(row: SearchRunRow) -> SearchRun:
         # Postgres answers in the time zone of the connection.
         started_at=row.started_at.astimezone(UTC),
         finished_at=row.finished_at.astimezone(UTC) if row.finished_at is not None else None,
-        sources=tuple(SourceProgress(**progress) for progress in row.sources),
+        sources=tuple(_to_source_progress(progress) for progress in row.sources),
         counts=SearchCounts(
             new=row.new_count,
             already_listed=row.already_listed_count,

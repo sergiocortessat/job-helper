@@ -56,21 +56,26 @@ def _read_sources(
     new_id: Callable[[], UUID],
     now: Callable[[], datetime],
 ) -> bool:
-    """Read each source, saving the progress as it goes. Say if it was asked to stop.
+    """Read each pending source, saving the progress as it goes. Say if it was asked to stop.
 
     It also ends when the profile was deleted, and then there is nothing left to save.
     """
     tally = Tally()
     for index, asked in enumerate(run.sources):
+        # The others are not asked this time.
+        if asked.state != "pending":
+            continue
         if should_stop():
             return True
-        run = _with_source(run, index, replace(asked, state="running"))
+        since = asked.since or _this_second(now)
+        run = _with_source(run, index, replace(asked, state="running", since=since))
         if not runs.save_progress(run):
             return False
         try:
             # The next request is sent only when the next batch is asked for.
             fetcher = fetchers[asked.source]
-            for batch in fetcher.fetch(profile.job_titles, profile.search_areas):
+            batches = fetcher.fetch(profile.job_titles, profile.search_areas, asked.done_steps)
+            for batch in batches:
                 if not save_found_offers(
                     offers, profile, batch.offers, tally=tally, new_id=new_id, now=now
                 ):
@@ -82,10 +87,14 @@ def _read_sources(
                 if should_stop():
                     return True
         except OfferSourceUnavailableError as error:
-            progress = replace(run.sources[index], state="failed", failure=error.reason)
+            progress = replace(
+                run.sources[index], state="failed", failure=error.reason, retry_at=error.retry_at
+            )
         else:
             total = run.sources[index].countries_total
-            progress = replace(run.sources[index], state="done", countries_done=total)
+            progress = replace(
+                run.sources[index], state="done", countries_done=total, done_at=_this_second(now)
+            )
         run = _with_source(run, index, progress)
         if not runs.save_progress(run):
             return False
@@ -93,6 +102,10 @@ def _read_sources(
 
 
 def _add_batch(progress: SourceProgress, batch: OfferBatch) -> SourceProgress:
+    """The progress after the offers of the batch are saved."""
+    done_steps = progress.done_steps
+    if batch.finished_step is not None:
+        done_steps = (*done_steps, batch.finished_step)
     return replace(
         progress,
         countries_done=batch.countries_done,
@@ -100,7 +113,12 @@ def _add_batch(progress: SourceProgress, batch: OfferBatch) -> SourceProgress:
         more_left=progress.more_left or batch.more_left,
         unknown_places=progress.unknown_places + len(batch.unknown_places),
         skipped=progress.skipped + batch.skipped,
+        done_steps=done_steps,
     )
+
+
+def _this_second(now: Callable[[], datetime]) -> datetime:
+    return now().replace(microsecond=0)
 
 
 def _with_source(run: SearchRun, index: int, progress: SourceProgress) -> SearchRun:

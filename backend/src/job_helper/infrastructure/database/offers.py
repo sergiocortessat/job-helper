@@ -15,6 +15,7 @@ from sqlalchemy import (
     Select,
     Text,
     and_,
+    func,
     or_,
     select,
     tuple_,
@@ -24,9 +25,11 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from job_helper.application.offers.offer_content import OfferSummary
+from job_helper.domain.offers.grouping import SavedAd
 from job_helper.domain.offers.offer import (
     OFFER_STATUSES,
     SALARY_PERIODS,
+    CopyDetails,
     Evaluation,
     Offer,
     OfferSource,
@@ -50,6 +53,19 @@ _COUNTRIES_ARE_CODES = (
     "array_to_string(countries, ',', '?') ~ '^([A-Z]{2}(,[A-Z]{2})*)?$' "
     "AND length(array_to_string(countries, '', '?')) = 2 * cardinality(countries)"
 )
+
+# The columns of a link that hold what it says about the offer. All NULL while unknown.
+_LINK_DETAIL_COLUMNS = ("worldwide", "regions", "countries", "description", "closes_on")
+
+# The key of the lock that a batch of a search, the recheck and a mark of several offers take
+# before anything else. Each locks many offers, in orders that can differ, and without it
+# Postgres would cut one of two that wait for each other. Any fixed number works.
+_MANY_OFFERS_LOCK = 7_301_001
+
+
+def _lock_many_offers(session: Session) -> None:
+    """Wait for the others that lock many offers. Released when the transaction ends."""
+    session.execute(select(func.pg_advisory_xact_lock(_MANY_OFFERS_LOCK)))
 
 
 class OfferRow(Base):
@@ -113,6 +129,20 @@ class OfferSourceRow(Base):
         CheckConstraint(r"external_id ~ '\S'", name="external_id_not_blank"),
         CheckConstraint("page_url ~* '^https?://'", name="page_url_is_web_link"),
         CheckConstraint("apply_url ~* '^https?://'", name="apply_url_is_web_link"),
+        CheckConstraint(
+            "num_nulls(worldwide, regions, countries) IN (0, 3)", name="places_known_together"
+        ),
+        CheckConstraint(
+            "worldwide IS NOT NULL OR (description IS NULL AND closes_on IS NULL)",
+            name="unknown_has_no_details",
+        ),
+        CheckConstraint(f"regions <@ ARRAY[{_quoted(REGIONS)}]", name="regions_are_known"),
+        CheckConstraint(_COUNTRIES_ARE_CODES, name="countries_are_codes"),
+        CheckConstraint(
+            "NOT worldwide OR (cardinality(regions) = 0 AND cardinality(countries) = 0)",
+            name="worldwide_has_no_places",
+        ),
+        CheckConstraint(r"description ~ '\S'", name="description_not_blank"),
     )
 
     source: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -120,6 +150,11 @@ class OfferSourceRow(Base):
     offer_id: Mapped[UUID] = mapped_column(ForeignKey(OfferRow.id, ondelete="CASCADE"), index=True)
     page_url: Mapped[str] = mapped_column(Text)
     apply_url: Mapped[str | None] = mapped_column(Text)
+    worldwide: Mapped[bool | None]
+    regions: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    countries: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    description: Mapped[str | None] = mapped_column(Text)
+    closes_on: Mapped[date | None]
 
 
 class EvaluationRow(Base):
@@ -221,21 +256,16 @@ class PostgresOfferBatchWriter:
         self._session.execute(
             update(OfferRow).where(OfferRow.id == offer.id).values(**_details(offer))
         )
-        sources = [
-            {
-                "offer_id": offer.id,
-                "source": source.source,
-                "external_id": source.external_id,
-                "page_url": source.page_url,
-                "apply_url": source.apply_url,
-            }
-            for source in offer.sources
-        ]
+        statement = insert(OfferSourceRow).values(
+            [_source_values(offer.id, source) for source in offer.sources]
+        )
+        # A saved link takes the new details and keeps its URLs. A link of another offer
+        # stays as it is.
         self._session.execute(
-            insert(OfferSourceRow)
-            .values(sources)
-            .on_conflict_do_nothing(
-                index_elements=[OfferSourceRow.source, OfferSourceRow.external_id]
+            statement.on_conflict_do_update(
+                index_elements=[OfferSourceRow.source, OfferSourceRow.external_id],
+                set_={name: statement.excluded[name] for name in _LINK_DETAIL_COLUMNS},
+                where=OfferSourceRow.offer_id == offer.id,
             )
         )
 
@@ -250,6 +280,34 @@ class PostgresOfferBatchWriter:
         return [
             _to_offer(row, self._session.scalars(_sources_of(row.id)).all())
             for row in self._session.scalars(statement).all()
+        ]
+
+    def load_company_ads(self, company: str, profile_id: UUID) -> list[SavedAd]:
+        # Locked, so that a mark made meanwhile waits for what is decided with them.
+        statement = (
+            select(OfferRow, EvaluationRow.passed)
+            .outerjoin(
+                EvaluationRow,
+                and_(
+                    EvaluationRow.offer_id == OfferRow.id,
+                    EvaluationRow.profile_id == profile_id,
+                ),
+            )
+            # `duplicate_key` is "title|company".
+            .where(OfferRow.duplicate_key.endswith(f"|{company}", autoescape=True))
+            .order_by(OfferRow.added_at, OfferRow.id)
+            .with_for_update(of=OfferRow)
+        )
+        return [
+            SavedAd(
+                title=row.title,
+                company=row.company,
+                text=row.description,
+                status=row.status,
+                closes_on=row.closes_on,
+                passed=passed,
+            )
+            for row, passed in self._session.execute(statement)
         ]
 
 
@@ -282,6 +340,7 @@ class PostgresOfferStore:
     @contextmanager
     def open_batch(self) -> Iterator[PostgresOfferBatchWriter]:
         with transaction(self._engine) as session:
+            _lock_many_offers(session)
             yield PostgresOfferBatchWriter(session)
 
     def list_for_profile(self, profile_id: UUID, *, today: date) -> list[OfferSummary]:
@@ -335,6 +394,30 @@ class PostgresOfferStore:
                 row.status_changed_at = at
             return True
 
+    def load_texts(self, offer_ids: Sequence[UUID]) -> dict[UUID, str | None]:
+        statement = select(OfferRow.id, OfferRow.description).where(OfferRow.id.in_(offer_ids))
+        with transaction(self._engine) as session:
+            return {offer_id: text for offer_id, text in session.execute(statement)}
+
+    def mark_many(
+        self,
+        offer_ids: Sequence[UUID],
+        status: OfferStatus,
+        *,
+        from_status: OfferStatus,
+        at: datetime,
+    ) -> list[UUID]:
+        # One statement: Postgres checks the status again after waiting for a locked row.
+        statement = (
+            update(OfferRow)
+            .where(OfferRow.id.in_(offer_ids), OfferRow.status == from_status)
+            .values(status=status, status_changed_at=at)
+            .returning(OfferRow.id)
+        )
+        with transaction(self._engine) as session:
+            _lock_many_offers(session)
+            return list(session.scalars(statement))
+
 
 def _sources_of(offer_id: UUID) -> Select[tuple[OfferSourceRow]]:
     return (
@@ -377,13 +460,36 @@ def _details(offer: Offer) -> dict[str, Any]:
 
 
 def _to_source_row(offer_id: UUID, source: OfferSource) -> OfferSourceRow:
-    return OfferSourceRow(
-        offer_id=offer_id,
-        source=source.source,
-        external_id=source.external_id,
-        page_url=source.page_url,
-        apply_url=source.apply_url,
-    )
+    return OfferSourceRow(**_source_values(offer_id, source))
+
+
+def _source_values(offer_id: UUID, source: OfferSource) -> dict[str, Any]:
+    details = source.details
+    return {
+        "offer_id": offer_id,
+        "source": source.source,
+        "external_id": source.external_id,
+        "page_url": source.page_url,
+        "apply_url": source.apply_url,
+        "worldwide": details.worldwide if details is not None else None,
+        "regions": list(details.regions) if details is not None else None,
+        "countries": list(details.countries) if details is not None else None,
+        "description": details.description if details is not None else None,
+        "closes_on": details.closes_on if details is not None else None,
+    }
+
+
+def _to_source(row: OfferSourceRow) -> OfferSource:
+    details = None
+    if row.worldwide is not None:
+        details = CopyDetails(
+            worldwide=row.worldwide,
+            regions=tuple(row.regions),
+            countries=tuple(row.countries),
+            description=row.description,
+            closes_on=row.closes_on,
+        )
+    return OfferSource(row.source, row.external_id, row.page_url, row.apply_url, details)
 
 
 def _to_summary(row: OfferRow, notices: list[str] | None) -> OfferSummary:
@@ -425,8 +531,5 @@ def _to_offer(row: OfferRow, sources: Sequence[OfferSourceRow]) -> Offer:
         added_at=row.added_at.astimezone(UTC),
         status=row.status,
         status_changed_at=row.status_changed_at.astimezone(UTC),
-        sources=tuple(
-            OfferSource(item.source, item.external_id, item.page_url, item.apply_url)
-            for item in sources
-        ),
+        sources=tuple(_to_source(source) for source in sources),
     )

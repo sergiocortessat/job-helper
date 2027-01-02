@@ -40,6 +40,16 @@ def test_database_address_comes_from_the_environment(monkeypatch, tmp_path):
         bootstrap.load_database_url(tmp_path)
 
 
+def test_no_test_reads_the_real_backend_env(monkeypatch):
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/job_helper_test")
+
+    with pytest.raises(AssertionError, match="backend/.env"):
+        bootstrap.load_database_url(backend)
+
+
 def test_build_app_allows_only_the_web_app_in_cors(monkeypatch):
     from pathlib import Path
 

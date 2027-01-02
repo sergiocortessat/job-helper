@@ -1,10 +1,12 @@
 """Use case: save the offers of one answer of a source, in one transaction."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID
 
 from job_helper.application.ports import OfferBatchWriter, OfferStore
+from job_helper.domain.offers.grouping import arrives_dismissed, group_key
 from job_helper.domain.offers.offer import FoundOffer, Offer
 from job_helper.domain.profiles.search_profile import SearchProfile
 from job_helper.domain.search.duplicates import (
@@ -13,7 +15,7 @@ from job_helper.domain.search.duplicates import (
     join_saved_offer,
     new_offer,
 )
-from job_helper.domain.search.evaluation import build_evaluation, evaluate_offer
+from job_helper.domain.search.evaluation import build_evaluation, evaluate_saved_offer
 from job_helper.domain.search.tally import Tally, is_listed
 
 
@@ -52,14 +54,23 @@ def _save_new(
     offer_id: UUID,
     at: datetime,
 ) -> None:
-    """An offer left out by its title is counted and not saved."""
-    verdict = evaluate_offer(found.offer, profile, today=at.date())
+    """An offer left out by its title is counted and not saved.
+
+    One of a job whose ads the person dismissed is saved as `dismissed`.
+    """
+    offer = new_offer(found, offer_id=offer_id, added_at=at)
+    verdict = evaluate_saved_offer(offer, profile, today=at.date())
     if verdict.excluded_rule == "title_not_matched":
         tally.record_not_saved(found)
         return
-    offer = new_offer(found, offer_id=offer_id, added_at=at)
+    dismissed = _is_dismissed_already(writer, profile, offer, today=at.date())
+    if dismissed:
+        offer = replace(offer, status="dismissed")
     writer.add(offer)
     writer.save_evaluation(build_evaluation(offer.id, profile.id, verdict))
+    if dismissed:
+        tally.record_dismissed(offer.id, found)
+        return
     tally.record_saved(
         offer.id,
         found,
@@ -67,6 +78,17 @@ def _save_new(
         listed_now=is_listed(offer, verdict.passed, today=at.date()),
         by_title=False,
     )
+
+
+def _is_dismissed_already(
+    writer: OfferBatchWriter, profile: SearchProfile, offer: Offer, *, today: date
+) -> bool:
+    key = group_key(offer.title, offer.company)
+    if key is None or offer.description is None:
+        return False
+    _, company = key
+    saved_ads = writer.load_company_ads(company, profile.id)
+    return arrives_dismissed(offer, saved_ads, today=today)
 
 
 def _save_again(
@@ -81,7 +103,7 @@ def _save_again(
     """A saved offer gains what was found and is checked again."""
     listed_before = is_listed(saved, writer.passed(saved.id, profile.id), today=today)
     joined = join_saved_offer(saved, found)
-    verdict = evaluate_offer(joined, profile, today=today)
+    verdict = evaluate_saved_offer(joined, profile, today=today)
     writer.save_joined(joined)
     writer.save_evaluation(build_evaluation(joined.id, profile.id, verdict))
     tally.record_saved(

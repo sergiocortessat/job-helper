@@ -52,14 +52,27 @@ class HimalayasFetcher:
         self._sleep = sleep
         self._now = now
 
-    def fetch(self, job_titles: tuple[JobTitle, ...], areas: SearchAreas) -> Iterator[OfferBatch]:
-        """Yield one batch per page read. Raise `OfferSourceUnavailableError` on failure."""
+    def fetch(
+        self,
+        job_titles: tuple[JobTitle, ...],
+        areas: SearchAreas,
+        done_steps: tuple[str, ...] = (),
+    ) -> Iterator[OfferBatch]:
+        """Yield one batch per page read, and an empty one when a step ends.
+
+        The steps are the worldwide query, each country and, searching the whole world, the
+        query without place. The ones in `done_steps` are not asked for.
+        Raise `OfferSourceUnavailableError` on failure.
+        """
         countries = country_order(areas)
+        countries_done = sum(country in done_steps for country in countries)
         terms = search_terms(job_titles)
         with build_http_client(self._transport) as http_client:
-            client = SourceClient(_SOURCE, http_client, self._clock, self._sleep)
+            client = SourceClient(_SOURCE, http_client, self._clock, self._sleep, self._now)
             batches = Batches()
-            for countries_done, place in _places(areas, countries):
+            for step, place in _steps(areas, countries):
+                if step in done_steps:
+                    continue
                 progress = {"countries_done": countries_done, "countries_total": len(countries)}
                 for term in terms:
                     query = {"q": term, **place}
@@ -69,6 +82,14 @@ class HimalayasFetcher:
                     # An unknown country is not asked for its other terms.
                     if not known:
                         break
+                if step in countries:
+                    countries_done += 1
+                yield OfferBatch(
+                    offers=(),
+                    countries_done=countries_done,
+                    countries_total=len(countries),
+                    finished_step=step,
+                )
 
     def _read_pages(
         self,
@@ -107,14 +128,14 @@ class HimalayasFetcher:
         return True
 
 
-def _places(areas: SearchAreas, countries: tuple[str, ...]) -> Iterator[tuple[int, dict[str, str]]]:
-    """The places to ask for, each with the number of countries finished before it."""
-    yield 0, {"worldwide": "true"}
+def _steps(areas: SearchAreas, countries: tuple[str, ...]) -> Iterator[tuple[str, dict[str, str]]]:
+    """The places to ask for, each with the code of its step."""
+    yield "worldwide", {"worldwide": "true"}
     if areas.worldwide:
-        yield 0, {}
+        yield "any", {}
         return
-    for countries_done, country in enumerate(countries):
-        yield countries_done, {"country": country, "exclude_worldwide": "true"}
+    for country in countries:
+        yield country, {"country": country, "exclude_worldwide": "true"}
 
 
 def _is_last_page(entry_count: int, page: int, total_count: object) -> bool:

@@ -38,6 +38,9 @@ class SearchSourceContent:
     state: SourceState
     countries_done: int
     countries_total: int
+    complete: bool
+    countries_missing: int
+    retry_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class SearchContent:
     sources: tuple[SearchSourceContent, ...]
     counts: SearchCountsContent
     warnings: tuple[SearchWarning, ...]
+    incomplete: bool
 
 
 def to_search_content(run: SearchRun) -> SearchContent:
@@ -91,6 +95,9 @@ def to_search_content(run: SearchRun) -> SearchContent:
                 state=progress.state,
                 countries_done=progress.countries_done,
                 countries_total=progress.countries_total,
+                complete=progress.state == "done",
+                countries_missing=progress.countries_total - progress.countries_done,
+                retry_at=progress.retry_at,
             )
             for progress in run.sources
         ),
@@ -102,6 +109,7 @@ def to_search_content(run: SearchRun) -> SearchContent:
             read=counts.read,
         ),
         warnings=tuple(warning for progress in run.sources for warning in _warnings(progress)),
+        incomplete=run.incomplete,
     )
 
 

@@ -117,10 +117,18 @@ class JobicyFetcher:
         self._sleep = sleep
         self._now = now
 
-    def fetch(self, job_titles: tuple[JobTitle, ...], areas: SearchAreas) -> Iterator[OfferBatch]:
-        """Yield one batch per page read. Raise `OfferSourceUnavailableError` on failure."""
+    def fetch(
+        self,
+        job_titles: tuple[JobTitle, ...],
+        areas: SearchAreas,
+        done_steps: tuple[str, ...] = (),
+    ) -> Iterator[OfferBatch]:
+        """Yield one batch per page read. Raise `OfferSourceUnavailableError` on failure.
+
+        It is not read in steps, so `done_steps` changes nothing.
+        """
         with build_http_client(self._transport) as http_client:
-            client = SourceClient(_SOURCE, http_client, self._clock, self._sleep)
+            client = SourceClient(_SOURCE, http_client, self._clock, self._sleep, self._now)
             batches = Batches()
             geo = _geo(areas)
             for tag in _tags(search_terms(job_titles)):

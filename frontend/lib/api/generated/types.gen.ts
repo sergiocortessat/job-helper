@@ -192,6 +192,36 @@ export type MarkOfferRequest = {
 };
 
 /**
+ * MarkOffersRequest
+ *
+ * Several offers to dismiss, or to put back.
+ */
+export type MarkOffersRequest = {
+    /**
+     * Offer Ids
+     */
+    offer_ids: Array<string>;
+    /**
+     * Status
+     *
+     * `dismissed` changes only `new` offers; `new` only `dismissed` ones
+     */
+    status: 'dismissed' | 'new';
+};
+
+/**
+ * MarkOffersResponse
+ *
+ * The offers whose status changed.
+ */
+export type MarkOffersResponse = {
+    /**
+     * Changed Ids
+     */
+    changed_ids: Array<string>;
+};
+
+/**
  * NewFiltersBody
  *
  * The filters of a new profile. Leave out the ones you do not need.
@@ -292,9 +322,71 @@ export type NewSearchAreasBody = {
 };
 
 /**
+ * OfferAdResponse
+ *
+ * One ad of a group, with the notices of the search profile.
+ */
+export type OfferAdResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Company
+     */
+    company: string | null;
+    /**
+     * Worldwide
+     */
+    worldwide: boolean;
+    /**
+     * Regions
+     */
+    regions: Array<string>;
+    /**
+     * Countries
+     */
+    countries: Array<string>;
+    /**
+     * Workplace
+     */
+    workplace: string | null;
+    /**
+     * Status
+     */
+    status: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'dismissed';
+    /**
+     * Posted On
+     */
+    posted_on: string | null;
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Status Changed At
+     */
+    status_changed_at: string;
+    /**
+     * Notices
+     */
+    notices: Array<string>;
+    /**
+     * Place
+     *
+     * As the title writes it
+     */
+    place: string;
+};
+
+/**
  * OfferCountsResponse
  *
- * How many listed offers are in each status.
+ * How many rows of the list are in each status. A group counts once.
  */
 export type OfferCountsResponse = {
     /**
@@ -325,6 +417,46 @@ export type OfferCountsResponse = {
      * Dismissed
      */
     dismissed: number;
+};
+
+/**
+ * OfferGroupResponse
+ *
+ * The new ads of one job that a company published for several places.
+ */
+export type OfferGroupResponse = {
+    /**
+     * Title
+     *
+     * Without the place
+     */
+    title: string;
+    /**
+     * Place
+     *
+     * The place of the first ad
+     */
+    place: string;
+    /**
+     * Ad Count
+     */
+    ad_count: number;
+    /**
+     * More Ads
+     *
+     * `ad_count` minus one
+     */
+    more_ads: number;
+    /**
+     * Notices
+     */
+    notices: Array<string>;
+    /**
+     * Ads
+     *
+     * The best one for the profile first
+     */
+    ads: Array<OfferAdResponse>;
 };
 
 /**
@@ -418,7 +550,7 @@ export type OfferResponse = {
 /**
  * OfferSourceResponse
  *
- * One place the offer was found.
+ * One place the offer was found, with the places and closing date that it gave.
  */
 export type OfferSourceResponse = {
     /**
@@ -437,12 +569,30 @@ export type OfferSourceResponse = {
      * Apply Url
      */
     apply_url: string | null;
+    /**
+     * Worldwide
+     *
+     * `null` when the places and closing date of this link were never kept
+     */
+    worldwide: boolean | null;
+    /**
+     * Regions
+     */
+    regions: Array<string>;
+    /**
+     * Countries
+     */
+    countries: Array<string>;
+    /**
+     * Closes On
+     */
+    closes_on: string | null;
 };
 
 /**
  * OfferSummaryResponse
  *
- * An offer in the list, with the notices of the search profile.
+ * A row of the list, with the notices of the search profile.
  */
 export type OfferSummaryResponse = {
     /**
@@ -493,6 +643,10 @@ export type OfferSummaryResponse = {
      * Notices
      */
     notices: Array<string>;
+    /**
+     * With it, the row is the first ad of the group
+     */
+    group: OfferGroupResponse | null;
 };
 
 /**
@@ -822,7 +976,7 @@ export type SearchCountsResponse = {
     /**
      * Excluded By Rules
      *
-     * Not listed because of another rule, or because they are closed
+     * Not listed because of another rule, or because they are closed. Also the new ads saved as `dismissed` because the other ads of their group were
      */
     excluded_by_rules: number;
     /**
@@ -946,6 +1100,12 @@ export type SearchResponse = {
      * Warnings
      */
     warnings: Array<SearchWarningResponse>;
+    /**
+     * Incomplete
+     *
+     * The search ended and did not read everything. `false` while it runs
+     */
+    incomplete: boolean;
 };
 
 /**
@@ -972,6 +1132,24 @@ export type SearchSourceResponse = {
      * 0 for a source that is not read country by country
      */
     countries_total: number;
+    /**
+     * Complete
+     *
+     * The source was read to its end: its state is `done`
+     */
+    complete: boolean;
+    /**
+     * Countries Missing
+     *
+     * `countries_total` minus `countries_done`
+     */
+    countries_missing: number;
+    /**
+     * Retry At
+     *
+     * The source asked not to be asked again before this time
+     */
+    retry_at: string | null;
 };
 
 /**
@@ -1522,13 +1700,18 @@ export type LoadOfferOffersOfferIdGetData = {
          */
         offer_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Profile Id
+         */
+        profile_id?: string | null;
+    };
     url: '/offers/{offer_id}';
 };
 
 export type LoadOfferOffersOfferIdGetErrors = {
     /**
-     * `OFFER_NOT_FOUND`
+     * `OFFER_NOT_FOUND` or `SEARCH_PROFILE_NOT_FOUND`
      */
     404: ErrorResponse;
     /**
@@ -1589,6 +1772,35 @@ export type MarkOfferOffersOfferIdMarkPostResponses = {
 };
 
 export type MarkOfferOffersOfferIdMarkPostResponse = MarkOfferOffersOfferIdMarkPostResponses[keyof MarkOfferOffersOfferIdMarkPostResponses];
+
+export type MarkOffersOffersMarkPostData = {
+    body: MarkOffersRequest;
+    path?: never;
+    query?: never;
+    url: '/offers/mark';
+};
+
+export type MarkOffersOffersMarkPostErrors = {
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type MarkOffersOffersMarkPostError = MarkOffersOffersMarkPostErrors[keyof MarkOffersOffersMarkPostErrors];
+
+export type MarkOffersOffersMarkPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkOffersResponse;
+};
+
+export type MarkOffersOffersMarkPostResponse = MarkOffersOffersMarkPostResponses[keyof MarkOffersOffersMarkPostResponses];
 
 export type StartSearchSearchProfilesProfileIdSearchesPostData = {
     body?: never;

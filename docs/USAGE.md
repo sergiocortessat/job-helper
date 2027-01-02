@@ -247,10 +247,12 @@ A search reads Jobicy and then Himalayas with one saved search profile, and save
 | `GET /searches/{id}` | Reads the search, with the `id` of that answer. Call it again to follow it. |
 | `GET /search-profiles/{id}/searches/last` | Reads the last search of a profile. |
 | `GET /search-profiles/{id}/offers` | Lists the offers, also while the search runs. |
+| `GET /offers/{id}?profile_id=<id>` | Reads one offer as that profile sees it. Without `profile_id`, as it is saved. |
+| `POST /offers/mark` | Dismisses several offers, or undoes it. |
 
 - Only one search runs at a time. It uses the profile as it was saved at the start.
 - `status` is `running`, `completed`, `interrupted` or `failed`. Each source has a `state` (`pending`, `running`, `done` or `failed`) and, for Himalayas, the countries done out of the total. With the whole world chosen there are no countries. In an `interrupted` or `failed` search, the source that was being read stays as `running`: the status of the search is the one that counts.
-- An offer found again is not repeated: it gains the new source and places, keeps its status and is checked again. So the numbers can change until the end.
+- An offer found again is not repeated: it gains the new link or updates the one it has, keeps its status and is checked again. So the numbers can change until the end.
 - An offer left out by its title is not saved. One left out by another rule is saved, and a later change of the profile can bring it in.
 - At its start, a search checks the saved `new` offers of the profile again with the current profile. Marked offers stay listed.
 - The list leaves out a `new` offer whose closing date is before today (UTC), also without a new search. Marked offers stay, and an offer without a closing date never closes.
@@ -262,8 +264,10 @@ The counters count each offer once. "Listed" means that the offer list of the pr
 | `new` | Listed now, and not listed before the search found them |
 | `already_listed` | Listed now, and listed before too |
 | `excluded_by_title` | Not listed because of their title, saved or not |
-| `excluded_by_rules` | Saved and found, but not listed because of another rule or because they are closed |
+| `excluded_by_rules` | Saved and found, but not listed because of another rule or because they are closed, and new ads saved as dismissed ([groups](#groups-in-the-list)) |
 | `read` | The sum of the other four |
+
+These counters count offers, one by one. The counts of the offer list count a [group](#groups-in-the-list) once.
 
 Each warning names its source:
 
@@ -274,15 +278,56 @@ Each warning names its source:
 | `unknown_places` | `count` place names matched no country or region, or were countries the source does not know. |
 | `entries_skipped` | `count` entries had no title, id or page link. |
 
-Searching the same profile again:
+### Searching the same profile again
 
-| Last search of this version of the profile | A new search |
+A search keeps what each source finished: for Himalayas, the worldwide query, each country and, searching the whole world, the query without place. A step is finished when each of its terms was read to its last page, to a page with no matching title or to the app's limit of 10 pages, and saved. Jobicy has no steps, so one that did not end is asked again from the start. A new search looks at the last search of the profile, source by source:
+
+| Source in the last search | A new search |
 | --- | --- |
-| `completed`, every source done, less than an hour ago | Is refused with `SEARCH_TOO_SOON` |
-| `completed` with a failed source, less than an hour ago | Starts at once and asks only the failed sources; it shows only its own counters and warnings |
-| Older, `interrupted`, `failed`, or none | Starts at once and asks every source |
+| No search, or another version of the profile | Asks it from the start |
+| `done` less than an hour ago | Does not ask it; it stays `done` with its countries |
+| `done` an hour ago or more | Asks it from the start |
+| Not done (failed, or cut by an interrupted or failed search), its reading started less than 24 hours ago | Asks only the missing steps, at once |
+| Not done, its reading started 24 hours ago or more | Asks it from the start |
+| Its wait has not passed, whatever the profile or the version | Does not ask it |
 
-An edited profile, or another one, does not wait.
+If no source would be asked, the search is refused with `SEARCH_TOO_SOON`. The hour counts for one profile and version; the wait a source asked for holds for every profile.
+
+- **Wait:** the app waits once, up to 60 seconds, when a source limits the requests. If it then stops and the source said when to come back (`Retry-After`), that time is saved, at most 24 hours ahead. Without a time the app can use, nothing is saved: `retry_at` is `null` and the next search may ask at once. A source kept out by its wait shows as `failed` with `rate_limited`, its `retry_at` and the countries it had. Deleting a profile deletes its searches. A wait saved by them goes too, unless a search of another profile already copied it: a wait holds for every profile.
+- **Incomplete:** `incomplete` is `true` when a search ended without completing, or some source is not `done`. Each source says `complete`, `countries_missing` and `retry_at`. A running search has `incomplete: false`.
+- **What adds up:** countries add up over the searches (19 done, then 20, up to 52). The counters and warnings count only what this search read. A source that reached the limit of pages ends as `done`, with the warning `offers_left_unread`.
+
+Chosen countries are asked first, then the large markets, then the rest ([order](ROADMAP.md#himalayas-and-jobicy-checked-on-2027-01-01)).
+
+### Links of an offer
+
+An offer can have several links: one per source, country or city. Each link keeps the places, text and closing date its source gave, and takes what the source gives when it is found again.
+
+- The places of the offer are those of all its links (worldwide wins). It closes only if every link has a closing date, then at the latest one.
+- The rules of a profile read each link with its own places and text. Only open links count, or all of them if all are closed. The offer passes if one passes, with the notices of the first one that does.
+- With `profile_id`, the links come in this order: open before closed, passing before not, best [fit](#fit-of-a-place) first, known before unknown, then source and id. `description` is the text of the first one. Without `profile_id`, it is the text first saved, and the links come by source and id.
+- Every link has `worldwide`, `regions`, `countries` and `closes_on`. A link is *unknown* when these were never kept (an offer saved before with several links): `worldwide` is `null`, and it is read with the places, text and closing date of the offer until a search finds it again. In the order above, its fit is that of "the rest".
+
+#### Fit of a place
+
+With "You work from": first the places that include that country, then worldwide, then the rest. Without it: the countries chosen by hand, in their saved order, then any chosen region, then worldwide, then the rest.
+
+### Groups in the list
+
+Some companies publish one ad for each city. In the list, `new` offers of the same company whose titles are equal without the place, and whose texts are practically the same, are one row. Nothing is joined or saved differently.
+
+- **Place in a title:** `Country` or `City, Country` (up to three comma parts) after the last ` - `, ` – ` or ` | ` or inside final brackets; without those, only a country after the last comma. Country names are in English or Spanish.
+- **Same text:** the words the two texts share, counting repeats and ignoring order, capitals and accents, give a similarity of 0.95 or more. An ad without company, place or text is never grouped, and in doubt ads stay apart.
+- **The row:** it is at the position of its newest ad and is counted once. It has the fields of its best ad by [fit](#fit-of-a-place) and a `group` with the title without the place, that `place`, `ad_count`, `more_ads`, notices and every ad with its `place`. An offer on its own has `group: null`. If no ad fits, the group has the notice `location_check_hiring`.
+- **Marking:** saving or applying marks one ad. `POST /offers/mark` takes `offer_ids` (1 to 500) and `status` `dismissed` or `new`, changes in one step only the `new` offers (to dismiss) or the `dismissed` ones (to undo), and answers `changed_ids`.
+- **New ads of a dismissed group:** a new ad is saved as `dismissed` when the similar ads already saved for that job are two or more and all `dismissed`. Only ads you marked, or that the list shows, count. It is counted in `excluded_by_rules`, never in `new`. With another text, without text, or after one of them is saved or applied, it arrives `new`.
+
+Known limits:
+
+- A title with something else after the place, such as "(m/f/d)", or with only a city, is not grouped.
+- There is no list of cities, so "Payments, Poland" reads as a place. Such ads are grouped only if their texts reach 0.95.
+- A link that closes between two searches can leave its offer listed until the next search checks it again.
+- Offers saved before with several links keep them unknown until a search finds them again.
 
 There is no way yet to stop a search by hand, other than stopping the API, which marks it `interrupted` (at once or at the next start). What was saved stays. An unexpected error ends the search as `failed`, and the log of the API names only the type of the error. Deleting a profile deletes its searches, also a running one; the offers stay.
 
@@ -308,9 +353,9 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
 | `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 | `OFFER_NOT_FOUND` | The API has no saved offer with that id. List the offers of a profile again (`GET /search-profiles/{id}/offers`) and use an id from that list. |
-| `OFFER_SOURCE_UNAVAILABLE` | A job source could not be read. A search shows it as a [warning](#searches-in-the-api-v2), not as an error. Search again: only that source is asked if less than an hour has passed. With `bad_answer`, the source may have changed its format. |
+| `OFFER_SOURCE_UNAVAILABLE` | A job source could not be read. A search shows it as a [warning](#searches-in-the-api-v2), not as an error. Search again, after its `retry_at` if it has one: Himalayas [goes on where it stopped](#searching-the-same-profile-again) and Jobicy is asked again. With `bad_answer`, the source may have changed its format. |
 | `SEARCH_ALREADY_RUNNING` | Wait until the running search ends. Right after deleting the profile it was searching, this lasts until its current request ends. |
-| `SEARCH_TOO_SOON` | Wait until the time in the detail `available_at` (UTC), or edit the profile. |
+| `SEARCH_TOO_SOON` | Wait until the time in the detail `available_at` (UTC). Editing the profile skips the hour, not a wait that a source asked for. |
 | `SEARCH_NOT_FOUND` | There is no search with that id, or the profile was never searched. Start one. |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

@@ -103,14 +103,15 @@ def test_an_unknown_profile_is_not_found():
 
 def test_loading_a_missing_offer_is_not_found():
     with pytest.raises(OfferNotFoundError) as caught:
-        load_offer(FakeOffers(), uuid4())
+        load_offer(FakeOffers(), FakeProfiles(), uuid4(), now=lambda: NOW)
 
     assert caught.value.code == "OFFER_NOT_FOUND"
 
 
 def test_loading_an_offer_keeps_its_description_and_sources():
     offer = make_offer(description="Full text.", company="Example Labs")
-    saved = load_offer(FakeOffers(offers={offer.id: offer}), offer.id)
+    offers = FakeOffers(offers={offer.id: offer})
+    saved = load_offer(offers, FakeProfiles(), offer.id, now=lambda: NOW)
 
     assert saved.description == "Full text."
     assert [item.external_id for item in saved.sources] == [offer.sources[0].external_id]

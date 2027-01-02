@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
 
-from job_helper.domain.offers.offer import Offer, OfferStatus, SalaryPeriod
+from job_helper.domain.offers.offer import Offer, OfferSource, OfferStatus, SalaryPeriod
 
 # The presentation cannot import the domain, so it takes these types from here.
 __all__ = [
+    "GroupAd",
     "OfferCounts",
+    "OfferGroup",
     "OfferStatus",
     "OfferSummary",
     "ProfileOffers",
@@ -20,8 +22,8 @@ __all__ = [
 
 
 @dataclass(frozen=True)
-class OfferSummary:
-    """A saved offer in a list, with the notices of one search profile."""
+class _ListedFields:
+    """What the list says about one offer."""
 
     id: UUID
     title: str
@@ -38,8 +40,39 @@ class OfferSummary:
 
 
 @dataclass(frozen=True)
+class GroupAd(_ListedFields):
+    """One ad of a group, with its place as the title writes it."""
+
+    place: str
+
+
+@dataclass(frozen=True)
+class OfferGroup:
+    """The ads of one job that the list shows as one row."""
+
+    # Without the place.
+    title: str
+    # The place of the first ad.
+    place: str
+    ad_count: int
+    more_ads: int
+    notices: tuple[str, ...]
+    ads: tuple[GroupAd, ...]
+
+
+@dataclass(frozen=True)
+class OfferSummary(_ListedFields):
+    """A row of the list: a saved offer with the notices of one search profile.
+
+    With a group, the offer is the first ad of it.
+    """
+
+    group: OfferGroup | None = None
+
+
+@dataclass(frozen=True)
 class OfferCounts:
-    """How many listed offers are in each status."""
+    """How many rows of the list are in each status. A group counts once."""
 
     new: int = 0
     saved: int = 0
@@ -60,12 +93,19 @@ class ProfileOffers:
 
 @dataclass(frozen=True)
 class SavedOfferSource:
-    """One place a saved offer was found."""
+    """One place a saved offer was found, with what that link says about it.
+
+    An unknown link has `worldwide=None`, no places and no closing date.
+    """
 
     source: str
     external_id: str
     page_url: str
     apply_url: str | None
+    worldwide: bool | None
+    regions: tuple[str, ...]
+    countries: tuple[str, ...]
+    closes_on: date | None
 
 
 @dataclass(frozen=True)
@@ -116,8 +156,19 @@ def to_saved_offer(offer: Offer) -> SavedOffer:
         added_at=offer.added_at,
         status=offer.status,
         status_changed_at=offer.status_changed_at,
-        sources=tuple(
-            SavedOfferSource(item.source, item.external_id, item.page_url, item.apply_url)
-            for item in offer.sources
-        ),
+        sources=tuple(_to_saved_source(source) for source in offer.sources),
+    )
+
+
+def _to_saved_source(source: OfferSource) -> SavedOfferSource:
+    details = source.details
+    return SavedOfferSource(
+        source=source.source,
+        external_id=source.external_id,
+        page_url=source.page_url,
+        apply_url=source.apply_url,
+        worldwide=details.worldwide if details is not None else None,
+        regions=details.regions if details is not None else (),
+        countries=details.countries if details is not None else (),
+        closes_on=details.closes_on if details is not None else None,
     )

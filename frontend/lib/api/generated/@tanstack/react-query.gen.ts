@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listProfileOffersSearchProfilesProfileIdOffersGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadLastSearchSearchProfilesProfileIdSearchesLastGet, loadOfferOffersOfferIdGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, loadSearchSearchesSearchIdGet, markOfferOffersOfferIdMarkPost, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost, startSearchSearchProfilesProfileIdSearchesPost } from '../sdk.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadLastSearchSearchProfilesProfileIdSearchesLastGetData, LoadLastSearchSearchProfilesProfileIdSearchesLastGetError, LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, LoadSearchSearchesSearchIdGetData, LoadSearchSearchesSearchIdGetError, LoadSearchSearchesSearchIdGetResponse, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostError, MarkOfferOffersOfferIdMarkPostResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostData, StartSearchSearchProfilesProfileIdSearchesPostError, StartSearchSearchProfilesProfileIdSearchesPostResponse } from '../types.gen';
+import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listProfileOffersSearchProfilesProfileIdOffersGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadLastSearchSearchProfilesProfileIdSearchesLastGet, loadOfferOffersOfferIdGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, loadSearchSearchesSearchIdGet, markOfferOffersOfferIdMarkPost, markOffersOffersMarkPost, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost, startSearchSearchProfilesProfileIdSearchesPost } from '../sdk.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadLastSearchSearchProfilesProfileIdSearchesLastGetData, LoadLastSearchSearchProfilesProfileIdSearchesLastGetError, LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, LoadSearchSearchesSearchIdGetData, LoadSearchSearchesSearchIdGetError, LoadSearchSearchesSearchIdGetResponse, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostError, MarkOfferOffersOfferIdMarkPostResponse, MarkOffersOffersMarkPostData, MarkOffersOffersMarkPostError, MarkOffersOffersMarkPostResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostData, StartSearchSearchProfilesProfileIdSearchesPostError, StartSearchSearchProfilesProfileIdSearchesPostResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -278,6 +278,8 @@ export const listProfileOffersSearchProfilesProfileIdOffersGetQueryKey = (option
  * List the offers of a search profile
  *
  * Return the new offers that passed the profile, and every offer with another status.
+ *
+ * The new ads of one job in several places are one row.
  */
 export const listProfileOffersSearchProfilesProfileIdOffersGetOptions = (options: Options<ListProfileOffersSearchProfilesProfileIdOffersGetData>) => queryOptions<ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ReturnType<typeof listProfileOffersSearchProfilesProfileIdOffersGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -298,6 +300,9 @@ export const loadOfferOffersOfferIdGetQueryKey = (options: Options<LoadOfferOffe
  * Read an offer
  *
  * Return the offer with its description and sources.
+ *
+ * With `profile_id`, the sources come with the best one for that profile first, and the
+ * description is the text of that one.
  */
 export const loadOfferOffersOfferIdGetOptions = (options: Options<LoadOfferOffersOfferIdGetData>) => queryOptions<LoadOfferOffersOfferIdGetResponse, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, ReturnType<typeof loadOfferOffersOfferIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -332,9 +337,31 @@ export const markOfferOffersOfferIdMarkPostMutation = (options?: Partial<Options
 };
 
 /**
+ * Dismiss several offers, or undo it
+ *
+ * Change in one step the offers that can be changed, and say which ones they were.
+ */
+export const markOffersOffersMarkPostMutation = (options?: Partial<Options<MarkOffersOffersMarkPostData>>): UseMutationOptions<MarkOffersOffersMarkPostResponse, MarkOffersOffersMarkPostError, Options<MarkOffersOffersMarkPostData>> => {
+    const mutationOptions: UseMutationOptions<MarkOffersOffersMarkPostResponse, MarkOffersOffersMarkPostError, Options<MarkOffersOffersMarkPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await markOffersOffersMarkPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
  * Start a search
  *
  * Start a search of the profile and answer at once. It goes on in the background.
+ *
+ * A source that was not read to its end goes on where it stopped. One read less than an
+ * hour ago, or that asked to wait, is not asked.
  */
 export const startSearchSearchProfilesProfileIdSearchesPostMutation = (options?: Partial<Options<StartSearchSearchProfilesProfileIdSearchesPostData>>): UseMutationOptions<StartSearchSearchProfilesProfileIdSearchesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostError, Options<StartSearchSearchProfilesProfileIdSearchesPostData>> => {
     const mutationOptions: UseMutationOptions<StartSearchSearchProfilesProfileIdSearchesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostError, Options<StartSearchSearchProfilesProfileIdSearchesPostData>> = {

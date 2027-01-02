@@ -34,6 +34,7 @@ from job_helper.application.offer_results import (
 from job_helper.application.offers import list_profile_offers as list_profile_offers_use_case
 from job_helper.application.offers import load_offer as load_offer_use_case
 from job_helper.application.offers import mark_offer as mark_saved_offer_use_case
+from job_helper.application.offers import mark_offers as mark_offers_use_case
 from job_helper.application.ports import OfferFetcher, SearchRunner
 from job_helper.application.profiles import delete_search_profile as delete_profile_use_case
 from job_helper.application.profiles import list_search_profiles as list_profiles_use_case
@@ -210,8 +211,9 @@ def _create_offer_services(
 ) -> OfferServices:
     return OfferServices(
         list=partial(list_profile_offers_use_case.list_profile_offers, profiles, store, now=_now),
-        load=partial(load_offer_use_case.load_offer, store),
+        load=partial(load_offer_use_case.load_offer, store, profiles, now=_now),
         mark=partial(mark_saved_offer_use_case.mark_offer, store, now=_now),
+        mark_many=partial(mark_offers_use_case.mark_offers, store, now=_now),
     )
 
 

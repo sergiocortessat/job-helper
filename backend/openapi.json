@@ -731,7 +731,7 @@
           "offers"
         ],
         "summary": "List the offers of a search profile",
-        "description": "Return the new offers that passed the profile, and every offer with another status.",
+        "description": "Return the new offers that passed the profile, and every offer with another status.\n\nThe new ads of one job in several places are one row.",
         "operationId": "list_profile_offers_search_profiles__profile_id__offers_get",
         "parameters": [
           {
@@ -795,7 +795,7 @@
           "offers"
         ],
         "summary": "Read an offer",
-        "description": "Return the offer with its description and sources.",
+        "description": "Return the offer with its description and sources.\n\nWith `profile_id`, the sources come with the best one for that profile first, and the\ndescription is the text of that one.",
         "operationId": "load_offer_offers__offer_id__get",
         "parameters": [
           {
@@ -806,6 +806,23 @@
               "type": "string",
               "format": "uuid",
               "title": "Offer Id"
+            }
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Id"
             }
           }
         ],
@@ -831,7 +848,7 @@
             }
           },
           "404": {
-            "description": "`OFFER_NOT_FOUND`",
+            "description": "`OFFER_NOT_FOUND` or `SEARCH_PROFILE_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
@@ -927,13 +944,65 @@
         }
       }
     },
+    "/offers/mark": {
+      "post": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Dismiss several offers, or undo it",
+        "description": "Change in one step the offers that can be changed, and say which ones they were.",
+        "operationId": "mark_offers_offers_mark_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkOffersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkOffersResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/search-profiles/{profile_id}/searches": {
       "post": {
         "tags": [
           "searches"
         ],
         "summary": "Start a search",
-        "description": "Start a search of the profile and answer at once. It goes on in the background.",
+        "description": "Start a search of the profile and answer at once. It goes on in the background.\n\nA source that was not read to its end goes on where it stopped. One read less than an\nhour ago, or that asked to wait, is not asked.",
         "operationId": "start_search_search_profiles__profile_id__searches_post",
         "parameters": [
           {
@@ -1413,6 +1482,55 @@
         "title": "MarkOfferRequest",
         "description": "The new status of an offer."
       },
+      "MarkOffersRequest": {
+        "properties": {
+          "offer_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Offer Ids"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "dismissed",
+              "new"
+            ],
+            "title": "Status",
+            "description": "`dismissed` changes only `new` offers; `new` only `dismissed` ones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "offer_ids",
+          "status"
+        ],
+        "title": "MarkOffersRequest",
+        "description": "Several offers to dismiss, or to put back."
+      },
+      "MarkOffersResponse": {
+        "properties": {
+          "changed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Changed Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed_ids"
+        ],
+        "title": "MarkOffersResponse",
+        "description": "The offers whose status changed."
+      },
       "NewFiltersBody": {
         "properties": {
           "excluded_title_words": {
@@ -1564,6 +1682,124 @@
         "title": "NewSearchAreasBody",
         "description": "Where a new profile searches."
       },
+      "OfferAdResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "worldwide": {
+            "type": "boolean",
+            "title": "Worldwide"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "saved",
+              "applied",
+              "interview",
+              "offer",
+              "rejected",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "posted_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted On"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Changed At"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place",
+            "description": "As the title writes it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company",
+          "worldwide",
+          "regions",
+          "countries",
+          "workplace",
+          "status",
+          "posted_on",
+          "added_at",
+          "status_changed_at",
+          "notices",
+          "place"
+        ],
+        "title": "OfferAdResponse",
+        "description": "One ad of a group, with the notices of the search profile."
+      },
       "OfferCountsResponse": {
         "properties": {
           "new": {
@@ -1606,7 +1842,56 @@
           "dismissed"
         ],
         "title": "OfferCountsResponse",
-        "description": "How many listed offers are in each status."
+        "description": "How many rows of the list are in each status. A group counts once."
+      },
+      "OfferGroupResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Without the place"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place",
+            "description": "The place of the first ad"
+          },
+          "ad_count": {
+            "type": "integer",
+            "title": "Ad Count"
+          },
+          "more_ads": {
+            "type": "integer",
+            "title": "More Ads",
+            "description": "`ad_count` minus one"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "ads": {
+            "items": {
+              "$ref": "#/components/schemas/OfferAdResponse"
+            },
+            "type": "array",
+            "title": "Ads",
+            "description": "The best one for the profile first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "place",
+          "ad_count",
+          "more_ads",
+          "notices",
+          "ads"
+        ],
+        "title": "OfferGroupResponse",
+        "description": "The new ads of one job that a company published for several places."
       },
       "OfferResponse": {
         "properties": {
@@ -1848,6 +2133,44 @@
               }
             ],
             "title": "Apply Url"
+          },
+          "worldwide": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worldwide",
+            "description": "`null` when the places and closing date of this link were never kept"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "closes_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes On"
           }
         },
         "type": "object",
@@ -1855,10 +2178,14 @@
           "source",
           "external_id",
           "page_url",
-          "apply_url"
+          "apply_url",
+          "worldwide",
+          "regions",
+          "countries",
+          "closes_on"
         ],
         "title": "OfferSourceResponse",
-        "description": "One place the offer was found."
+        "description": "One place the offer was found, with the places and closing date that it gave."
       },
       "OfferSummaryResponse": {
         "properties": {
@@ -1952,6 +2279,17 @@
             },
             "type": "array",
             "title": "Notices"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferGroupResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With it, the row is the first ad of the group"
           }
         },
         "type": "object",
@@ -1967,10 +2305,11 @@
           "posted_on",
           "added_at",
           "status_changed_at",
-          "notices"
+          "notices",
+          "group"
         ],
         "title": "OfferSummaryResponse",
-        "description": "An offer in the list, with the notices of the search profile."
+        "description": "A row of the list, with the notices of the search profile."
       },
       "ProfileOffersResponse": {
         "properties": {
@@ -2435,7 +2774,7 @@
           "excluded_by_rules": {
             "type": "integer",
             "title": "Excluded By Rules",
-            "description": "Not listed because of another rule, or because they are closed"
+            "description": "Not listed because of another rule, or because they are closed. Also the new ads saved as `dismissed` because the other ads of their group were"
           },
           "read": {
             "type": "integer",
@@ -2626,6 +2965,11 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete",
+            "description": "The search ended and did not read everything. `false` while it runs"
           }
         },
         "type": "object",
@@ -2638,7 +2982,8 @@
           "finished_at",
           "sources",
           "counts",
-          "warnings"
+          "warnings",
+          "incomplete"
         ],
         "title": "SearchResponse",
         "description": "A search: its progress, counters and warnings."
@@ -2667,6 +3012,29 @@
             "type": "integer",
             "title": "Countries Total",
             "description": "0 for a source that is not read country by country"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "The source was read to its end: its state is `done`"
+          },
+          "countries_missing": {
+            "type": "integer",
+            "title": "Countries Missing",
+            "description": "`countries_total` minus `countries_done`"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At",
+            "description": "The source asked not to be asked again before this time"
           }
         },
         "type": "object",
@@ -2674,7 +3042,10 @@
           "source",
           "state",
           "countries_done",
-          "countries_total"
+          "countries_total",
+          "complete",
+          "countries_missing",
+          "retry_at"
         ],
         "title": "SearchSourceResponse",
         "description": "How far the search got with one source."

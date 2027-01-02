@@ -14,6 +14,17 @@ SALARY_PERIODS: tuple[SalaryPeriod, ...] = get_args(SalaryPeriod)
 
 
 @dataclass(frozen=True)
+class CopyDetails:
+    """What one link says about the offer: its places, its text and when it closes."""
+
+    worldwide: bool
+    regions: tuple[str, ...]
+    countries: tuple[str, ...]
+    description: str | None
+    closes_on: date | None
+
+
+@dataclass(frozen=True)
 class OfferSource:
     """One place an offer was found. The links are kept exactly as they were received."""
 
@@ -21,6 +32,8 @@ class OfferSource:
     external_id: str
     page_url: str
     apply_url: str | None
+    # None while they are unknown: they were never kept for this link.
+    details: CopyDetails | None = None
 
 
 @dataclass(frozen=True)
