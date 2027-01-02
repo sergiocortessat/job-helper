@@ -124,10 +124,10 @@ describe("the form on the phone", () => {
 });
 
 describe("the main menu on the phone", () => {
-  it("lists Profiles before CVs", () => {
+  it("lists Jobs, then Profiles, then CVs", () => {
     renderWithProviders(<MainMenu />);
     const names = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(names).toEqual(["Profiles", "CVs"]);
+    expect(names).toEqual(["Jobs", "Profiles", "CVs"]);
   });
 
   it("marks the CVs page with a filled shape and a heavier text", () => {

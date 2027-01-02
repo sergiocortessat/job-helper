@@ -6,6 +6,7 @@
   "Header": {
     "productName": "job-helper",
     "menuLabel": "Main menu",
+    "jobs": "Jobs",
     "profiles": "Profiles",
     "cvs": "CVs",
     "theme": "Theme: {choice}",
@@ -538,5 +539,188 @@
     },
     "noAnswerText": "The profile may or may not have been deleted. What you typed is still here.",
     "unknownText": "The profile may not have been deleted. What you typed is still here."
+  },
+  "JobsPage": {
+    "tabTitle": "Jobs - job-helper",
+    "pendingTitle": "Jobs",
+    "titles": {
+      "new": "{count, plural, =0 {No new offers} one {# new offer} other {# new offers}}",
+      "saved": "{count, plural, =0 {No saved offers} one {# saved offer} other {# saved offers}}",
+      "applied": "{count, plural, =0 {No offers you applied to} one {# offer you applied to} other {# offers you applied to}}",
+      "interview": "{count, plural, =0 {No offers with an interview} one {# offer with an interview} other {# offers with an interview}}",
+      "all": "{count, plural, =0 {No offers in all} one {# offer in all} other {# offers in all}}"
+    },
+    "tabsLabel": "Offers by status",
+    "tabs": {
+      "new": "New {count}",
+      "saved": "Saved {count}",
+      "applied": "Applied {count}",
+      "interview": "Interview {count}",
+      "all": "All {count}"
+    },
+    "profile": "Profile",
+    "chooseProfile": "Choose a profile",
+    "statuses": {
+      "new": "New",
+      "saved": "Saved",
+      "applied": "Applied",
+      "interview": "Interview",
+      "offer": "I got an offer",
+      "rejected": "They said no",
+      "dismissed": "Not for me"
+    },
+    "closed": "Closed",
+    "workplaces": {
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "on_site": "On site"
+    },
+    "regions": {
+      "europe": "Europe",
+      "africa": "Africa",
+      "asia": "Asia",
+      "middle_east": "Middle East",
+      "north_america": "North America",
+      "latin_america": "Latin America",
+      "oceania": "Oceania"
+    },
+    "places": {
+      "anywhere": "Anywhere",
+      "moreCountries": "{place}, and {count, plural, one {# more country} other {# more countries}}",
+      "moreCities": "{place}, and {count, plural, one {# more city} other {# more cities}}",
+      "morePlaces": "{place}, and {count, plural, one {# more place} other {# more places}}"
+    },
+    "age": "{days, plural, =0 {Today} one {#\u00a0day\u00a0ago} other {#\u00a0days\u00a0ago}}",
+    "appliedAge": "{days, plural, =0 {Applied\u00a0today} one {Applied\u00a0#\u00a0day\u00a0ago} other {Applied\u00a0#\u00a0days\u00a0ago}}",
+    "notices": {
+      "location_text_restricts": "The text may exclude {country}",
+      "location_check_hiring": "Check if they hire from {country}",
+      "location_unknown": "The place is not stated",
+      "withoutCountry": {
+        "location_text_restricts": "The text may limit where you can be",
+        "location_check_hiring": "Check where they hire from"
+      },
+      "company_unknown": "The company is not named",
+      "contract_type_unknown": "The contract type is not stated",
+      "seniority_unknown": "The level is not stated",
+      "workplace_unknown": "The workplace is not stated",
+      "posting_date_unknown": "The publication date is not stated",
+      "description_missing": "There is no text to check"
+    },
+    "filters": {
+      "status": "Status",
+      "country": "Country",
+      "all": "All",
+      "allCountries": "All countries",
+      "noResults": "No results",
+      "remove": "Remove {name}"
+    },
+    "countryLine": "{shown} of {total, plural, one {# offer} other {# offers}} in this tab, counting those for anywhere or for a region with {country}.",
+    "showMore": "Show more",
+    "shown": "{shown} of {total} offers shown.",
+    "loading": "Loading your offers…",
+    "noProfileTitle": "No profiles yet",
+    "noProfile": {
+      "heading": "Create your first profile",
+      "text": "A profile says which jobs to look for, and where. The offers are listed for it.",
+      "create": "New profile"
+    },
+    "noOffers": {
+      "heading": "No offers yet",
+      "text": "A search is started from the API. Its offers show here."
+    },
+    "emptyTab": {
+      "heading": "Nothing in this tab",
+      "text": "No offer of this profile has this status now."
+    },
+    "noResults": {
+      "heading": "No offers match your filters",
+      "text": "Clear the filters to see every offer of this tab.",
+      "clear": "Clear filters"
+    },
+    "notFoundTitle": "This profile does not exist",
+    "notFoundText": "It may have been removed, or the address is wrong.",
+    "goToJobs": "Go to Jobs",
+    "checkFailed": "The app could not check for changes. What you see may be old.",
+    "profilesFailed": "The list of your profiles could not be loaded.",
+    "tryAgain": "Try again",
+    "errors": {
+      "apiDown": {
+        "title": "The API does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "databaseDown": {
+        "title": "The database does not answer",
+        "text": "Check that it is running, then try again."
+      },
+      "unknownError": {
+        "title": "Something went wrong",
+        "text": "This page could not be loaded. Try again."
+      }
+    },
+    "back": {
+      "new": "New offers",
+      "saved": "Saved offers",
+      "applied": "Applied offers",
+      "interview": "Interviews",
+      "all": "All offers"
+    },
+    "sources": {
+      "jobicy": "Jobicy",
+      "himalayas": "Himalayas"
+    },
+    "openOn": "Open on {source}",
+    "links": "Links",
+    "textOnPage": "the text on this page",
+    "showHidden": "Show {count} more",
+    "inCities": "In {count} cities",
+    "inPlaces": "In {count} places",
+    "toCheck": "To check",
+    "inShort": {
+      "heading": "In short",
+      "applied": "Applied",
+      "level": "Level",
+      "contract": "Contract",
+      "salary": "Salary",
+      "closes": "Closes",
+      "notStated": "Not stated"
+    },
+    "salary": {
+      "exact": "{amount}",
+      "from": "From {amount}",
+      "upTo": "Up to {amount}",
+      "periods": {
+        "hourly": "an hour",
+        "weekly": "a week",
+        "fortnightly": "every two weeks",
+        "monthly": "a month",
+        "annual": "a year"
+      }
+    },
+    "noText": "This offer has no text. You can read it at its source.",
+    "loadingOffer": "Loading the offer…",
+    "offerGone": "This offer no longer exists",
+    "backToList": "Back to the list",
+    "actions": {
+      "new": "Move back to New",
+      "saved": "Save",
+      "applied": "I applied",
+      "interview": "I have an interview",
+      "offer": "I got an offer",
+      "rejected": "They said no",
+      "dismissed": "Not for me",
+      "dismissedAll": "Not for me, all {count}"
+    },
+    "messages": {
+      "dismissed": "“{title}” is not for you.",
+      "dismissedCities": "“{title}” is not for you, in its {count} cities.",
+      "dismissedPlaces": "“{title}” is not for you, in its {count} places.",
+      "undo": "Undo",
+      "movedToSaved": "{count, plural, one {“{title}” went to Saved: this profile does not list it as new.} other {# offers of “{title}” went to Saved: this profile does not list them as new.}}",
+      "failed": "The mark of “{title}” could not be saved. Nothing changed.",
+      "marked": "“{title}” is now: {status}.",
+      "restored": "{count, plural, one {“{title}” is back: {status}.} other {The # offers of “{title}” are back: {status}.}}"
+    },
+    "dismissedOn": "You said “Not for me” on {date}."
   }
 }

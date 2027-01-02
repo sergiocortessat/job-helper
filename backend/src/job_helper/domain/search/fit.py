@@ -1,4 +1,4 @@
-"""Says how well the places of a copy of an offer fit a search profile. Lower is better."""
+"""How the places of an offer fit a search profile. In a rank, lower is better."""
 
 from job_helper.domain.profiles.search_profile import SearchAreas
 from job_helper.domain.search.location import covered_countries
@@ -32,3 +32,20 @@ def fit_rank(
     if worldwide:
         return after_countries + 1
     return after_countries + 2
+
+
+def order_countries(
+    countries: tuple[str, ...], work_country: str | None, areas: SearchAreas
+) -> tuple[str, ...]:
+    """The countries as a profile reads them.
+
+    The country of work first, then the countries chosen by hand in their saved order, then
+    the rest by code.
+    """
+    first = (work_country, *areas.countries)
+
+    def order(country: str) -> tuple[int, str]:
+        position = first.index(country) if country in first else len(first)
+        return position, country
+
+    return tuple(sorted(countries, key=order))

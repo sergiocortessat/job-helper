@@ -321,6 +321,9 @@ export const loadOfferOffersOfferIdGetOptions = (options: Options<LoadOfferOffer
  * Set the status of an offer
  *
  * Change the status and return the offer. Marking the same status changes nothing.
+ *
+ * With `profile_id`, an offer asked back to `new` gets `saved` if that profile does not
+ * list it as new: read `status` in the answer.
  */
 export const markOfferOffersOfferIdMarkPostMutation = (options?: Partial<Options<MarkOfferOffersOfferIdMarkPostData>>): UseMutationOptions<MarkOfferOffersOfferIdMarkPostResponse, MarkOfferOffersOfferIdMarkPostError, Options<MarkOfferOffersOfferIdMarkPostData>> => {
     const mutationOptions: UseMutationOptions<MarkOfferOffersOfferIdMarkPostResponse, MarkOfferOffersOfferIdMarkPostError, Options<MarkOfferOffersOfferIdMarkPostData>> = {

@@ -1,11 +1,12 @@
 "use client";
 
-import { FileText, User } from "lucide-react";
+import { Briefcase, FileText, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/lib/i18n/navigation";
 
 // Only the pages that exist. `label` is a key of the "Header" texts.
 const ITEMS = [
+  { href: "/jobs", label: "jobs", Icon: Briefcase },
   { href: "/profiles", label: "profiles", Icon: User },
   { href: "/cvs", label: "cvs", Icon: FileText },
 ] as const;

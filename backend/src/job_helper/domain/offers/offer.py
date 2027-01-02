@@ -13,6 +13,11 @@ SalaryPeriod = Literal["hourly", "weekly", "fortnightly", "monthly", "annual"]
 SALARY_PERIODS: tuple[SalaryPeriod, ...] = get_args(SalaryPeriod)
 
 
+def is_closed(closes_on: date | None, *, today: date) -> bool:
+    """Say whether the closing date has passed. Without one, an offer is not closed."""
+    return closes_on is not None and closes_on < today
+
+
 @dataclass(frozen=True)
 class CopyDetails:
     """What one link says about the offer: its places, its text and when it closes."""

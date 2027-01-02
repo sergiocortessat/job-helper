@@ -4,13 +4,20 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
 
-from job_helper.domain.offers.offer import Offer, OfferSource, OfferStatus, SalaryPeriod
+from job_helper.domain.offers.offer import (
+    Offer,
+    OfferSource,
+    OfferStatus,
+    SalaryPeriod,
+    is_closed,
+)
 
 # The presentation cannot import the domain, so it takes these types from here.
 __all__ = [
     "GroupAd",
     "OfferCounts",
     "OfferGroup",
+    "OfferLink",
     "OfferStatus",
     "OfferSummary",
     "ProfileOffers",
@@ -37,13 +44,27 @@ class _ListedFields:
     added_at: datetime
     status_changed_at: datetime
     notices: tuple[str, ...]
+    # Its closing date has passed.
+    closed: bool
+    # The named countries and those of the named regions, by code.
+    open_countries: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class OfferLink:
+    """The page of an offer at one source."""
+
+    source: str
+    page_url: str
 
 
 @dataclass(frozen=True)
 class GroupAd(_ListedFields):
-    """One ad of a group, with its place as the title writes it."""
+    """One ad of a group, with its place as the title writes it and its links."""
 
     place: str
+    # The best one for the profile first.
+    links: tuple[OfferLink, ...]
 
 
 @dataclass(frozen=True)
@@ -52,8 +73,9 @@ class OfferGroup:
 
     # Without the place.
     title: str
-    # The place of the first ad.
+    # The place of the first ad, and whether it has more than the country.
     place: str
+    place_has_city: bool
     ad_count: int
     more_ads: int
     notices: tuple[str, ...]
@@ -89,6 +111,8 @@ class ProfileOffers:
 
     counts: OfferCounts
     offers: tuple[OfferSummary, ...]
+    # The country the profile works from.
+    work_country: str | None
 
 
 @dataclass(frozen=True)
@@ -132,9 +156,11 @@ class SavedOffer:
     status: OfferStatus
     status_changed_at: datetime
     sources: tuple[SavedOfferSource, ...]
+    # Its closing date has passed.
+    closed: bool
 
 
-def to_saved_offer(offer: Offer) -> SavedOffer:
+def to_saved_offer(offer: Offer, *, today: date) -> SavedOffer:
     """Translate a saved offer from the domain."""
     return SavedOffer(
         id=offer.id,
@@ -157,6 +183,7 @@ def to_saved_offer(offer: Offer) -> SavedOffer:
         status=offer.status,
         status_changed_at=offer.status_changed_at,
         sources=tuple(_to_saved_source(source) for source in offer.sources),
+        closed=is_closed(offer.closes_on, today=today),
     )
 
 

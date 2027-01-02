@@ -1,21 +1,25 @@
 """Use case: list the offers of a search profile."""
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from job_helper.application.offers.offer_content import (
     GroupAd,
     OfferCounts,
     OfferGroup,
+    OfferLink,
     OfferSummary,
     ProfileOffers,
 )
 from job_helper.application.ports import OfferStore, SearchProfileStore
 from job_helper.domain.offers.grouping import Ad, AdGroup, group_ads, group_key
+from job_helper.domain.offers.title_place import has_city
 from job_helper.domain.profiles.search_profile import SearchProfile
+from job_helper.domain.search.evaluation import rank_copies
+from job_helper.domain.search.fit import order_countries
 from job_helper.shared.errors import SearchProfileNotFoundError
 
 
@@ -35,14 +39,23 @@ def list_profile_offers(
     if profile is None:
         raise SearchProfileNotFoundError()
     # `now` is in UTC, so a closing date is compared with the day in UTC.
-    listed = offers.list_for_profile(profile_id, today=now().date())
-    rows = _group_rows(offers, profile, listed)
+    today = now().date()
+    listed = [
+        _order_countries(offer, profile)
+        for offer in offers.list_for_profile(profile_id, today=today)
+    ]
+    rows = _group_rows(offers, profile, listed, today=today)
     counts = OfferCounts(**Counter(row.status for row in rows))
-    return ProfileOffers(counts=counts, offers=tuple(rows))
+    return ProfileOffers(counts=counts, offers=tuple(rows), work_country=profile.work_country)
+
+
+def _order_countries(offer: OfferSummary, profile: SearchProfile) -> OfferSummary:
+    countries = order_countries(offer.countries, profile.work_country, profile.search_areas)
+    return replace(offer, countries=countries)
 
 
 def _group_rows(
-    offers: OfferStore, profile: SearchProfile, listed: list[OfferSummary]
+    offers: OfferStore, profile: SearchProfile, listed: list[OfferSummary], *, today: date
 ) -> list[OfferSummary]:
     """The rows of the list, in the same order, with each group as one row."""
     # Only the texts of the new offers that share a key with another one are read.
@@ -64,6 +77,7 @@ def _group_rows(
     )
     group_by_id = {ad.id: group for group in groups for ad in group.ads}
     offers_by_id = {offer.id: offer for offer in candidates}
+    links = _load_links(offers, profile, list(group_by_id), today=today)
 
     rows: list[OfferSummary] = []
     shown: set[UUID] = set()
@@ -74,8 +88,21 @@ def _group_rows(
         # A group is shown at its newest ad, which comes first in the list.
         elif offer.id not in shown:
             shown.update(ad.id for ad in group.ads)
-            rows.append(_to_row(group, offers_by_id))
+            rows.append(_to_row(group, offers_by_id, links))
     return rows
+
+
+def _load_links(
+    offers: OfferStore, profile: SearchProfile, offer_ids: Sequence[UUID], *, today: date
+) -> dict[UUID, tuple[OfferLink, ...]]:
+    """The links of each offer, in the order in which the offer has them when it is read."""
+    return {
+        offer.id: tuple(
+            OfferLink(source.source, source.page_url)
+            for source, _ in rank_copies(offer, profile, today=today)
+        )
+        for offer in offers.load_many(offer_ids)
+    }
 
 
 def _to_ad(offer: OfferSummary, text: str | None) -> Ad:
@@ -92,16 +119,21 @@ def _to_ad(offer: OfferSummary, text: str | None) -> Ad:
     )
 
 
-def _to_row(group: AdGroup, offers_by_id: dict[UUID, OfferSummary]) -> OfferSummary:
+def _to_row(
+    group: AdGroup,
+    offers_by_id: dict[UUID, OfferSummary],
+    links: dict[UUID, tuple[OfferLink, ...]],
+) -> OfferSummary:
     """The first ad of the group, with the group."""
     ads = []
     for placed in group.ads:
         fields = asdict(offers_by_id[placed.id])
         del fields["group"]
-        ads.append(GroupAd(**fields, place=placed.place))
+        ads.append(GroupAd(**fields, place=placed.place, links=links[placed.id]))
     content = OfferGroup(
         title=group.title,
         place=group.ads[0].place,
+        place_has_city=has_city(group.ads[0].place),
         ad_count=len(ads),
         more_ads=len(ads) - 1,
         notices=group.notices,

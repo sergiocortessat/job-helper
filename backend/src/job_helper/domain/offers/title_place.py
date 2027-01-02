@@ -10,6 +10,10 @@ _FINAL_BRACKETS = re.compile(r"(?P<rest>.*)[(\[](?P<part>[^()\[\]]*)[)\]]\s*")
 _DASH_OR_PIPE = re.compile(r"(?P<rest>.*) [-–|] (?P<part>.*)")
 # "City, Country" or "City, Area, Country".
 _MAX_PARTS = 3
+# Parts that say how the job is done and not where, written without spaces or hyphens.
+_NOT_PLACES = frozenset(
+    ("remote hybrid onsite hourly fulltime parttime contract freelance permanent temporary").split()
+)
 
 
 def split_place(title: str) -> tuple[str, str] | None:
@@ -17,7 +21,8 @@ def split_place(title: str) -> tuple[str, str] | None:
 
     The place is the text in brackets at the end or, without them, after the last dash or
     pipe: a country, or up to three parts with commas that end in one. Without brackets,
-    dashes or pipes, it is only a country after the last comma.
+    dashes or pipes, it is only a country after the last comma. The parts that are not a
+    place, such as "Remote", are left out of the place that is returned.
 
     Return `None` when that part is not a place, or when nothing else is left.
     """
@@ -37,7 +42,22 @@ def split_place(title: str) -> tuple[str, str] | None:
     rest, place = rest.strip(), place.strip()
     if not is_place or not rest:
         return None
-    return rest, place
+    return rest, _without_not_places(place)
+
+
+def has_city(place: str) -> bool:
+    """Say whether a place of `split_place` has a part before its country."""
+    return "," in place
+
+
+def _without_not_places(place: str) -> str:
+    """The place without the parts that are not one. Its country always stays."""
+    parts = [part.strip() for part in place.split(",")]
+    return ", ".join(part for part in parts if not _is_not_place(part))
+
+
+def _is_not_place(part: str) -> bool:
+    return normalize(part).replace("-", "").replace(" ", "") in _NOT_PLACES
 
 
 def _country_key(name: str) -> str:

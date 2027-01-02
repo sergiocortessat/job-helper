@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,6 +13,7 @@ from job_helper.application.offers.load_offer import load_offer
 from job_helper.application.offers.mark_offer import mark_offer
 from job_helper.application.offers.offer_content import OfferSummary
 from job_helper.domain.offers.offer import OFFER_STATUSES
+from job_helper.domain.profiles.search_profile import SearchAreas
 from job_helper.shared.errors import OfferNotFoundError, SearchProfileNotFoundError
 
 PROFILE = uuid4()
@@ -32,6 +34,8 @@ def summary(status: str, **changes) -> OfferSummary:
         added_at=NOW,
         status_changed_at=NOW,
         notices=(),
+        closed=False,
+        open_countries=(),
     )
     return OfferSummary(**{**base.__dict__, **changes})
 
@@ -41,7 +45,10 @@ class FakeProfiles:
     known: set[UUID] = field(default_factory=set)
 
     def load(self, profile_id):
-        return object() if profile_id in self.known else None
+        if profile_id not in self.known:
+            return None
+        areas = SearchAreas(worldwide=True, regions=(), countries=())
+        return SimpleNamespace(work_country=None, search_areas=areas)
 
 
 @dataclass

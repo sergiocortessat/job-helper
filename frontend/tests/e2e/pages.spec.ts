@@ -12,9 +12,9 @@ test("fits 320 px, passes the WCAG 2.2 AA check and calls only this machine", as
   for (const path of ["/", "/no-such-page"]) {
     await page.goto(path);
     if (path === "/") {
-      await expect(page).toHaveURL(/\/cvs$/);
+      await expect(page).toHaveURL(/\/jobs$/);
       // Measure the settled page, after the list has arrived.
-      await expect(page.getByRole("status")).not.toContainText(en.CvsPage.loading);
+      await expect(page.getByText(en.JobsPage.loading)).toHaveCount(0);
     }
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

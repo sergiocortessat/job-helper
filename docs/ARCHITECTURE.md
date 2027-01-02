@@ -55,11 +55,11 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
 | `application/profiles/` | Use cases of the search profiles: save, list, load, revise and delete. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
 | `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
-| `application/offers/` | Use cases of the saved offers: list those of a search profile, load one, mark its status and mark several at once (`mark_offers.py`). `offer_content.py` has the shapes they return. The list leaves out a `new` offer whose closing date is before today (UTC) and shows a group as one row. Loaded with a profile, an offer has its links in the order for that profile and the text of the first one. |
+| `application/offers/` | Use cases of the saved offers: list those of a search profile, load one, mark its status and mark several at once (`mark_offers.py`). `status_change.py` has what both marks share: asked back to `new` with a profile, an offer gets `new` only if that profile would list it as new, and `saved` if not, from the stored evaluation. `offer_content.py` has the shapes they return. The list leaves out a `new` offer whose closing date is before today (UTC) and shows a group as one row. Loaded with a profile, an offer has its links in the order for that profile and the text of the first one. |
 | `domain/offers/` | `Offer`, `OfferSource`, `Evaluation` and `FoundOffer` (an offer as a source gives it, not saved yet), and the codes of the statuses and salary periods. `CopyDetails` is what one link says: places, text and closing date; a link without it is unknown. `title_match.py` has `title_matches`: whether a title has all the words of a job title or synonym. `title_place.py` splits the place off a title (`split_place`), `text_similarity.py` compares the words of two texts, and `grouping.py` groups the ads of one job (`group_ads`) and says whether a new one arrives dismissed (`arrives_dismissed`). |
 | `domain/regions.py` | The countries of each region a search profile can choose. The file names its source and the differences. |
 | `domain/place_names.py` | The names of countries and regions in English and Spanish. |
-| `domain/search/` | The [rules without AI](ROADMAP.md#rules-without-ai). `evaluation.py` has `evaluate_offer` (one copy against one profile), `rank_copies` (the links of an offer, the best for the profile first) and `evaluate_saved_offer` (all its copies), `fit.py` says how well some places fit a profile (`fit_rank`), `filters.py` the filters, `location.py` the location rule, `location_phrases.py` the reading of the text, `duplicates.py` the finding and joining of duplicates, and `verdict.py` the codes and the result. |
+| `domain/search/` | The [rules without AI](ROADMAP.md#rules-without-ai). `evaluation.py` has `evaluate_offer` (one copy against one profile), `rank_copies` (the links of an offer, the best for the profile first) and `evaluate_saved_offer` (all its copies), `fit.py` says how well some places fit a profile (`fit_rank`) and orders the countries for it (`order_countries`), `filters.py` the filters, `location.py` the location rule, `location_phrases.py` the reading of the text, `duplicates.py` the finding and joining of duplicates, and `verdict.py` the codes and the result. |
 | `domain/search/run.py`, `repeat.py`, `tally.py`, `country_order.py` | `SearchRun`, the progress of each source and whether the search is incomplete; what a new search asks of each source (`plan_sources`); the counters of one search, kept in memory while it runs; and the order in which the countries are asked. |
 | `application/search/` | `start_search`, `run_search`, `save_found_offers`, `recheck_offers`, `load_search` and `load_last_search`. `search_content.py` has the shape they return. |
 | `application/offers/offer_batch.py` | `OfferBatch`: the offers of one answer of a source, the entries skipped, the unknown places, whether offers were left unread, the countries done and the step that ends with it. |
@@ -88,7 +88,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 **A mark during a search.** The transaction of an answer locks each saved offer it reads, so a mark of the person waits for it. `save_joined` never writes the status, its date or the date the offer was added. The same transaction locks the profile against deletion, not against edits.
 
-**Several offers at once.** The transaction of an answer, the recheck and a mark of several offers take the same advisory lock first (`pg_advisory_xact_lock`), so one waits for the other to end instead of waiting for each other's rows. The mark of one offer does not take it. Before deciding whether a new ad arrives dismissed, the transaction also locks the saved offers of that company.
+**Several offers at once.** The transaction of an answer, the recheck, a mark of several offers and any mark with a profile (`OfferStore.open_batch`) take the same advisory lock first (`pg_advisory_xact_lock`), so one waits for the other to end instead of waiting for each other's rows. The mark of one offer without a profile does not take it. Before deciding whether a new ad arrives dismissed, the transaction also locks the saved offers of that company.
 
 **Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
 
@@ -293,14 +293,14 @@ The four layers of the backend do not apply here. The rules, the use cases and t
 | `app/[locale]/` | The root layout and thin pages that only put sections together |
 | `features/<name>/` | One feature, self-contained |
 | `app/globals.css` | The colour, text size and radius variables of [DESIGN.md](DESIGN.md#colours), light and dark. Colours are written only here. A colour that differs is one `light-dark()` pair, and `data-theme` on `<html>` picks the side |
-| `components/ui/` | The shared button, fields, dialog, folding part, file button, choice menu, lists, boxes of values, tickable choices and tabs, most built on Base UI, and any component that shadcn/ui adds |
+| `components/ui/` | The shared button, fields, dialog, folding part, file button, choice menu, lists, boxes of values, tickable choices, tabs, chips, list rows, notices, bar of actions and text link, most built on Base UI, and any component that shadcn/ui adds |
 | `components/layout/` | The page frame, with its header and title, the main menu and the theme switch |
 | `components/shared/` | App components used by two or more features: the parts the CV and profile forms share, such as the foldable parts, lists of items, text field, save bar, error notice, dialogs and loading states, the [check for changes](#saved-items-in-memory) and the notice with "Try again" |
-| `hooks/`, `providers/` | Shared hooks, such as saving a form, reading a saved item and the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
+| `hooks/`, `providers/` | Shared hooks, such as saving a form, reading a saved item, naming countries and languages (`use-names.ts`) and the one that [asks before leaving](#leaving-with-unsaved-changes), and providers |
 | `lib/api/` | `generated/`, the client that `make client` writes and nobody edits by hand, and `client.ts`, which gives it the address of the API and a 10-second limit; and `errors.ts`, which tells what went wrong in a call |
 | `lib/i18n/` | The translations setup, described in [ROADMAP.md](ROADMAP.md#web-app-translations) |
 | `lib/theme.ts` | The theme choice: reads it, applies it and saves it, without React |
-| `lib/` (other files) | Logic without React that features and components share: the [copy of a saved item](#saved-items-in-memory), reading a save error, the loading state of a request, handing a new item to its page, field ids, searching names, splitting typed values and class names |
+| `lib/` (other files) | Logic without React that features and components share: the [copy of a saved item](#saved-items-in-memory), reading a save error, the loading state of a request, handing a new item to its page, field ids, searching names, splitting typed values, the country codes (`countries.ts`) and class names |
 | `locales/` | The visible texts |
 | `tests/unit/`, `tests/e2e/` | Tests |
 
@@ -349,7 +349,7 @@ app  ->  features  ->  components, hooks, providers, lib
 | Global state | No global store until something needs it |
 | Forms | React Hook Form. On "Save CV", Zod checks the shape and the names of the added contact details. On "Save profile", the browser checks, mostly with Zod, that the required fields are filled, the name has up to 100 characters, the oldest offer is a whole number of days from 1 to 36500, and no unknown name is left in a box with a fixed list. The backend has the final word |
 
-The codes of countries, languages, regions and workplaces are constants in `features/profiles/constants/codes.ts`, and a test compares them with the backend's. The names of countries and languages come from `Intl.DisplayNames` in the language of the page. The server and the browser may know different names, so they are drawn only after the API answers, which happens in the browser.
+The codes of countries are constants in `lib/countries.ts`, which Jobs and Profiles use, and those of languages, regions and workplaces are in `features/profiles/constants/codes.ts`. A test compares them with the backend's. The names of countries and languages come from `Intl.DisplayNames` in the language of the page. The server and the browser may know different names, so they are drawn only after the API answers, which happens in the browser.
 
 The server does not know the theme choice. So `app/[locale]/layout.tsx` puts a small script of `lib/theme.ts` in the `<head>`, which sets `data-theme` before the first paint and before the code of the app runs. Without it, a page with a stored choice would first show the colours of the system.
 
@@ -385,6 +385,16 @@ When "Load the saved version" fails, only its own notice shows, not also the one
 The name for the [message after deleting](DESIGN.md#deleting) is handed to the next page in memory only.
 
 **Pages.** `experimental.staleTimes` in `next.config.ts` keeps a visited page in the browser for 30 days, for dynamic and static pages. Without it, Next.js asks the web server for a dynamic page on each visit, and the copy cannot be drawn at once. The flag is experimental in Next.js. It is safe here because the pages hold no data of the person: the browser reads that from the API.
+
+### Jobs
+
+`features/jobs/` is the [Jobs page](DESIGN.md#jobs). Which offers a country counts for, the order of places and links, whether an offer is closed and whether it can go back to New come from the API; `utils/` filters on those fields and puts them in words. Until the API answers, it also draws a mark over the list that was read: it takes an ad out of its group, makes a single remaining ad a plain row and corrects the counts.
+
+- **The address is the state.** `/jobs?profile=&tab=&status=&country=&offer=` is read with `useSearchParams` (inside `Suspense`) and written with `history.pushState` or `replaceState`, so no change asks the web server for a page. A tab, and an offer on the phone, are pushed; filters, the profile and an offer on desktop replace. Tabs and rows are real links whose `onNavigate` cancels the navigation.
+- **One list per profile** serves every tab and filter. It is drawn from its copy and asked again on each visit, on a change of tab or filter and on window focus. With a profile in the address, it and the list of profiles are asked at once.
+- **The open offer** is asked only while it is on screen. What the row has is drawn at once, and the text when it arrives; the copy stays in memory and is asked again behind.
+- **Marks** are one mutation, sent one after another (`scope`). While they run, they are drawn over the list that was read, without changing the copy in memory, so a failed one is simply no longer drawn. An answer is written into the copies, and the lists and offers are asked again. A change to New is drawn as New and corrected by the answer.
+- **Font of the offer:** Source Serif 4 is declared in the root layout with `preload: false`, so its file is downloaded only when there is offer text to draw.
 
 ### Shared components
 

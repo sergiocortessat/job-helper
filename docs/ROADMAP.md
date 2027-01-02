@@ -17,7 +17,7 @@ The current tool works, but it depends on editing files, on reading LinkedIn thr
 | 1a. API for my data | Done |
 | Pause: frontend rules | Done |
 | 1b. Web app for my data | Done |
-| 2. Search without AI | In progress |
+| 2. Search without AI | In progress: [task 6](#tasks-of-delivery-2), the search from the page, is left |
 | 3. Scoring | Pending |
 | 4. More of the market | Pending |
 | 5. CV and cover letter | Pending |
@@ -354,7 +354,6 @@ A search of all of Europe on Himalayas is about one query per country for each t
 
 Not done yet, and needed by these terms:
 
-- Credit and links, and how a saved offer that has closed is shown: task 5 of delivery 2.
 - Deleting closed offers: a `new` one whose closing date has passed is left out of the list and stays in the database.
 - Answers are not cached. The limits on repeated requests are the hour after a source was read to its end, for the same version of a profile, and the wait a source asks for. The hour counts for one profile, so another or an edited one asks again at once, and so does a source that did not end and asked for no wait, although Jobicy asks for automated passes at most once an hour.
 
@@ -436,7 +435,7 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 
 It covers the [copies and groups](#rules-without-ai) of an offer, and [going on with a search](USAGE.md#searching-the-same-profile-again) that did not end.
 
-5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list.
+5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list. Done: see [the Jobs page](DESIGN.md#jobs) and [how to use it](USAGE.md#jobs-page-v2).
    - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there. Also the countries beside each link, the row of a [group](USAGE.md#groups-in-the-list) (such as "Warsaw, Poland, and 52 more cities"), its notice when no ad fits, and "Not for me" and undo of a whole group.
 6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
    - **Progress and result:** the progress card stays on top until the end, then becomes the result: new offers, offers already in the list and offers left out by title. "New" counts the new ones from the start.

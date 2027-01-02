@@ -42,16 +42,15 @@ const cvRow = (name: string, day = "30") => ({
   updated_at: `2026-12-${day}T12:00:00Z`,
 });
 
-test("opens / and lists the saved CVs in the API order", async ({ page, request }) => {
+test("opens /cvs and lists the saved CVs in the API order", async ({ page, request }) => {
   await createCv(request, `Alpha ${randomUUID().slice(0, 6)}`);
   await createCv(request, `Beta ${randomUUID().slice(0, 6)}`);
   const apiOrder = (await (await request.get(`${API_URL}/resumes`)).json()).map(
     (cv: { name: string }) => cv.name,
   );
 
-  await page.goto("/");
+  await page.goto("/cvs");
 
-  await expect(page).toHaveURL(/\/cvs$/);
   const rows = rowsOf(page);
   await expect(rows.first()).toBeVisible();
   const shown = await rows.allTextContents();
@@ -223,7 +222,7 @@ test("calls only this machine", async ({ page, request }) => {
   const hosts = new Set<string>();
   page.on("request", (req) => hosts.add(new URL(req.url()).hostname));
 
-  await page.goto("/");
+  await page.goto("/cvs");
   await expect(rowsOf(page).first()).toBeVisible();
 
   for (const host of hosts) expect(LOCAL_HOSTS).toContain(host);

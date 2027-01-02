@@ -20,6 +20,10 @@ class MarkOfferRequest(BaseModel):
     status: OfferStatus = Field(
         description='`dismissed` is your "Not for me"; `rejected` means the company said no'
     )
+    profile_id: UUID | None = Field(
+        default=None,
+        description="With it, `new` becomes `saved` if this profile does not list the offer as new",
+    )
 
 
 class MarkOffersRequest(BaseModel):
@@ -30,6 +34,10 @@ class MarkOffersRequest(BaseModel):
     offer_ids: list[UUID] = Field(min_length=1, max_length=500)
     status: BulkStatus = Field(
         description="`dismissed` changes only `new` offers; `new` only `dismissed` ones"
+    )
+    profile_id: UUID | None = Field(
+        default=None,
+        description="With it, `new` becomes `saved` if this profile does not list the offer as new",
     )
 
 
@@ -53,13 +61,26 @@ class _OfferFields(_Response):
     posted_on: date | None
     added_at: datetime
     status_changed_at: datetime
+    closed: bool = Field(description="The closing date is before today in UTC")
+
+
+_OPEN_COUNTRIES = "The named countries and those of the named regions"
+
+
+class OfferLinkResponse(_Response):
+    """The page of an offer at one source."""
+
+    source: str
+    page_url: str
 
 
 class OfferAdResponse(_OfferFields):
     """One ad of a group, with the notices of the search profile."""
 
     notices: list[str]
-    place: str = Field(description="As the title writes it")
+    open_countries: list[str] = Field(description=_OPEN_COUNTRIES)
+    place: str = Field(description="As the title writes it, without what is not a place")
+    links: list[OfferLinkResponse] = Field(description="The best one for the profile first")
 
 
 class OfferGroupResponse(_Response):
@@ -67,6 +88,7 @@ class OfferGroupResponse(_Response):
 
     title: str = Field(description="Without the place")
     place: str = Field(description="The place of the first ad")
+    place_has_city: bool = Field(description="`place` has more than the country")
     ad_count: int
     more_ads: int = Field(description="`ad_count` minus one")
     notices: list[str]
@@ -77,6 +99,7 @@ class OfferSummaryResponse(_OfferFields):
     """A row of the list, with the notices of the search profile."""
 
     notices: list[str]
+    open_countries: list[str] = Field(description=_OPEN_COUNTRIES)
     group: OfferGroupResponse | None = Field(
         description="With it, the row is the first ad of the group"
     )
@@ -86,6 +109,9 @@ class MarkOffersResponse(_Response):
     """The offers whose status changed."""
 
     changed_ids: list[UUID]
+    saved_ids: list[UUID] = Field(
+        description="The ones of `changed_ids` that were asked back to `new` and went to `saved`"
+    )
 
 
 class OfferCountsResponse(_Response):
@@ -105,6 +131,7 @@ class ProfileOffersResponse(_Response):
 
     counts: OfferCountsResponse
     offers: list[OfferSummaryResponse]
+    work_country: str | None = Field(description="The country the profile works from")
 
 
 class OfferSourceResponse(_Response):

@@ -28,6 +28,13 @@ type Props = {
   options: readonly Option[];
   placeholder: string;
   readOnly?: boolean;
+  /**
+   * "header": the label is only read aloud, the border is the header's and a long name is cut
+   * with an ellipsis. "inline": on desktop the label is beside the box.
+   */
+  variant?: "header" | "inline";
+  /** For a filter: nothing chosen is a value too, such as "All", and is drawn like one. */
+  placeholderIsValue?: boolean;
   /** With it, the chosen value has a button to remove it, and this gives the button's name. */
   removeLabel?: (name: string) => string;
 } & (
@@ -39,6 +46,8 @@ type Props = {
 /** One option chosen from a list. */
 export function Select(props: Props) {
   const { label, hint, error, id, value, onValueChange, options, placeholder, readOnly } = props;
+
+  const inHeader = props.variant === "header";
 
   const locale = useLocale();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +73,7 @@ export function Select(props: Props) {
       onValueChange={(next) => onValueChange(next ?? "")}
       readOnly={readOnly}
     >
-      <div className="relative">
+      <div className={cn("relative", props.variant === "inline" && "lg:w-60")}>
         <SelectPrimitive.Trigger
           ref={triggerRef}
           id={id}
@@ -72,12 +81,15 @@ export function Select(props: Props) {
           className={cn(
             controlClasses,
             "flex cursor-default items-center justify-between gap-3 py-2 text-left",
+            inHeader && "border-header-border",
           )}
         >
           <SelectPrimitive.Value
             placeholder={placeholder}
             className={cn(
-              "wrap-anywhere min-w-0 data-placeholder:text-muted-foreground",
+              "min-w-0",
+              !props.placeholderIsValue && "data-placeholder:text-muted-foreground",
+              inHeader ? "truncate" : "wrap-anywhere",
               // Leaves room for the remove button, which is on top of the box.
               removable && "mr-11",
             )}
@@ -127,7 +139,13 @@ export function Select(props: Props) {
   );
 
   return (
-    <Field label={label} hint={hint} error={error}>
+    <Field
+      label={label}
+      hideLabel={inHeader}
+      hint={hint}
+      error={error}
+      className={cn(props.variant === "inline" && "lg:flex-row lg:items-center lg:gap-3")}
+    >
       {props.searchable ? (
         <SelectPrimitive.FilterProvider
           autoHighlight

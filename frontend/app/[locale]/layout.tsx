@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Source_Serif_4, Space_Grotesk } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -13,6 +13,13 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin", "latin-ext"],
   variable: "--font-space-grotesk",
+});
+// Only for the words of an offer. Without `preload`, the file is downloaded when there are
+// words to draw with it, and not with the page.
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-source-serif",
+  preload: false,
 });
 
 // Without "cover", the safe area insets of the phone are always 0.
@@ -44,7 +51,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     // The script in the head adds the theme to <html> before React takes over.
     <html
       lang={locale}
-      className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      className={`${inter.variable} ${spaceGrotesk.variable} ${sourceSerif.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

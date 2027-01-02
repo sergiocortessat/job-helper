@@ -28,14 +28,16 @@ def load_offer(
     offer = offers.load(offer_id)
     if offer is None:
         raise OfferNotFoundError()
+    # `now` is in UTC, so a closing date is compared with the day in UTC.
+    today = now().date()
     if profile_id is None:
-        return to_saved_offer(offer)
+        return to_saved_offer(offer, today=today)
 
     profile = profiles.load(profile_id)
     if profile is None:
         raise SearchProfileNotFoundError()
-    # `now` is in UTC, so a closing date is compared with the day in UTC.
-    ranked = rank_copies(offer, profile, today=now().date())
+    ranked = rank_copies(offer, profile, today=today)
     sources = tuple(source for source, _ in ranked)
     best_copy = as_copy(offer, sources[0])
-    return to_saved_offer(replace(offer, description=best_copy.description, sources=sources))
+    best_offer = replace(offer, description=best_copy.description, sources=sources)
+    return to_saved_offer(best_offer, today=today)

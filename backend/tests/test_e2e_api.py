@@ -77,6 +77,7 @@ def test_the_end_to_end_api_starts_with_fake_sources_and_no_real_one(monkeypatch
     monkeypatch.setenv("E2E_DATABASE_URL", "postgresql://localhost/job_helper_e2e")
     monkeypatch.setattr(e2e_api, "create_database_engine", lambda url: _NoEngine())
     monkeypatch.setattr(e2e_api, "rebuild_database", lambda *args, **kwargs: None)
+    monkeypatch.setattr(e2e_api, "_save_closed_offer", lambda engine: None)
     served = []
     monkeypatch.setattr(e2e_api.uvicorn, "run", lambda app, **kwargs: served.append(app))
     built = {}
