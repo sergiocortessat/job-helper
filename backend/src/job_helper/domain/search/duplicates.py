@@ -2,8 +2,9 @@
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
-from datetime import date
+from dataclasses import dataclass, fields, replace
+from datetime import date, datetime
+from uuid import UUID
 
 from job_helper.domain.offers.offer import FoundOffer, Offer, OfferSource
 from job_helper.domain.offers.title_match import WORD
@@ -42,6 +43,16 @@ def duplicate_key(title: str, company: str | None) -> tuple[str, str] | None:
     return title_words, company_words
 
 
+def comparison_key(title: str, company: str | None) -> str | None:
+    """`duplicate_key` as one text, to save it with the offer and search by it.
+
+    The words never hold "|". A change to `duplicate_key` needs a migration that writes
+    the saved keys again.
+    """
+    key = duplicate_key(title, company)
+    return "|".join(key) if key is not None else None
+
+
 def join_duplicates(offers: Sequence[FoundOffer]) -> list[JoinedOffer]:
     """Join the copies of each offer, in the order in which each offer first appears."""
     groups: list[list[FoundOffer]] = []
@@ -73,6 +84,23 @@ def is_same_offer(saved: Offer, found: JoinedOffer) -> bool:
         return True
     key = duplicate_key(saved.title, saved.company)
     return key is not None and key == duplicate_key(found.offer.title, found.offer.company)
+
+
+def new_offer(found: JoinedOffer, *, offer_id: UUID, added_at: datetime) -> Offer:
+    """The offer to save for one that was not saved yet."""
+    details = {
+        field.name: getattr(found.offer, field.name)
+        for field in fields(FoundOffer)
+        if field.name != "source"
+    }
+    return Offer(
+        id=offer_id,
+        added_at=added_at,
+        status="new",
+        status_changed_at=added_at,
+        sources=found.sources,
+        **details,
+    )
 
 
 def join_saved_offer(saved: Offer, found: JoinedOffer) -> Offer:

@@ -237,6 +237,55 @@ El día escribe `data/run-block` (un JSON con `signal` y `date`) y, mientras ese
 
 Para volver a ejecutar, revisa LinkedIn a mano en el Chrome de `scripts/start-chrome.sh` y borra `data/run-block`. El fichero lo escribe solo una señal de riesgo: `LOGIN_REQUIRED` no lo escribe.
 
+## Searches in the API (v2)
+
+A search reads Jobicy and then Himalayas with one saved search profile, and saves the offers as they are found. The web app has no page for it yet: use the `/docs` page of the API, `http://127.0.0.1:8000/docs`, after [setting up the database](COMMANDS.md#api-and-database-v2) and starting the API. It calls the real job sources. What they receive is in the [constitution](CONSTITUTION.md#datos-personales), under "Recipients".
+
+| Route | What it does |
+| --- | --- |
+| `POST /search-profiles/{id}/searches` | Starts a search and answers at once (202). Take the profile id from `GET /search-profiles`. |
+| `GET /searches/{id}` | Reads the search, with the `id` of that answer. Call it again to follow it. |
+| `GET /search-profiles/{id}/searches/last` | Reads the last search of a profile. |
+| `GET /search-profiles/{id}/offers` | Lists the offers, also while the search runs. |
+
+- Only one search runs at a time. It uses the profile as it was saved at the start.
+- `status` is `running`, `completed`, `interrupted` or `failed`. Each source has a `state` (`pending`, `running`, `done` or `failed`) and, for Himalayas, the countries done out of the total. With the whole world chosen there are no countries. In an `interrupted` or `failed` search, the source that was being read stays as `running`: the status of the search is the one that counts.
+- An offer found again is not repeated: it gains the new source and places, keeps its status and is checked again. So the numbers can change until the end.
+- An offer left out by its title is not saved. One left out by another rule is saved, and a later change of the profile can bring it in.
+- At its start, a search checks the saved `new` offers of the profile again with the current profile. Marked offers stay listed.
+- The list leaves out a `new` offer whose closing date is before today (UTC), also without a new search. Marked offers stay, and an offer without a closing date never closes.
+
+The counters count each offer once. "Listed" means that the offer list of the profile shows it.
+
+| Counter | Offers it counts |
+| --- | --- |
+| `new` | Listed now, and not listed before the search found them |
+| `already_listed` | Listed now, and listed before too |
+| `excluded_by_title` | Not listed because of their title, saved or not |
+| `excluded_by_rules` | Saved and found, but not listed because of another rule or because they are closed |
+| `read` | The sum of the other four |
+
+Each warning names its source:
+
+| Warning | Meaning |
+| --- | --- |
+| `no_answer`, `rate_limited`, `bad_answer` | The source failed: it did not answer, it limited the requests, or its answer could not be read. What it gave is kept and the search goes on with the other. |
+| `offers_left_unread` | The source had more offers than the pages the app reads. |
+| `unknown_places` | `count` place names matched no country or region, or were countries the source does not know. |
+| `entries_skipped` | `count` entries had no title, id or page link. |
+
+Searching the same profile again:
+
+| Last search of this version of the profile | A new search |
+| --- | --- |
+| `completed`, every source done, less than an hour ago | Is refused with `SEARCH_TOO_SOON` |
+| `completed` with a failed source, less than an hour ago | Starts at once and asks only the failed sources; it shows only its own counters and warnings |
+| Older, `interrupted`, `failed`, or none | Starts at once and asks every source |
+
+An edited profile, or another one, does not wait.
+
+There is no way yet to stop a search by hand, other than stopping the API, which marks it `interrupted` (at once or at the next start). What was saved stays. An unexpected error ends the search as `failed`, and the log of the API names only the type of the error. Deleting a profile deletes its searches, also a running one; the offers stay.
+
 ## Errores
 
 La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHITECTURE.md#errores-de-dominio).
@@ -259,6 +308,9 @@ La clase, el `kind` y quién lanza cada error están en [ARCHITECTURE.md](ARCHIT
 | `OFFER_TEXT_NOT_FOUND` | Comprueba que la oferta se puntuó y está en la memoria; `similar REF` la encuentra. |
 | `INVALID_TAILOR_RESPONSE` | Revisa `config/master_cv.md` y las dos plantillas; si se repite, revisa el modelo (con `ollama`, `OLLAMA_MODEL`). |
 | `OFFER_NOT_FOUND` | The API has no saved offer with that id. List the offers of a profile again (`GET /search-profiles/{id}/offers`) and use an id from that list. |
-| `OFFER_SOURCE_UNAVAILABLE` | A job source could not be read. With `no_answer` or `rate_limited`, try later; with `bad_answer`, the source may have changed its format. No search runs from the app yet, so you do not see it today. |
+| `OFFER_SOURCE_UNAVAILABLE` | A job source could not be read. A search shows it as a [warning](#searches-in-the-api-v2), not as an error. Search again: only that source is asked if less than an hour has passed. With `bad_answer`, the source may have changed its format. |
+| `SEARCH_ALREADY_RUNNING` | Wait until the running search ends. Right after deleting the profile it was searching, this lasts until its current request ends. |
+| `SEARCH_TOO_SOON` | Wait until the time in the detail `available_at` (UTC), or edit the profile. |
+| `SEARCH_NOT_FOUND` | There is no search with that id, or the profile was never searched. Start one. |
 
 Cuando la ejecución para, lo ya guardado en el histórico se conserva.

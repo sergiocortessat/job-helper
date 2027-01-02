@@ -15,7 +15,7 @@ MARKER = "private-marker-7431"
 
 
 @pytest.fixture
-def new_client(empty_database, database_url, monkeypatch):
+def new_client(empty_database, database_url, monkeypatch, api_engines):
     """Each call starts the API again, as after a restart."""
     monkeypatch.setattr(main, "load_database_url", lambda _root: database_url)
     return lambda: TestClient(main.build_app(), base_url=main.OWN_ORIGINS[0])

@@ -1,6 +1,7 @@
 """The offer routes with the real database, as the person uses them. Offers are fictional."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from offer_data import LATER, NOW, add_profile, make_evaluation, make_offer, make_source
 
-from job_helper import bootstrap, main
+from job_helper import main
 from job_helper.infrastructure.database.offers import PostgresOfferStore
 
 MARKER = "private-marker-5519"
@@ -28,27 +29,6 @@ LIST_FIELDS = {
     "status_changed_at",
     "notices",
 }
-
-
-@pytest.fixture
-def api_engines(monkeypatch):
-    """Dispose the engines that each started API creates, when the test ends.
-
-    Otherwise their connections stay open until the garbage collector runs, and Postgres
-    refuses new ones ("too many clients") in the tests that come after.
-    """
-    created = []
-    create = bootstrap.create_database_engine
-
-    def recording(url):
-        engine = create(url)
-        created.append(engine)
-        return engine
-
-    monkeypatch.setattr(bootstrap, "create_database_engine", recording)
-    yield
-    for engine in created:
-        engine.dispose()
 
 
 @pytest.fixture
@@ -380,3 +360,22 @@ def test_the_contract_file_lists_the_three_offer_routes_only():
             "/offers/{offer_id}/mark",
         }
     ]
+
+
+def test_a_new_offer_closed_yesterday_is_neither_listed_nor_counted(new_client, store, profile):
+    today = datetime.now(UTC).date()
+    yesterday = today - timedelta(days=1)
+    closes_today = make_offer(title="Closes today", closes_on=today)
+    closed_yesterday = make_offer(title="Closed yesterday", closes_on=yesterday)
+    marked = make_offer(
+        title="Marked", status="dismissed", status_changed_at=NOW, closes_on=yesterday
+    )
+    for offer in (closes_today, closed_yesterday, marked):
+        store.add(offer)
+        store.add_evaluation(make_evaluation(offer.id, profile.id))
+
+    body = new_client().get(f"/search-profiles/{profile.id}/offers").json()
+
+    assert {item["id"] for item in body["offers"]} == {str(closes_today.id), str(marked.id)}
+    assert body["counts"]["new"] == 1
+    assert body["counts"]["dismissed"] == 1

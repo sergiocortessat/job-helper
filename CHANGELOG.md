@@ -12,9 +12,10 @@
 - First version of the web app in `frontend/`: a page that lists the saved CVs, with its loading, empty and error states. The API accepts requests from its address, `http://localhost:3100`.
 - CVs in the web app: import a `.md` file or start with an empty form, review, edit and save, open a saved CV from the list, and a question before unsaved changes are lost.
 - Search profiles in the web app: list, create and edit them, each with its job titles, filters, places and saved CV. The country you work from is optional, and it can be removed after choosing it. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
-- Job offers in the v2 API: list the offers of a search profile, open one and mark it as new, saved, applied, interview, offer, rejected or "Not for me" (`dismissed`). Nothing saves real offers yet. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
-- Reading job offers from Himalayas and Jobicy in the v2 backend, which sends them only job titles, synonyms and places. No search runs from the app yet.
-- Rules in the v2 backend that filter offers without AI by title, profile filters and location, and join duplicates. Nothing runs them yet.
+- Job offers in the v2 API: list the offers of a search profile, open one and mark it as new, saved, applied, interview, offer, rejected or "Not for me" (`dismissed`). The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
+- Reading job offers from Himalayas and Jobicy in the v2 backend, which sends them only job titles, synonyms and places.
+- Rules in the v2 backend that filter offers without AI by title, profile filters and location, and join duplicates.
+- Searches in the v2 API: start one with a saved profile, follow its progress and read the last one. It reads Jobicy and Himalayas and saves the offers as they are found. The web app has no page for it yet. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
 - Delete a whole saved CV or search profile, from the web app and the v2 API, after a question. A CV that a search profile uses is not deleted, and the web app names those profiles.
 - A theme button in the web app to choose System, Light or Dark. System is the default, and the choice stays in this browser.
 - The look of the web app: light and dark, its own fonts, and a menu that moves to the bottom on the phone.

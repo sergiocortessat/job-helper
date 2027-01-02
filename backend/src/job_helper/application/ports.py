@@ -1,6 +1,7 @@
 """Puertos de la aplicación: interfaces que implementa la infraestructura."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
@@ -15,9 +16,11 @@ from job_helper.domain.criteria import Criteria, ResolvedSearch
 from job_helper.domain.documents.drafts import CvDraft, LetterDraft
 from job_helper.domain.documents.master import MasterCv
 from job_helper.domain.models import JobPosting, OfferRecord, OfferState, SubScores
-from job_helper.domain.offers.offer import Offer, OfferStatus
+from job_helper.domain.offers.offer import Evaluation, Offer, OfferStatus
 from job_helper.domain.profiles.search_profile import JobTitle, SearchAreas, SearchProfile
 from job_helper.domain.resumes.resume import Resume
+from job_helper.domain.search.duplicates import JoinedOffer
+from job_helper.domain.search.run import SearchRun
 
 
 class SeenStore(Protocol):
@@ -330,14 +333,62 @@ class SearchProfileStore(Protocol):
         ...
 
 
+class OfferBatchWriter(Protocol):
+    """The reads and writes of a search on the saved offers, inside one transaction.
+
+    An offer that is read here stays locked until the transaction ends, so a mark of the
+    person waits for it and is not lost.
+    """
+
+    def lock_profile(self, profile_id: UUID) -> bool:
+        """Keep the profile from being deleted, and say if it exists. It can be edited."""
+        ...
+
+    def find_copy(self, found: JoinedOffer) -> Offer | None:
+        """Return the saved offer that is the same one, or `None`.
+
+        It is searched by source and id first, and then by title and company.
+        """
+        ...
+
+    def passed(self, offer_id: UUID, profile_id: UUID) -> bool | None:
+        """Say what the evaluation of the profile says, or `None` without one."""
+        ...
+
+    def add(self, offer: Offer) -> None:
+        """Save a new offer with its sources."""
+        ...
+
+    def save_evaluation(self, evaluation: Evaluation) -> None:
+        """Save what a profile says about an offer, in place of what it said before."""
+        ...
+
+    def save_joined(self, offer: Offer) -> None:
+        """Write the details of a saved offer and add its new sources.
+
+        The status, its date and the date it was added are never written. A source that
+        belongs to another offer stays there.
+        """
+        ...
+
+    def load_new_offers(self, profile_id: UUID) -> list[Offer]:
+        """Return the new offers that have an evaluation of the profile."""
+        ...
+
+
 class OfferStore(Protocol):
     """Saved offers. Each call is one transaction."""
 
-    def list_for_profile(self, profile_id: UUID) -> list[OfferSummary]:
+    def list_for_profile(self, profile_id: UUID, *, today: date) -> list[OfferSummary]:
         """Return every offer that is not new, and the new ones that passed this profile.
 
-        The newest saved comes first.
+        A new offer whose closing date is before `today` is left out. The newest saved
+        comes first.
         """
+        ...
+
+    def open_batch(self) -> AbstractContextManager[OfferBatchWriter]:
+        """Open one transaction: everything is saved at the end, or nothing."""
         ...
 
     def load(self, offer_id: UUID) -> Offer | None:
@@ -346,4 +397,55 @@ class OfferStore(Protocol):
 
     def mark(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> bool:
         """Set the status, dated `at` only if it changes. Say if there is such an offer."""
+        ...
+
+
+class SearchRunStore(Protocol):
+    """Saved searches. Each call is one transaction."""
+
+    def add(self, run: SearchRun) -> None:
+        """Save a new search.
+
+        Raise `SearchAlreadyRunningError` if another one is running, or
+        `SearchProfileNotFoundError` if its profile does not exist.
+        """
+        ...
+
+    def load(self, search_id: UUID) -> SearchRun | None:
+        """Return the search, or `None` if it does not exist."""
+        ...
+
+    def load_last(self, profile_id: UUID) -> SearchRun | None:
+        """Return the search of the profile that started last, or `None`."""
+        ...
+
+    def save_progress(self, run: SearchRun) -> bool:
+        """Save the state, sources and counts of a search that is still stored as running.
+
+        Say if it was. It is not when its profile was deleted.
+        """
+        ...
+
+    def interrupt_running(self, at: datetime) -> None:
+        """Mark every search left as running as interrupted at `at`."""
+        ...
+
+
+# What runs in the background. It receives a function that says whether it has to stop.
+SearchWork = Callable[[Callable[[], bool]], None]
+
+
+class SearchRunner(Protocol):
+    """Runs one search at a time in the background."""
+
+    def launch_search(self, prepare: Callable[[], SearchWork]) -> None:
+        """Call `prepare` and start the work it returns.
+
+        Raise `SearchAlreadyRunningError`, without calling it, while a search runs. What
+        `prepare` raises comes out, and then nothing is started.
+        """
+        ...
+
+    def close(self) -> None:
+        """Ask the running search to stop, and wait for it only a little."""
         ...

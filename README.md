@@ -15,7 +15,7 @@ The current tool does not need Node. The [web app](#web-app-next-version) does.
 
 ## Web app (next version)
 
-Today it works with CVs and search profiles. It lists the saved CVs, imports a `.md` file or starts an empty form, and lets you review, edit and save. It also creates and edits search profiles, each of which needs a saved CV. It deletes a whole CV or search profile for good; a CV that a profile uses is not deleted, and the profiles that use it are named. The CVs and profiles go only to the API on your machine. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
+Today it works with CVs and search profiles. It lists the saved CVs, imports a `.md` file or starts an empty form, and lets you review, edit and save. It also creates and edits search profiles, each of which needs a saved CV. It deletes a whole CV or search profile for good; a CV that a profile uses is not deleted, and the profiles that use it are named. The CVs and profiles go to the API on your machine, and a search sends only the titles, synonyms and places of a profile to Himalayas and Jobicy. It needs uv, Postgres 17, Node 24, pnpm 12 and `make`. Create the databases, the tables and `DATABASE_URL` first, as [`docs/COMMANDS.md`](docs/COMMANDS.md#api-and-database-v2) explains. Then, from the root of the repository:
 
 ```bash
 make install
@@ -27,7 +27,7 @@ make dev
 
 Open `http://localhost:3100`. The first `make dev` and each build download the two fonts of the web app from Google, so they need network. Ctrl+C stops the API and the web app. `make install` also downloads the Chromium that the tests of the web app use; the current tool still uses your own Chrome.
 
-The backend can read job offers from Himalayas and Jobicy, but no search runs from the app yet. When one does, both services receive your job titles, their synonyms and the places where you search, and nothing else: no CV, name, profile name, work country or "what I am looking for". They also see the address of your machine, as any website does. What each one allows and how long a search takes is in [`docs/ROADMAP.md`](docs/ROADMAP.md#himalayas-and-jobicy-checked-on-2027-01-01).
+The API can run a search of a saved profile, which reads job offers from Himalayas and Jobicy and saves them. The web app has no screen for it yet: [start it from the API](docs/USAGE.md#searches-in-the-api-v2). Both services receive your job titles, their synonyms and the places where you search, and nothing else: no CV, name, profile name, work country or "what I am looking for". They also see the address of your machine, as any website does. What each one allows and how long a search takes is in [`docs/ROADMAP.md`](docs/ROADMAP.md#himalayas-and-jobicy-checked-on-2027-01-01).
 
 ## Getting started
 

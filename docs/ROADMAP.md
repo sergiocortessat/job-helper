@@ -69,7 +69,7 @@ frontend/ (Next.js) --HTTP--> FastAPI --> use cases --> Postgres
 
 - **Backend:** Python and FastAPI. It holds every business rule.
 - **Frontend:** Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query and next-intl. It shows data and collects input.
-- **Background search:** one function with six steps, in a thread of the API, with a single process and one search at a time. It saves its progress in Postgres and the web app asks for it every two seconds. If the API restarts, the search is marked as interrupted and the pending offers go into the next one. No Celery or Redis.
+- **Background search:** a search runs in a thread of the API, with a single process and one search at a time, which the database also enforces. It saves its progress in Postgres after each answer; the web app will ask for it every two seconds (task 6). If the API stops, the search is marked as interrupted: what was saved stays and a new one can start at once. No Celery or Redis.
 - **Configuration:** keys and `DATABASE_URL` live only in `backend/.env`. Nothing important is kept on disk.
 
 ### Repository layout
@@ -191,12 +191,14 @@ The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, imp
 | `offers` | One row per offer: title, company, places (worldwide, regions and countries), workplace, text, salary, level, contract type, publication and closing dates, the date it was saved, its [status](#decisions) and the date of that status. Delivery 3 adds the extracted data. |
 | `offer_sources` | Source, id there, link to its page and, if given, application link. An offer can have several. |
 | `evaluations` | The result of an offer for one profile: whether it passed the filters, the rule that left it out and the notices. Delivery 3 adds the score, reasons, quotes and gaps. |
-| `search_runs` | Step, counters, warnings and errors per source. |
+| `search_runs` | One row per search: profile and its version, status, start and end times, the four counters and, per source, its state, failure reason, countries done and total, unread offers and numbers of unknown places and skipped entries. Warnings are built from these. No text of an offer or profile. |
 | `documents` | Generated CVs and cover letters. |
 | `model_calls` | Task, provider, model, tokens, estimated cost, duration and error. |
 | `settings` | Limits and active sources. |
 
 ### The six search steps
+
+Today a search does steps 1, 2 and 5. The others arrive with scoring and more sources.
 
 1. **Fetch** from every active source. If one fails, the search shows a warning and the others continue.
 2. **Prefilter** by title and remove duplicates: first by source and id, then by normalized company and title, merging their countries.
@@ -211,7 +213,7 @@ An offer that was already extracted or scored is not paid for again. If the prof
 
 ### Rules without AI
 
-The rules are in `backend/src/job_helper/domain/search/`. Nothing runs them yet: [task 4 of delivery 2](#tasks-of-delivery-2) does.
+The rules are in `backend/src/job_helper/domain/search/`. Each search runs them.
 
 - **Order:** the title, then the filters of the profile, then [location](#location). The first rule that fails leaves the offer out. An offer that stays gets notices, such as `salary_not_stated`. Both are codes, listed in `verdict.py`.
 - **Filters:** excluded companies, title words, contract types, seniority, technologies and description words; accepted languages; workplace; maximum age. An empty filter does nothing, and missing data never leaves an offer out. The sector is not checked.
@@ -351,8 +353,8 @@ A search of all of Europe on Himalayas is about one query per country for each t
 Not done yet, and needed by these terms:
 
 - Credit and links, and how a saved offer that has closed is shown: task 5 of delivery 2.
-- Closed offers after they are saved, and how often a search asks the sources: [task 4 of delivery 2](#tasks-of-delivery-2).
-- Answers are not cached. The hour between equal searches is the only limit on repeated requests.
+- Deleting closed offers: a `new` one whose closing date has passed is left out of the list and stays in the database.
+- Answers are not cached. The hour between equal searches is the only limit on repeated requests. Another or an edited profile, or a search after an interrupted or failed one, asks again at once, and so does a failed source, before the hour, although Jobicy asks for automated passes at most once an hour.
 
 **Open decision for delivery 3 (not verified):** clause 113(c) of Himalayas says its jobs are not passed on to third parties. Before scoring them with Claude, the person has to decide whether that is allowed or whether only the local model is used for them.
 
@@ -415,17 +417,22 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 ### Tasks of delivery 2
 
 1. **Offers and their statuses.** The "Not for me" decision, the three tables, list, open and mark over the API, and a migration. Every status can be changed to any other, so interview, offer and rejected work from here. Done.
-2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Done: both sources can be read, and no search runs them until task 4.
+2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Done.
 3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters. Done: see [the rules](#rules-without-ai).
-4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration. Each search leaves the offers that have closed out of the new ones, and checks the saved offers again with the filters of the profile. The same search (same profile, unchanged) does not ask the sources again within an hour.
-   - **Batches:** offers are filtered and saved in batches. Countries chosen by hand go first, then the largest job markets, then the rest; none is left out. Progress says how far the search is (for example "18 of 54 countries") and how many offers it has so far.
-   - **Before building:** explain to the person, if it is a problem, that a later batch can add countries to a saved offer, so a left-out offer can come in and the counts can change.
-   - **Open:** what happens when another profile, or an edited one, is searched within that hour.
+4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration. Each search leaves the offers that have closed out of the new ones, and checks the saved new offers again with the filters of the profile. Done, from the API only: see [how to use it](USAGE.md#searches-in-the-api-v2).
+   - **Batches:** offers are filtered and saved after each answer. Countries chosen by hand go first, then the largest job markets, then the rest; none is left out. Progress says how far the search is (for example "18 of 54 countries") and how many offers it has so far.
+   - **Counts can change** until the end: a later answer can add places to a saved offer, so a left-out offer can come in.
+   - **Searching again,** in three cases. Only the last search of the profile counts:
+     - The same profile, unchanged, after a complete search: it waits an hour.
+     - A source failed: it does not wait, and asks only that source.
+     - Another or an edited profile, or a search that was interrupted or failed: it is a different or unfinished search, and starts at once with every source.
 5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list.
    - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there.
 6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
    - **Progress and result:** the progress card stays on top until the end, then becomes the result: new offers, offers already in the list and offers left out by title. "New" counts the new ones from the start.
    - **The list does not move:** new arrivals wait behind a button ("5 more offers. Show them"), also after the end. The button lasts for that visit; after a reload or coming back, all of them are in the list.
+   - **Stop** (asked by the person): a button to stop a running search; what was saved stays. To show in the drawings: where it is, if it asks first, what the result says, and if a stopped search can start again at once.
+   - **Source state:** in an interrupted or failed search the source that was being read stays as `running`; the status of the search is the one that counts.
    - **Draw before building,** on desktop and phone: the progress card, the result and the button. Also the text and place of the number of offers left out by their title, which suggests adding a synonym.
 
 ### Sessions

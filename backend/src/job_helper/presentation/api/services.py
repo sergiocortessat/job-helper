@@ -17,6 +17,7 @@ from job_helper.application.resumes.resume_content import (
     ResumeSummary,
     SavedResume,
 )
+from job_helper.application.search.search_content import SearchContent
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,17 @@ class OfferServices:
 
 
 @dataclass(frozen=True)
+class SearchServices:
+    """Use cases of the searches, and what the API does with them when it starts and closes."""
+
+    start: Callable[..., SearchContent]
+    load: Callable[[UUID], SearchContent]
+    load_last: Callable[..., SearchContent]
+    interrupt_unfinished: Callable[[], None]
+    close: Callable[[], None]
+
+
+@dataclass(frozen=True)
 class ApiServices:
     """One callable per use case."""
 
@@ -59,6 +71,8 @@ class ApiServices:
     resumes: ResumeServices
     profiles: ProfileServices
     offers: OfferServices
+    # Without it there is nothing to do when the API starts or closes.
+    searches: SearchServices | None = None
 
 
 def _get_services(request: Request) -> ApiServices:

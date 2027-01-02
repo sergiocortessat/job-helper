@@ -1,11 +1,13 @@
 """Reads offers from the public search API of Himalayas (implements `OfferFetcher`).
 
-Each search term is asked for offers open to the whole world, and then once per country, or
-once without any place when the profile searches the whole world.
+Every search term is asked for offers open to the whole world first. Then every term is
+asked for one country before the next one, or without any place when the profile searches the
+whole world.
 """
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import httpx
@@ -14,7 +16,7 @@ from job_helper.application.offers.offer_batch import OfferBatch
 from job_helper.domain.offers.offer import FoundOffer, OfferSource
 from job_helper.domain.offers.title_match import title_matches
 from job_helper.domain.profiles.search_profile import JobTitle, SearchAreas
-from job_helper.domain.regions import REGION_COUNTRIES
+from job_helper.domain.search.country_order import country_order
 from job_helper.infrastructure.sources.common import Batches, ReadEntry, search_terms
 from job_helper.infrastructure.sources.html_text import html_to_text
 from job_helper.infrastructure.sources.http import SourceClient, build_http_client
@@ -52,12 +54,21 @@ class HimalayasFetcher:
 
     def fetch(self, job_titles: tuple[JobTitle, ...], areas: SearchAreas) -> Iterator[OfferBatch]:
         """Yield one batch per page read. Raise `OfferSourceUnavailableError` on failure."""
+        countries = country_order(areas)
+        terms = search_terms(job_titles)
         with build_http_client(self._transport) as http_client:
             client = SourceClient(_SOURCE, http_client, self._clock, self._sleep)
             batches = Batches()
-            for term in search_terms(job_titles):
-                for query in _queries(term, areas):
-                    yield from self._read_pages(client, query, job_titles, batches)
+            for countries_done, place in _places(areas, countries):
+                progress = {"countries_done": countries_done, "countries_total": len(countries)}
+                for term in terms:
+                    query = {"q": term, **place}
+                    known = yield from self._read_pages(
+                        client, query, job_titles, batches, progress
+                    )
+                    # An unknown country is not asked for its other terms.
+                    if not known:
+                        break
 
     def _read_pages(
         self,
@@ -65,17 +76,20 @@ class HimalayasFetcher:
         query: dict[str, str],
         job_titles: tuple[JobTitle, ...],
         batches: Batches,
-    ) -> Iterator[OfferBatch]:
-        """The pages of one query, while the last one had a matching title."""
+        progress: dict[str, int],
+    ) -> Generator[OfferBatch, None, bool]:
+        """The pages of one query, while the last one had a matching title.
+
+        It returns `False` if the source does not know the country of the query.
+        """
         country = query.get("country")
         for page in range(1, _MAX_PAGES + 1):
             answer = client.get_json(
                 _URL, {**query, "page": page}, skip_bad_request=country is not None
             )
             if answer is None:
-                # The source does not know this country.
-                yield batches.unknown_place(country)
-                return
+                yield replace(batches.unknown_place(country), **progress)
+                return False
             jobs = answer.get("jobs")
             if not isinstance(jobs, list):
                 raise OfferSourceUnavailableError(_SOURCE, "bad_answer")
@@ -84,21 +98,23 @@ class HimalayasFetcher:
                 entry is not None and title_matches(entry.offer.title, job_titles)
                 for entry in entries
             ) and not _is_last_page(len(jobs), page, answer.get("totalCount"))
-            yield batches.build(
+            batch = batches.build(
                 entries, now=self._now(), more_left=wants_more and page == _MAX_PAGES
             )
+            yield replace(batch, **progress)
             if not wants_more:
-                return
+                break
+        return True
 
 
-def _queries(term: str, areas: SearchAreas) -> Iterator[dict[str, str]]:
-    yield {"q": term, "worldwide": "true"}
+def _places(areas: SearchAreas, countries: tuple[str, ...]) -> Iterator[tuple[int, dict[str, str]]]:
+    """The places to ask for, each with the number of countries finished before it."""
+    yield 0, {"worldwide": "true"}
     if areas.worldwide:
-        yield {"q": term}
+        yield 0, {}
         return
-    region_countries = set().union(*(REGION_COUNTRIES[region] for region in areas.regions))
-    for country in dict.fromkeys([*sorted(areas.countries), *sorted(region_countries)]):
-        yield {"q": term, "country": country, "exclude_worldwide": "true"}
+    for countries_done, country in enumerate(countries):
+        yield countries_done, {"country": country, "exclude_worldwide": "true"}
 
 
 def _is_last_page(entry_count: int, page: int, total_count: object) -> bool:

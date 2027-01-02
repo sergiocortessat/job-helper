@@ -926,6 +926,208 @@
           }
         }
       }
+    },
+    "/search-profiles/{profile_id}/searches": {
+      "post": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Start a search",
+        "description": "Start a search of the profile and answer at once. It goes on in the background.",
+        "operationId": "start_search_search_profiles__profile_id__searches_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SEARCH_ALREADY_RUNNING` or `SEARCH_TOO_SOON`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/searches/{search_id}": {
+      "get": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Read a search",
+        "description": "Return the search with its progress, counters and warnings.",
+        "operationId": "load_search_searches__search_id__get",
+        "parameters": [
+          {
+            "name": "search_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Search Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search-profiles/{profile_id}/searches/last": {
+      "get": {
+        "tags": [
+          "searches"
+        ],
+        "summary": "Read the last search of a search profile",
+        "description": "Return the search of the profile that started last.",
+        "operationId": "load_last_search_search_profiles__profile_id__searches_last_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND` or `SEARCH_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INVALID_REQUEST`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2213,6 +2415,45 @@
         "title": "SearchAreasBody",
         "description": "Where to search, complete."
       },
+      "SearchCountsResponse": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New",
+            "description": "Listed now, and not listed before the search found them"
+          },
+          "already_listed": {
+            "type": "integer",
+            "title": "Already Listed",
+            "description": "Listed now, and listed before too"
+          },
+          "excluded_by_title": {
+            "type": "integer",
+            "title": "Excluded By Title",
+            "description": "Not listed because of their title"
+          },
+          "excluded_by_rules": {
+            "type": "integer",
+            "title": "Excluded By Rules",
+            "description": "Not listed because of another rule, or because they are closed"
+          },
+          "read": {
+            "type": "integer",
+            "title": "Read",
+            "description": "The sum of the other four"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new",
+          "already_listed",
+          "excluded_by_title",
+          "excluded_by_rules",
+          "read"
+        ],
+        "title": "SearchCountsResponse",
+        "description": "The offers of the search, each counted once."
+      },
       "SearchProfileResponse": {
         "properties": {
           "id": {
@@ -2325,6 +2566,157 @@
         ],
         "title": "SearchProfileSummaryResponse",
         "description": "A saved search profile in the list."
+      },
+      "SearchResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "profile_version": {
+            "type": "integer",
+            "title": "Profile Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SearchSourceResponse"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SearchCountsResponse"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/SearchWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "profile_id",
+          "profile_version",
+          "status",
+          "started_at",
+          "finished_at",
+          "sources",
+          "counts",
+          "warnings"
+        ],
+        "title": "SearchResponse",
+        "description": "A search: its progress, counters and warnings."
+      },
+      "SearchSourceResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "countries_done": {
+            "type": "integer",
+            "title": "Countries Done"
+          },
+          "countries_total": {
+            "type": "integer",
+            "title": "Countries Total",
+            "description": "0 for a source that is not read country by country"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "state",
+          "countries_done",
+          "countries_total"
+        ],
+        "title": "SearchSourceResponse",
+        "description": "How far the search got with one source."
+      },
+      "SearchWarningResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "no_answer",
+              "rate_limited",
+              "bad_answer",
+              "offers_left_unread",
+              "unknown_places",
+              "entries_skipped"
+            ],
+            "title": "Code"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "code",
+          "count"
+        ],
+        "title": "SearchWarningResponse",
+        "description": "Something to know about one source. `count` is a number for the codes that have one."
       },
       "SectionBody": {
         "properties": {

@@ -456,3 +456,84 @@ def test_bad_application_link_keeps_the_offer_without_it(application_link: str) 
     assert len(offers) == 1
     assert offers[0].source.apply_url is None
     assert offers[0].source.page_url == "https://example.com/himalayas/1"
+
+
+def test_the_worldwide_query_is_the_first_one_before_any_country() -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    _read(source, clock, titles=ONE_TERM, areas=EUROPE)
+
+    first = params_of(source.requests[0])
+    assert first == {"q": "Backend Developer", "worldwide": "true", "page": "1"}
+
+
+def test_countries_go_chosen_first_then_large_markets_then_the_rest_by_code() -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    _read(source, clock, titles=ONE_TERM, areas=SearchAreas(False, ("europe",), ("PT", "ES")))
+
+    asked = [params_of(r)["country"] for r in source.requests if "country" in params_of(r)]
+    large = ("DE", "GB", "FR", "PL", "NL", "IT")
+    rest = sorted(REGION_COUNTRIES["europe"] - {"PT", "ES", *large})
+    assert asked == ["ES", "PT", *large, *rest]
+
+
+def test_every_term_of_a_country_is_asked_before_the_next_country() -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    _read(source, clock, titles=(SERVER_TERM,), areas=SearchAreas(False, (), ("ES", "PT")))
+
+    pairs = [
+        (params_of(r)["country"], params_of(r)["q"])
+        for r in source.requests
+        if "country" in params_of(r)
+    ]
+    assert pairs == [
+        ("ES", "Backend Developer"),
+        ("ES", "Server Developer"),
+        ("PT", "Backend Developer"),
+        ("PT", "Server Developer"),
+    ]
+
+
+def test_each_batch_says_how_many_countries_are_done_and_in_total() -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    batches = _read(
+        source, clock, titles=(SERVER_TERM,), areas=SearchAreas(False, (), ("ES", "PT"))
+    )
+
+    progress = [(batch.countries_done, batch.countries_total) for batch in batches]
+    # The worldwide query is before any country; then each country counts once it is done.
+    assert progress == [(0, 2), (0, 2), (0, 2), (0, 2), (1, 2), (1, 2)]
+
+
+def test_a_country_answered_with_400_is_reported_and_its_other_terms_are_not_asked() -> None:
+    clock = FakeClock()
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if params_of(request).get("country") == "PT":
+            return json_response({"error": "unknown"}, status=400)
+        return _empty(request)
+
+    source = FakeSource(route, clock)
+    batches = _read(
+        source, clock, titles=(SERVER_TERM,), areas=SearchAreas(False, (), ("ES", "PT"))
+    )
+
+    pt_requests = [r for r in source.requests if params_of(r).get("country") == "PT"]
+    assert len(pt_requests) == 1
+    reported = [batch for batch in batches if batch.unknown_places]
+    assert [batch.unknown_places for batch in reported] == [("PT",)]
+    assert (reported[0].countries_done, reported[0].countries_total) == (1, 2)
+    spanish = [r for r in source.requests if params_of(r).get("country") == "ES"]
+    assert len(spanish) == 2
+
+
+def test_the_whole_world_has_no_countries_and_a_total_of_zero() -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    batches = _read(source, clock, titles=(SERVER_TERM,), areas=WORLDWIDE)
+
+    assert batches
+    assert {(batch.countries_done, batch.countries_total) for batch in batches} == {(0, 0)}
