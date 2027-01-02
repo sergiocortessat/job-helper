@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 BEFORE = "8c41f2a7d5e3"
@@ -15,13 +15,14 @@ TITLES = '[{"title": "Backend developer", "synonyms": []}]'
 
 
 @pytest.fixture
-def migrations(engine: Engine, alembic_config: Config, empty_database) -> Iterator[Connection]:
+def migrations(
+    empty_database, alembic_connection: Connection, alembic_config: Config
+) -> Iterator[Connection]:
     """The test database at the revision before the migration, with no rows.
 
     Whatever the test does, the database is left at the head revision.
     """
-    connection = engine.connect()
-    alembic_config.attributes["connection"] = connection
+    connection = alembic_connection
     try:
         command.downgrade(alembic_config, BEFORE)
         connection.commit()
@@ -30,8 +31,6 @@ def migrations(engine: Engine, alembic_config: Config, empty_database) -> Iterat
         connection.rollback()
         command.upgrade(alembic_config, "head")
         connection.commit()
-        del alembic_config.attributes["connection"]
-        connection.close()
 
 
 def add_profile(connection: Connection, country: str | None) -> None:

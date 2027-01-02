@@ -189,9 +189,9 @@ The frontend map is in [ARCHITECTURE.md](ARCHITECTURE.md#frontend): folders, imp
 | `resumes` | The structured CV as JSON, based on `MasterCv`. |
 | `search_profiles` | Name, job titles, filters, location, "what I am looking for" and CV. |
 | `offers` | One row per offer: title, company, places (worldwide, regions and countries), workplace, text, salary, level, contract type, publication and closing dates, the date it was saved, its [status](#decisions) and the date of that status. Delivery 3 adds the extracted data. |
-| `offer_sources` | Source, id there, link to its page and, if given, application link. An offer can have several. |
+| `offer_sources` | One row per link of an offer: source, id there, link to its page, application link if given, and the places, text and closing date that the link gave (empty if never kept). An offer can have several. |
 | `evaluations` | The result of an offer for one profile: whether it passed the filters, the rule that left it out and the notices. Delivery 3 adds the score, reasons, quotes and gaps. |
-| `search_runs` | One row per search: profile and its version, status, start and end times, the four counters and, per source, its state, failure reason, countries done and total, unread offers and numbers of unknown places and skipped entries. Warnings are built from these. No text of an offer or profile. |
+| `search_runs` | One row per search: profile and its version, status, start and end times, the four counters and, per source, its state, failure reason, countries done and total, finished steps, times (start of the reading, end and wait), unread offers and numbers of unknown places and skipped entries. Warnings are built from these. No text of an offer or profile. |
 | `documents` | Generated CVs and cover letters. |
 | `model_calls` | Task, provider, model, tokens, estimated cost, duration and error. |
 | `settings` | Limits and active sources. |
@@ -217,7 +217,9 @@ The rules are in `backend/src/job_helper/domain/search/`. Each search runs them.
 
 - **Order:** the title, then the filters of the profile, then [location](#location). The first rule that fails leaves the offer out. An offer that stays gets notices, such as `salary_not_stated`. Both are codes, listed in `verdict.py`.
 - **Filters:** excluded companies, title words, contract types, seniority, technologies and description words; accepted languages; workplace; maximum age. An empty filter does nothing, and missing data never leaves an offer out. The sector is not checked.
-- **Duplicates:** the same source and id, or the same company and title, ignoring capitals, accents, punctuation and endings such as "(m/f/d)". Offers without a company are not joined by title. A joined offer keeps both sources and all the places (worldwide wins), and a saved offer keeps its id, status and the dates set by the app.
+- **Duplicates:** the same source and id, or the same company and title, ignoring capitals, accents, punctuation and endings such as "(m/f/d)". Offers without a company are not joined by title. A joined offer keeps every link and all the places (worldwide wins), and a saved offer keeps its id, status and the dates set by the app.
+- **Copies:** each link keeps its own places, text and closing date, and the rules read each copy with them. The offer passes if one open copy passes ([links of an offer](USAGE.md#links-of-an-offer)).
+- **Groups:** in the list, new offers of the same company, with the same title without its place and practically the same text (95 %), are one row. In doubt they stay apart ([groups and their limits](USAGE.md#groups-in-the-list)).
 
 ### Location
 
@@ -226,7 +228,7 @@ A profile asks two separate questions:
 - **Which country do you work from?** The question is optional, and it only matters for remote offers. The country never affects hybrid or on-site offers.
 - **Where do you want to search?** A new profile starts with Europe selected. It can be changed to single countries, other regions or the whole world. This answer decides hybrid and on-site offers, and which countries the sources are asked for.
 
-The rule, where an unknown workplace counts as remote:
+The rule reads each [copy](#rules-without-ai) of an offer with its own places and text. An unknown workplace counts as remote:
 
 | Offer | Result |
 | --- | --- |
@@ -354,7 +356,11 @@ Not done yet, and needed by these terms:
 
 - Credit and links, and how a saved offer that has closed is shown: task 5 of delivery 2.
 - Deleting closed offers: a `new` one whose closing date has passed is left out of the list and stays in the database.
-- Answers are not cached. The hour between equal searches is the only limit on repeated requests. Another or an edited profile, or a search after an interrupted or failed one, asks again at once, and so does a failed source, before the hour, although Jobicy asks for automated passes at most once an hour.
+- Answers are not cached. The limits on repeated requests are the hour after a source was read to its end, for the same version of a profile, and the wait a source asks for. The hour counts for one profile, so another or an edited one asks again at once, and so does a source that did not end and asked for no wait, although Jobicy asks for automated passes at most once an hour.
+
+**Real searches of Himalayas, 2027-01-02:** at about one request per second, it limited the requests after about 2 min 40 s, with 19 of 52 countries done. The wait it asks for is not known yet. A free key with 60 requests a minute exists: it is an option for later, documented and not tried.
+
+**Order of the countries:** those chosen by hand, then the large markets of the chosen regions, then a longer fixed list by size of job market, then the rest by code. The list and its criterion are in `domain/search/country_order.py`.
 
 **Open decision for delivery 3 (not verified):** clause 113(c) of Himalayas says its jobs are not passed on to third parties. Before scoring them with Claude, the person has to decide whether that is allowed or whether only the local model is used for them.
 
@@ -393,6 +399,8 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 | 8 | **Hosting.** Login for one person, Neon, the web app on Vercel and the API on Render. | Use it from anywhere. |
 | 9 | **Closing v2.** Remove the text that only made sense during the change. | Read documents that describe only the finished app. |
 
+**To solve in delivery 3:** some offers written in Polish or German pass the language filter, and the sources mark every offer as remote, so some hybrid jobs pass.
+
 **Later:** the web app in Spanish, importing PDF or Word CVs, ready-to-copy answers, more providers, InfoJobs and interview preparation.
 
 ### Tasks of delivery 1b
@@ -420,20 +428,22 @@ Each delivery is usable on its own and is split into small tasks, one at a time 
 2. **Himalayas and Jobicy.** One shared interface, recorded answers in the tests, and HTML turned into plain text. Done.
 3. **Rules.** Title and synonyms, duplicates, location and filters. Offers left out by their title are counted apart from those left out by other filters. Done: see [the rules](#rules-without-ai).
 4. **Run a search.** The table `search_runs`, progress, warnings, one search at a time and interrupted searches. It saves and returns both counts. It needs a migration. Each search leaves the offers that have closed out of the new ones, and checks the saved new offers again with the filters of the profile. Done, from the API only: see [how to use it](USAGE.md#searches-in-the-api-v2).
-   - **Batches:** offers are filtered and saved after each answer. Countries chosen by hand go first, then the largest job markets, then the rest; none is left out. Progress says how far the search is (for example "18 of 54 countries") and how many offers it has so far.
+   - **Batches:** offers are filtered and saved after each answer. Countries go in [this order](#himalayas-and-jobicy-checked-on-2027-01-01); none is left out. Progress says how far the search is (for example "18 of 54 countries") and how many offers it has so far.
    - **Counts can change** until the end: a later answer can add places to a saved offer, so a left-out offer can come in.
-   - **Searching again,** in three cases. Only the last search of the profile counts:
-     - The same profile, unchanged, after a complete search: it waits an hour.
-     - A source failed: it does not wait, and asks only that source.
-     - Another or an edited profile, or a search that was interrupted or failed: it is a different or unfinished search, and starts at once with every source.
+   - **Searching again:** the rules of this task were replaced by those of the next block ([how it works now](USAGE.md#searching-the-same-profile-again)).
+
+**Between 4 and 5: copies, continued search and groups.** Done, from the API only. It needs a migration.
+
+It covers the [copies and groups](#rules-without-ai) of an offer, and [going on with a search](USAGE.md#searching-the-same-profile-again) that did not end.
+
 5. **Jobs page.** List, open offer, country filter, statuses and undo. The "Not for me" message names the offer, and long titles fit at 320 px. A saved or applied offer that has closed stays, marked "Closed". Each offer shows the credit and the link of its sources. If the profile that found a "Not for me" offer was deleted, undoing it must not leave the offer in no list.
-   - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there.
+   - **Draw before building,** on desktop and phone: an applied offer with its next steps (interview, offer, rejected by the company), and the "All" tab, with how each status looks and how "Not for me" is undone there. Also the countries beside each link, the row of a [group](USAGE.md#groups-in-the-list) (such as "Warsaw, Poland, and 52 more cities"), its notice when no ad fits, and "Not for me" and undo of a whole group.
 6. **Search from the page.** "Search now", progress, warnings and result; close the delivery.
    - **Progress and result:** the progress card stays on top until the end, then becomes the result: new offers, offers already in the list and offers left out by title. "New" counts the new ones from the start.
    - **The list does not move:** new arrivals wait behind a button ("5 more offers. Show them"), also after the end. The button lasts for that visit; after a reload or coming back, all of them are in the list.
    - **Stop** (asked by the person): a button to stop a running search; what was saved stays. To show in the drawings: where it is, if it asks first, what the result says, and if a stopped search can start again at once.
    - **Source state:** in an interrupted or failed search the source that was being read stays as `running`; the status of the search is the one that counts.
-   - **Draw before building,** on desktop and phone: the progress card, the result and the button. Also the text and place of the number of offers left out by their title, which suggests adding a synonym.
+   - **Draw before building,** on desktop and phone: the progress card, the result and the button. Also an incomplete search: what is missing, from when it can be retried and how it goes on. Also the text and place of the number of offers left out by their title, which suggests adding a synonym.
 
 ### Sessions
 

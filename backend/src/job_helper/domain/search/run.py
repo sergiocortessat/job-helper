@@ -7,6 +7,8 @@ from uuid import UUID
 
 # The sources a search asks, in this order.
 SEARCH_SOURCES = ("jobicy", "himalayas")
+# The ones asked country by country.
+COUNTRY_SOURCES = ("himalayas",)
 
 RunStatus = Literal["running", "completed", "interrupted", "failed"]
 RUN_STATUSES: tuple[RunStatus, ...] = get_args(RunStatus)
@@ -32,6 +34,15 @@ class SourceProgress:
     unknown_places: int = 0
     # How many entries had no title, id or page link.
     skipped: int = 0
+    # The steps of this reading that are finished: "worldwide", "any" (no place) and
+    # country codes.
+    done_steps: tuple[str, ...] = ()
+    # When this reading of the source started. It can be older than the search.
+    since: datetime | None = None
+    # When the source was read to its end.
+    done_at: datetime | None = None
+    # The source asked not to be asked again before this time.
+    retry_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -61,3 +72,10 @@ class SearchRun:
     # In the order in which they are asked.
     sources: tuple[SourceProgress, ...]
     counts: SearchCounts = SearchCounts()
+
+    @property
+    def incomplete(self) -> bool:
+        """The search ended without reading everything."""
+        if self.status == "running":
+            return False
+        return self.status != "completed" or any(source.state != "done" for source in self.sources)

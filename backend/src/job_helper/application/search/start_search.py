@@ -15,8 +15,9 @@ from job_helper.application.ports import (
 )
 from job_helper.application.search.run_search import run_search
 from job_helper.application.search.search_content import SearchContent, to_search_content
-from job_helper.domain.search.repeat import sources_to_ask
-from job_helper.domain.search.run import SearchRun, SourceProgress
+from job_helper.domain.search.country_order import country_order
+from job_helper.domain.search.repeat import plan_sources
+from job_helper.domain.search.run import SearchRun
 from job_helper.shared.errors import SearchProfileNotFoundError
 
 
@@ -45,7 +46,14 @@ def start_search(
         nonlocal run
         # The runner has nothing running, so a search still saved as running was cut off.
         runs.interrupt_running(now())
-        sources = sources_to_ask(runs.load_last(profile_id), profile.version, now())
+        at = now()
+        sources = plan_sources(
+            runs.load_last(profile_id),
+            profile.version,
+            country_order(profile.search_areas),
+            runs.load_retry_times(at),
+            at,
+        )
         run = SearchRun(
             id=new_id(),
             profile_id=profile_id,
@@ -53,7 +61,7 @@ def start_search(
             status="running",
             started_at=now(),
             finished_at=None,
-            sources=tuple(SourceProgress(source) for source in sources),
+            sources=sources,
         )
         runs.add(run)
         return partial(

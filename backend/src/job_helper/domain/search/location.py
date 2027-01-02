@@ -26,25 +26,25 @@ def check_location(
 def _check_in_person(offer: FoundOffer | Offer, areas: SearchAreas) -> Verdict:
     if offer.worldwide:
         return Verdict()
-    offer_countries = _countries(offer.regions, offer.countries)
+    offer_countries = covered_countries(offer.regions, offer.countries)
     if not offer_countries:
         return Verdict(notices=("location_unknown",))
-    if areas.worldwide or offer_countries & _countries(areas.regions, areas.countries):
+    if areas.worldwide or offer_countries & covered_countries(areas.regions, areas.countries):
         return Verdict()
     return Verdict(excluded_rule="outside_search_areas")
 
 
 def _check_remote_without_country(offer: FoundOffer | Offer, areas: SearchAreas) -> Verdict:
-    offer_countries = _countries(offer.regions, offer.countries)
+    offer_countries = covered_countries(offer.regions, offer.countries)
     if offer.worldwide or areas.worldwide or not offer_countries:
         return Verdict()
-    if offer_countries & _countries(areas.regions, areas.countries):
+    if offer_countries & covered_countries(areas.regions, areas.countries):
         return Verdict()
     return Verdict(excluded_rule="outside_search_areas")
 
 
 def _check_remote(offer: FoundOffer | Offer, work_country: str) -> Verdict:
-    offer_countries = _countries(offer.regions, offer.countries)
+    offer_countries = covered_countries(offer.regions, offer.countries)
     says_no = text_says_no(offer.title, offer.description, work_country)
     is_elsewhere = (
         not offer.worldwide and bool(offer_countries) and work_country not in offer_countries
@@ -58,6 +58,6 @@ def _check_remote(offer: FoundOffer | Offer, work_country: str) -> Verdict:
     return Verdict()
 
 
-def _countries(regions: Iterable[str], countries: Iterable[str]) -> set[str]:
+def covered_countries(regions: Iterable[str], countries: Iterable[str]) -> set[str]:
     """The countries, with those of every region."""
     return set(countries).union(*(REGION_COUNTRIES[region] for region in regions))

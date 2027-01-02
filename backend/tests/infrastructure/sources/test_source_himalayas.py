@@ -166,8 +166,27 @@ def test_paging_stops_at_ten_pages_and_says_more_is_left() -> None:
     source = FakeSource(route, clock)
     batches = _read(source, clock, titles=ONE_TERM, areas=NO_PLACES)
 
+    pages = [batch for batch in batches if batch.finished_step is None]
     assert len(source.requests) == 10
-    assert [batch.more_left for batch in batches] == [False] * 9 + [True]
+    assert [batch.more_left for batch in pages] == [False] * 9 + [True]
+
+
+def test_a_step_that_reached_the_page_limit_is_finished() -> None:
+    # RF-09: reaching the app's own limit of 10 pages finishes the step, because reading it
+    # again would give the same pages. The step is the worldwide query, the only one here.
+    clock = FakeClock()
+
+    def route(request: httpx.Request) -> httpx.Response:
+        page = int(params_of(request)["page"])
+        jobs = [himalayas_job(page * 100 + number) for number in range(20)]
+        return json_response(himalayas_page(jobs, 1000))
+
+    source = FakeSource(route, clock)
+    batches = _read(source, clock, titles=ONE_TERM, areas=NO_PLACES)
+
+    assert [batch.finished_step for batch in batches if batch.finished_step] == ["worldwide"]
+    assert any(batch.more_left for batch in batches), "the limit must still say more is left"
+    assert batches[-1].finished_step == "worldwide"
 
 
 def test_only_terms_places_and_page_are_sent() -> None:
@@ -474,8 +493,38 @@ def test_countries_go_chosen_first_then_large_markets_then_the_rest_by_code() ->
 
     asked = [params_of(r)["country"] for r in source.requests if "country" in params_of(r)]
     large = ("DE", "GB", "FR", "PL", "NL", "IT")
-    rest = sorted(REGION_COUNTRIES["europe"] - {"PT", "ES", *large})
-    assert asked == ["ES", "PT", *large, *rest]
+    by_size = (
+        "RU",
+        "UA",
+        "RO",
+        "CZ",
+        "SE",
+        "CH",
+        "BY",
+        "HU",
+        "BE",
+        "GR",
+        "AT",
+        "RS",
+        "BG",
+        "DK",
+        "NO",
+        "FI",
+        "SK",
+        "IE",
+        "HR",
+        "LT",
+        "BA",
+        "AL",
+        "SI",
+        "MD",
+        "LV",
+        "MK",
+        "EE",
+        "CY",
+    )
+    rest = sorted(REGION_COUNTRIES["europe"] - {"PT", "ES", *large, *by_size})
+    assert asked == ["ES", "PT", *large, *by_size, *rest]
 
 
 def test_every_term_of_a_country_is_asked_before_the_next_country() -> None:
@@ -504,8 +553,9 @@ def test_each_batch_says_how_many_countries_are_done_and_in_total() -> None:
     )
 
     progress = [(batch.countries_done, batch.countries_total) for batch in batches]
-    # The worldwide query is before any country; then each country counts once it is done.
-    assert progress == [(0, 2), (0, 2), (0, 2), (0, 2), (1, 2), (1, 2)]
+    # The worldwide step (two terms and its end) comes first. Each country then counts
+    # once its step ends: ES (two terms and its end), then PT.
+    assert progress == [(0, 2)] * 5 + [(1, 2)] * 3 + [(2, 2)]
 
 
 def test_a_country_answered_with_400_is_reported_and_its_other_terms_are_not_asked() -> None:

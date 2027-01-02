@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from job_helper.application.offers.mark_offers import BulkStatus
 from job_helper.application.offers.offer_content import OfferStatus, SalaryPeriod
 
 
@@ -18,6 +19,17 @@ class MarkOfferRequest(BaseModel):
 
     status: OfferStatus = Field(
         description='`dismissed` is your "Not for me"; `rejected` means the company said no'
+    )
+
+
+class MarkOffersRequest(BaseModel):
+    """Several offers to dismiss, or to put back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    offer_ids: list[UUID] = Field(min_length=1, max_length=500)
+    status: BulkStatus = Field(
+        description="`dismissed` changes only `new` offers; `new` only `dismissed` ones"
     )
 
 
@@ -43,14 +55,41 @@ class _OfferFields(_Response):
     status_changed_at: datetime
 
 
-class OfferSummaryResponse(_OfferFields):
-    """An offer in the list, with the notices of the search profile."""
+class OfferAdResponse(_OfferFields):
+    """One ad of a group, with the notices of the search profile."""
 
     notices: list[str]
+    place: str = Field(description="As the title writes it")
+
+
+class OfferGroupResponse(_Response):
+    """The new ads of one job that a company published for several places."""
+
+    title: str = Field(description="Without the place")
+    place: str = Field(description="The place of the first ad")
+    ad_count: int
+    more_ads: int = Field(description="`ad_count` minus one")
+    notices: list[str]
+    ads: list[OfferAdResponse] = Field(description="The best one for the profile first")
+
+
+class OfferSummaryResponse(_OfferFields):
+    """A row of the list, with the notices of the search profile."""
+
+    notices: list[str]
+    group: OfferGroupResponse | None = Field(
+        description="With it, the row is the first ad of the group"
+    )
+
+
+class MarkOffersResponse(_Response):
+    """The offers whose status changed."""
+
+    changed_ids: list[UUID]
 
 
 class OfferCountsResponse(_Response):
-    """How many listed offers are in each status."""
+    """How many rows of the list are in each status. A group counts once."""
 
     new: int
     saved: int
@@ -69,12 +108,18 @@ class ProfileOffersResponse(_Response):
 
 
 class OfferSourceResponse(_Response):
-    """One place the offer was found."""
+    """One place the offer was found, with the places and closing date that it gave."""
 
     source: str
     external_id: str
     page_url: str
     apply_url: str | None
+    worldwide: bool | None = Field(
+        description="`null` when the places and closing date of this link were never kept"
+    )
+    regions: list[str]
+    countries: list[str]
+    closes_on: date | None
 
 
 class OfferResponse(_OfferFields):

@@ -21,6 +21,8 @@ def rebuild_database(
     connection.commit()
     # With a connection, `migrations/env.py` does not read `backend/.env`.
     config.attributes["connection"] = connection
-    command.upgrade(config, "head")
-    connection.commit()
-    del config.attributes["connection"]
+    try:
+        command.upgrade(config, "head")
+        connection.commit()
+    finally:
+        config.attributes.pop("connection", None)

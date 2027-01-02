@@ -8,7 +8,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
-from offer_data import LATER, NOW, add_profile
+from offer_data import LATER, NOW, add_profile, make_offer, make_source
 from sqlalchemy import Engine, text
 
 from job_helper.application.search.save_found_offers import save_found_offers
@@ -207,3 +207,91 @@ def test_an_offer_that_leaves_the_list_is_counted_as_excluded_by_rules(store):
     counts = tally.counts()
     assert (counts.excluded_by_rules, counts.already_listed, counts.new) == (1, 0, 0)
     assert store.list_for_profile(profile.id, today=NOW.date()) == []
+
+
+# Arrival of a new ad of a dismissed group, and a link found again (Scenarios 5, 13, 14, 17).
+
+JOB_TEXT = " ".join(f"skill{number}" for number in range(100))
+
+
+COUNTRY_OF = {"Warsaw": "Poland", "Madrid": "Spain", "Lisbon": "Portugal", "Porto": "Portugal"}
+
+
+def _ad(external_id: str, city: str, *, text: str | None = JOB_TEXT) -> FoundOffer:
+    title = f"Backend developer - {city}, {COUNTRY_OF[city]}"
+    found = _found(external_id, title=title, regions=("europe",))
+    return replace(found, description=text)
+
+
+def _ids_by_city(store: PostgresOfferStore, profile, city: str) -> list:
+    listed = store.list_for_profile(profile.id, today=NOW.date())
+    return [item.id for item in listed if city in item.title]
+
+
+def test_new_city_of_dismissed_group_arrives_dismissed(store):
+    # Scenario 13: two ads of the job are dismissed; another city with the same text arrives.
+    profile = add_profile(store._engine, "Backend")
+    _save(store, profile, _ad("a", "Warsaw"), _ad("b", "Madrid"))
+    for offer_id in _ids_by_city(store, profile, "Warsaw") + _ids_by_city(store, profile, "Madrid"):
+        store.mark(offer_id, "dismissed", at=LATER)
+
+    tally = _save(store, profile, _ad("c", "Lisbon"))
+
+    assert (tally.counts().new, tally.counts().excluded_by_rules) == (0, 1)
+    [arrived] = _ids_by_city(store, profile, "Lisbon")
+    assert store.load(arrived).status == "dismissed"
+
+
+def test_new_city_after_applying_one_ad_is_new(store):
+    # Scenario 14: one ad of the group is applied and the rest dismissed.
+    profile = add_profile(store._engine, "Backend")
+    _save(store, profile, _ad("a", "Warsaw"), _ad("b", "Madrid"))
+    store.mark(_ids_by_city(store, profile, "Warsaw")[0], "applied", at=LATER)
+    store.mark(_ids_by_city(store, profile, "Madrid")[0], "dismissed", at=LATER)
+
+    tally = _save(store, profile, _ad("c", "Lisbon"))
+
+    assert tally.counts().new == 1
+    [arrived] = _ids_by_city(store, profile, "Lisbon")
+    assert store.load(arrived).status == "new"
+
+
+def test_other_or_missing_text_arrives_new(store):
+    # Scenario 17: a fully dismissed group; an ad with another text, or none, is not dismissed.
+    profile = add_profile(store._engine, "Backend")
+    _save(store, profile, _ad("a", "Warsaw"), _ad("b", "Madrid"))
+    for city in ("Warsaw", "Madrid"):
+        store.mark(_ids_by_city(store, profile, city)[0], "dismissed", at=LATER)
+
+    other = _save(store, profile, _ad("c", "Lisbon", text="A different job. " * 30))
+    without = _save(store, profile, _ad("d", "Porto", text=None))
+
+    assert (other.counts().new, without.counts().new) == (1, 1)
+    for city in ("Lisbon", "Porto"):
+        [arrived] = _ids_by_city(store, profile, city)
+        assert store.load(arrived).status == "new"
+
+
+def test_a_link_found_again_gets_its_details_and_no_place_is_lost(store):
+    # Scenario 5: an offer with two unknown links; a search finds one of them again.
+    profile = add_profile(store._engine, "Backend")
+    offer = make_offer(
+        title="Software Engineer - Warsaw, Poland",
+        company="Example Labs",
+        regions=("europe",),
+        countries=("PL",),
+        description="Must be based in Poland.",
+        sources=(make_source("link-a"), make_source("link-b")),
+    )
+    store.add(offer)
+
+    found = _found("link-a", source="example-board", regions=("europe",), countries=("ES",))
+    _save(store, profile, found)
+
+    stored = store.load(offer.id)
+    by_id = {source.external_id: source for source in stored.sources}
+    assert by_id["link-a"].details is not None
+    assert by_id["link-a"].details.countries == ("ES",)
+    assert by_id["link-b"].details is None
+    assert "PL" in stored.countries
+    assert "ES" in stored.countries

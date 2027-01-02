@@ -71,6 +71,8 @@ The backup holds the whole database: the CV, the search profiles, the offers and
 
 The person runs these commands, because they use the real database. An agent that needs to try them uses a temporary database.
 
+Only two things use `DATABASE_URL`, the database with your data: the API, and the `alembic` command run from a terminal. Agents run neither against it. Code that runs the migrations from Python has to give them an open connection, or they refuse before reading `.env` or connecting. The tests give their own, and they fail if they try to read the address of the real `backend/.env`. This does not stop a program of your user from connecting to Postgres by itself ([security.md](security.md), T-14).
+
 ## Ejecutar
 
 El día, los notebooks, `scripts/start-chrome.sh`, `docker compose up -d` y los subcomandos `mark`, `list`, `similar`, `forget` y `tailor` los lanza la persona, no un agente: usan su sesión de LinkedIn y sus datos de `data/`. `forget` borra datos y el borrado no se deshace; `notebooks/forget.ipynb` solo borra con `confirmar = True`.

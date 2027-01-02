@@ -12,6 +12,7 @@ from offer_data import NO_FILTERS, NOW, JobTitle, SearchAreas
 
 from job_helper.application.offers.offer_batch import OfferBatch
 from job_helper.application.search.run_search import run_search
+from job_helper.application.search.search_content import to_search_content
 from job_helper.domain.offers.offer import FoundOffer, OfferSource
 from job_helper.domain.profiles.search_profile import SearchProfile
 from job_helper.domain.search.run import SearchCounts, SearchRun, SourceProgress
@@ -139,7 +140,9 @@ class FakeFetcher:
         self._on_batch = on_batch
         self.calls = 0
 
-    def fetch(self, job_titles: object, areas: object) -> Iterator[OfferBatch]:
+    def fetch(
+        self, job_titles: object, areas: object, done_steps: object = ()
+    ) -> Iterator[OfferBatch]:
         self.calls += 1
         for item in self._items:
             if isinstance(item, BaseException):
@@ -336,3 +339,56 @@ def test_the_same_title_and_company_left_out_in_two_sources_counts_once() -> Non
     done = _read(runs, offers, fetchers, run, profile)
     assert done.counts.excluded_by_title == 1
     assert offers.added == []
+
+
+def test_a_country_counts_only_once_its_offers_are_saved() -> None:
+    # RF-09 and RF-11: the step ends after its offers; the country is done only then.
+    runs, offers, profile = FakeRuns(), FakeOffers(), _profile()
+    run = _run(profile, runs)
+    fetcher = FakeFetcher(
+        OfferBatch(offers=(_found("a"),), countries_done=0, countries_total=1),
+        OfferBatch(offers=(), countries_done=1, countries_total=1, finished_step="ES"),
+    )
+
+    _read(runs, offers, {"jobicy": fetcher, "himalayas": FakeFetcher()}, run, profile)
+
+    # The saves: the start, after the offers of the first batch, after the step's end, the end.
+    after_offers, after_step = runs.saved[1].sources[0], runs.saved[2].sources[0]
+    assert (after_offers.countries_done, after_offers.done_steps) == (0, ())
+    assert (after_step.countries_done, after_step.done_steps) == (1, ("ES",))
+
+
+def test_a_limit_keeps_its_retry_time_and_the_source_fails() -> None:
+    runs, offers, profile = FakeRuns(), FakeOffers(), _profile()
+    run = _run(profile, runs)
+    retry_at = STARTED.replace(hour=10)
+    limit = OfferSourceUnavailableError("himalayas", "rate_limited", retry_at)
+    fetchers = {"jobicy": FakeFetcher(), "himalayas": FakeFetcher(_batch("c"), limit)}
+
+    done = _read(runs, offers, fetchers, run, profile)
+
+    himalayas = done.sources[1]
+    assert (himalayas.state, himalayas.failure, himalayas.retry_at) == (
+        "failed",
+        "rate_limited",
+        retry_at,
+    )
+    assert done.incomplete is True
+
+
+def test_a_source_with_offers_left_ends_done_and_only_warns() -> None:
+    # RF-14: reaching the page limit ends the source as `done`; `offers_left_unread` is a warning.
+    runs, offers, profile = FakeRuns(), FakeOffers(), _profile()
+    run = _run(profile, runs)
+    left = OfferBatch(offers=(_found("a"),), countries_done=0, countries_total=0, more_left=True)
+    fetchers = {"jobicy": FakeFetcher(left), "himalayas": FakeFetcher()}
+
+    done = _read(runs, offers, fetchers, run, profile)
+    content = to_search_content(done)
+
+    assert done.sources[0].state == "done"
+    assert done.incomplete is False
+    assert content.incomplete is False
+    assert ("jobicy", "offers_left_unread") in [
+        (warning.source, warning.code) for warning in content.warnings
+    ]

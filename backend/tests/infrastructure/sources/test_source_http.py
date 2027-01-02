@@ -5,6 +5,7 @@ Every request goes to a fake transport, and every wait to a fake clock.
 
 import logging
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -69,7 +70,9 @@ def test_a_transport_error_is_tried_once_more_after_five_seconds() -> None:
 
     assert len(source.requests) == 2
     assert clock.sleeps == [5]
-    assert len(batches) == 1
+    # One page, then the end of the worldwide step (RF-09).
+    assert len(batches) == 2
+    assert batches[-1].finished_step == "worldwide"
 
 
 def test_a_timeout_in_the_body_is_tried_once_more() -> None:
@@ -126,7 +129,9 @@ def test_a_server_error_then_an_answer_succeeds() -> None:
     batches = _run(source, clock)
 
     assert len(source.requests) == 2
-    assert len(batches) == 1
+    # One page, then the end of the worldwide step (RF-09).
+    assert len(batches) == 2
+    assert batches[-1].finished_step == "worldwide"
 
 
 def _redirect() -> httpx.Response:
@@ -213,7 +218,9 @@ def test_one_wait_for_retry_after_then_the_request_is_repeated() -> None:
 
     assert len(source.requests) == 2
     assert clock.sleeps == [7]
-    assert len(batches) == 1
+    # One page, then the end of the worldwide step (RF-09).
+    assert len(batches) == 2
+    assert batches[-1].finished_step == "worldwide"
 
 
 def test_a_second_limit_stops_with_rate_limited() -> None:
@@ -311,3 +318,50 @@ def test_a_failed_decoding_keeps_no_term_in_the_error(caplog: LogCaptureFixture)
 
 def test_httpx_does_not_log_the_address_at_info() -> None:
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+def _limited(retry_after: str | None) -> FakeSource:
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
+    return FakeSource(lambda r: json_response({}, status=429, headers=headers))
+
+
+def _retry_at_of(retry_after: str | None):
+    clock = FakeClock()
+    source = _limited(retry_after)
+    with pytest.raises(OfferSourceUnavailableError) as raised:
+        _run(source, clock)
+    assert raised.value.reason == "rate_limited"
+    return raised.value.retry_at
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "expected"),
+    [
+        # Scenario 6: seconds are counted from now.
+        ("300", NOW + timedelta(seconds=300)),
+        # An HTTP date is read as it is.
+        ("Fri, 01 Jan 2027 00:10:00 GMT", NOW + timedelta(minutes=10)),
+        # A date without a zone is read as UTC.
+        ("Fri, 01 Jan 2027 00:10:00", NOW + timedelta(minutes=10)),
+        # More than 24 hours ahead is kept at 24 hours.
+        ("999999", NOW + timedelta(hours=24)),
+        ("Sat, 02 Jan 2027 12:00:00 GMT", NOW + timedelta(hours=24)),
+    ],
+)
+def test_a_limit_saves_its_retry_time_at_most_a_day_ahead(retry_after, expected) -> None:
+    assert _retry_at_of(retry_after) == expected
+
+
+@pytest.mark.parametrize(
+    "retry_after",
+    [
+        # Nothing is saved for a time that is past, zero, unreadable or missing.
+        "Thu, 31 Dec 2026 23:00:00 GMT",
+        "0",
+        "soon",
+        "1e3",
+        None,
+    ],
+)
+def test_a_limit_without_a_usable_time_saves_nothing(retry_after) -> None:
+    assert _retry_at_of(retry_after) is None

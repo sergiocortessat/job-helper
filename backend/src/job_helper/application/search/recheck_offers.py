@@ -4,7 +4,7 @@ from datetime import date
 
 from job_helper.application.ports import OfferStore
 from job_helper.domain.profiles.search_profile import SearchProfile
-from job_helper.domain.search.evaluation import build_evaluation, evaluate_offer
+from job_helper.domain.search.evaluation import build_evaluation, evaluate_saved_offer
 
 
 def recheck_offers(offers: OfferStore, profile: SearchProfile, *, today: date) -> None:
@@ -16,5 +16,5 @@ def recheck_offers(offers: OfferStore, profile: SearchProfile, *, today: date) -
         if not writer.lock_profile(profile.id):
             return
         for offer in writer.load_new_offers(profile.id):
-            verdict = evaluate_offer(offer, profile, today=today)
+            verdict = evaluate_saved_offer(offer, profile, today=today)
             writer.save_evaluation(build_evaluation(offer.id, profile.id, verdict))

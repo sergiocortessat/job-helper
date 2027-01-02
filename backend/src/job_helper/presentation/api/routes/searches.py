@@ -31,7 +31,11 @@ router = APIRouter(tags=["searches"], responses={503: _error("`DATABASE_UNAVAILA
     },
 )
 def start_search(services: Services, profile_id: UUID) -> SearchResponse:
-    """Start a search of the profile and answer at once. It goes on in the background."""
+    """Start a search of the profile and answer at once. It goes on in the background.
+
+    A source that was not read to its end goes on where it stopped. One read less than an
+    hour ago, or that asked to wait, is not asked.
+    """
     return SearchResponse.model_validate(services.searches.start(profile_id=profile_id))
 
 

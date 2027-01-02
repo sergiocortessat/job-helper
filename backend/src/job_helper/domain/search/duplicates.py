@@ -6,7 +6,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
 from uuid import UUID
 
-from job_helper.domain.offers.offer import FoundOffer, Offer, OfferSource
+from job_helper.domain.offers.offer import CopyDetails, FoundOffer, Offer, OfferSource
 from job_helper.domain.offers.title_match import WORD
 from job_helper.shared.text import normalize
 
@@ -104,29 +104,33 @@ def new_offer(found: JoinedOffer, *, offer_id: UUID, added_at: datetime) -> Offe
 
 
 def join_saved_offer(saved: Offer, found: JoinedOffer) -> Offer:
-    """Add what was found to a saved offer. Its id, status and dates of the app do not change."""
-    joined = _join_details(saved, found.offer)
-    return replace(joined, sources=_unique_sources((*saved.sources, *found.sources)))
+    """Add what was found to a saved offer. Its id, status and dates of the app do not change.
+
+    A link found again keeps its saved URLs and takes the details found now.
+    """
+    sources = _update_sources(saved.sources, found.sources)
+    joined = _summarize_places(_join_details(saved, found.offer), sources)
+    return replace(joined, sources=sources)
 
 
 def _join_copies(copies: list[FoundOffer]) -> JoinedOffer:
     offer = copies[0]
     for other in copies[1:]:
         offer = _join_details(offer, other)
-    return JoinedOffer(offer, _unique_sources(copy.source for copy in copies))
+    sources = _unique_sources(replace(copy.source, details=_details_of(copy)) for copy in copies)
+    return JoinedOffer(_summarize_places(offer, sources), sources)
 
 
 def _join_details[T: (FoundOffer, Offer)](first: T, second: FoundOffer) -> T:
-    """`first` with the details of `second` that it does not have."""
-    worldwide = first.worldwide or second.worldwide
+    """`first` with the details of `second` that it does not have.
+
+    The places and the closing date are not joined here: see `_summarize_places`.
+    """
     # The amounts, the currency and the period always come from the same copy.
     salary = second if _has_salary(second) and not _has_salary(first) else first
     return replace(
         first,
         company=first.company if first.company is not None else second.company,
-        worldwide=worldwide,
-        regions=() if worldwide else tuple(sorted({*first.regions, *second.regions})),
-        countries=() if worldwide else tuple(sorted({*first.countries, *second.countries})),
         workplace=first.workplace if first.workplace is not None else second.workplace,
         description=first.description if first.description is not None else second.description,
         salary_min=salary.salary_min,
@@ -138,7 +142,39 @@ def _join_details[T: (FoundOffer, Offer)](first: T, second: FoundOffer) -> T:
             first.contract_type if first.contract_type is not None else second.contract_type
         ),
         posted_on=_later_date(first.posted_on, second.posted_on),
-        closes_on=_later_date(first.closes_on, second.closes_on),
+    )
+
+
+def _summarize_places[T: (FoundOffer, Offer)](offer: T, sources: tuple[OfferSource, ...]) -> T:
+    """`offer` with the places and the closing date that its links add up to.
+
+    While a link is unknown, what `offer` already had counts as that link, so nothing is lost.
+    The offer is open everywhere its copies are, and it does not close if one of them does not.
+    """
+    parts = [source.details for source in sources if source.details is not None]
+    if len(parts) < len(sources):
+        parts.append(_details_of(offer))
+
+    worldwide = any(part.worldwide for part in parts)
+    regions = {region for part in parts for region in part.regions}
+    countries = {country for part in parts for country in part.countries}
+    closing_dates = [part.closes_on for part in parts]
+    return replace(
+        offer,
+        worldwide=worldwide,
+        regions=() if worldwide else tuple(sorted(regions)),
+        countries=() if worldwide else tuple(sorted(countries)),
+        closes_on=None if None in closing_dates else max(closing_dates),
+    )
+
+
+def _details_of(offer: FoundOffer | Offer) -> CopyDetails:
+    return CopyDetails(
+        worldwide=offer.worldwide,
+        regions=offer.regions,
+        countries=offer.countries,
+        description=offer.description,
+        closes_on=offer.closes_on,
     )
 
 
@@ -156,3 +192,15 @@ def _unique_sources(sources: Iterable[OfferSource]) -> tuple[OfferSource, ...]:
     for source in sources:
         unique.setdefault((source.source, source.external_id), source)
     return tuple(unique.values())
+
+
+def _update_sources(
+    saved: tuple[OfferSource, ...], found: tuple[OfferSource, ...]
+) -> tuple[OfferSource, ...]:
+    """The saved links with the details found now, and then the links that are new."""
+    links = {(source.source, source.external_id): source for source in saved}
+    for source in found:
+        key = (source.source, source.external_id)
+        known = links.get(key)
+        links[key] = source if known is None else replace(known, details=source.details)
+    return tuple(links.values())

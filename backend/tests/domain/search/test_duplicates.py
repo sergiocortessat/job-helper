@@ -169,11 +169,12 @@ def test_the_later_dates_win() -> None:
     assert offer.closes_on == TODAY + timedelta(days=20)
 
 
-def test_a_date_missing_in_one_copy_is_the_other_date() -> None:
+def test_a_date_missing_in_one_copy_means_no_date() -> None:
+    # RF-03: the offer has no closing date if one copy has none.
     first = make_found(closes_on=None)
     second = make_found(closes_on=TODAY + timedelta(days=20), source=make_source("other", "9"))
 
-    assert join_duplicates([first, second])[0].offer.closes_on == TODAY + timedelta(days=20)
+    assert join_duplicates([first, second])[0].offer.closes_on is None
 
 
 def test_the_salary_comes_whole_from_one_copy() -> None:

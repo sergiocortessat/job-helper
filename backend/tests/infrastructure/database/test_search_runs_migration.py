@@ -11,7 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from offer_data import LATER, NOW, add_profile, make_evaluation, make_offer
-from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy import Connection, inspect, text
 
 from job_helper.infrastructure.database.offers import PostgresOfferStore
 
@@ -20,26 +20,33 @@ TABLES = ("resumes", "search_profiles", "offers", "offer_sources", "evaluations"
 
 
 @pytest.fixture
-def migrations(engine: Engine, alembic_config: Config, empty_database) -> Iterator[Connection]:
+def migrations(
+    empty_database, alembic_connection: Connection, alembic_config: Config
+) -> Iterator[Connection]:
     """The test database with every migration. Whatever the test does, it ends at the head."""
-    connection = engine.connect()
-    alembic_config.attributes["connection"] = connection
+    connection = alembic_connection
     try:
         yield connection
     finally:
         connection.rollback()
         command.upgrade(alembic_config, "head")
         connection.commit()
-        del alembic_config.attributes["connection"]
-        connection.close()
+
+
+# The columns of each link that the offer-details migration adds. They go away when it goes
+# back, so they are compared by their own test, not here.
+DETAIL_COLUMNS = {"worldwide", "regions", "countries", "description", "closes_on"}
 
 
 def _saved(connection: Connection) -> dict[str, list[dict]]:
-    """Every row of the saved tables, without the comparison key that the migration adds."""
+    """Every row of the saved tables, without the columns that later migrations add."""
     saved = {}
     for name in TABLES:
         rows = connection.execute(text(f"SELECT * FROM {name} ORDER BY 1, 2")).mappings().all()
-        saved[name] = [{k: v for k, v in row.items() if k != "duplicate_key"} for row in rows]
+        left_out = {"duplicate_key"}
+        if name == "offer_sources":
+            left_out |= DETAIL_COLUMNS
+        saved[name] = [{k: v for k, v in row.items() if k not in left_out} for row in rows]
     return saved
 
 

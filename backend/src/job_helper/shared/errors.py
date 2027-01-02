@@ -468,10 +468,15 @@ class OfferSourceUnavailableError(JobHelperError):
     code: ClassVar[str] = "OFFER_SOURCE_UNAVAILABLE"
 
     def __init__(
-        self, source: str, reason: Literal["no_answer", "rate_limited", "bad_answer"]
+        self,
+        source: str,
+        reason: Literal["no_answer", "rate_limited", "bad_answer"],
+        retry_at: datetime | None = None,
     ) -> None:
         self.source = source
         self.reason = reason
+        # With `rate_limited`: when the source said it can be asked again, in UTC.
+        self.retry_at = retry_at
         super().__init__(
             f"The job source {source} could not be read: {reason}",
             [ErrorDetail(field="source", message=reason, value=source)],
@@ -489,7 +494,10 @@ class SearchAlreadyRunningError(JobHelperError):
 
 
 class SearchTooSoonError(JobHelperError):
-    """The profile was searched too short a time ago. `available_at` is in UTC."""
+    """No source can be asked yet: each was read to its end a short time ago, or asked to wait.
+
+    `available_at` is the first moment one of them can be asked, in UTC.
+    """
 
     kind: ClassVar[str] = "CONFLICT"
     code: ClassVar[str] = "SEARCH_TOO_SOON"

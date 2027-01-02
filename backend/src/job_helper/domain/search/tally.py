@@ -28,6 +28,8 @@ class _Found:
     listed_before: bool
     listed_now: bool
     by_title: bool
+    # Saved as `dismissed` because the person had dismissed the other ads of its job.
+    dismissed_on_arrival: bool = False
 
 
 class Tally:
@@ -58,6 +60,11 @@ class Tally:
         known.listed_now = listed_now
         known.by_title = by_title
 
+    def record_dismissed(self, offer_id: UUID, found: JoinedOffer) -> None:
+        """Count a new offer that is saved as `dismissed`. It is never new in this search."""
+        self.record_saved(offer_id, found, listed_before=False, listed_now=False, by_title=False)
+        self._saved[offer_id].dismissed_on_arrival = True
+
     def record_not_saved(self, found: JoinedOffer) -> None:
         """Count an offer that is left out by its title and not saved."""
         key = comparison_key(found.offer.title, found.offer.company)
@@ -68,9 +75,17 @@ class Tally:
             self._not_saved.add(("id", source.source, source.external_id))
 
     def counts(self) -> SearchCounts:
-        listed = [found for found in self._saved.values() if found.listed_now]
-        left_out = [found for found in self._saved.values() if not found.listed_now]
-        by_title = sum(found.by_title for found in left_out)
+        listed = [
+            found
+            for found in self._saved.values()
+            if found.listed_now and not found.dismissed_on_arrival
+        ]
+        left_out = [
+            found
+            for found in self._saved.values()
+            if not found.listed_now or found.dismissed_on_arrival
+        ]
+        by_title = sum(found.by_title and not found.dismissed_on_arrival for found in left_out)
         return SearchCounts(
             new=sum(not found.listed_before for found in listed),
             already_listed=sum(found.listed_before for found in listed),

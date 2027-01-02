@@ -21,6 +21,11 @@ class SearchSourceResponse(_Response):
     state: SourceState
     countries_done: int
     countries_total: int = Field(description="0 for a source that is not read country by country")
+    complete: bool = Field(description="The source was read to its end: its state is `done`")
+    countries_missing: int = Field(description="`countries_total` minus `countries_done`")
+    retry_at: datetime | None = Field(
+        description="The source asked not to be asked again before this time"
+    )
 
 
 class SearchCountsResponse(_Response):
@@ -30,7 +35,10 @@ class SearchCountsResponse(_Response):
     already_listed: int = Field(description="Listed now, and listed before too")
     excluded_by_title: int = Field(description="Not listed because of their title")
     excluded_by_rules: int = Field(
-        description="Not listed because of another rule, or because they are closed"
+        description=(
+            "Not listed because of another rule, or because they are closed. Also the new ads "
+            "saved as `dismissed` because the other ads of their group were"
+        )
     )
     read: int = Field(description="The sum of the other four")
 
@@ -55,3 +63,6 @@ class SearchResponse(_Response):
     sources: list[SearchSourceResponse]
     counts: SearchCountsResponse
     warnings: list[SearchWarningResponse]
+    incomplete: bool = Field(
+        description="The search ended and did not read everything. `false` while it runs"
+    )

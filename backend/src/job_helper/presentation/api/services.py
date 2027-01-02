@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
+from job_helper.application.offers.mark_offers import MarkedOffers
 from job_helper.application.offers.offer_content import ProfileOffers, SavedOffer
 from job_helper.application.profiles.profile_content import (
     SavedSearchProfile,
@@ -48,8 +49,9 @@ class OfferServices:
     """Use cases of the offers."""
 
     list: Callable[..., ProfileOffers]
-    load: Callable[[UUID], SavedOffer]
+    load: Callable[..., SavedOffer]
     mark: Callable[..., SavedOffer]
+    mark_many: Callable[..., MarkedOffers]
 
 
 @dataclass(frozen=True)

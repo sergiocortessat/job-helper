@@ -9,7 +9,7 @@ import pytest
 from alembic.config import Config
 from database_guard import TEST_DATABASE, read_test_database_url, require_test_database
 from database_rebuild import rebuild_database
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import OperationalError
 
 from job_helper import bootstrap
@@ -17,6 +17,7 @@ from job_helper.infrastructure.database.base import Base
 from job_helper.infrastructure.database.connection import create_database_engine
 
 BACKEND = Path(__file__).resolve().parent.parent
+BACKEND_ENV = BACKEND / ".env"
 
 
 @pytest.fixture(scope="session")
@@ -47,12 +48,46 @@ def engine(database_url: str, alembic_config: Config) -> Iterator[Engine]:
 
 
 @pytest.fixture
+def alembic_connection(engine: Engine, alembic_config: Config) -> Iterator[Connection]:
+    """The test database connection, given to Alembic for this test only.
+
+    Without it, `migrations/env.py` refuses to run from Python. The attribute is removed
+    when the test ends, so no later test can use this connection.
+    """
+    connection = engine.connect()
+    alembic_config.attributes["connection"] = connection
+    try:
+        yield connection
+    finally:
+        alembic_config.attributes.pop("connection", None)
+        connection.close()
+
+
+@pytest.fixture
 def empty_database(engine: Engine) -> Engine:
     """The test database without rows."""
     names = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {names} CASCADE"))
     return engine
+
+
+@pytest.fixture(autouse=True)
+def no_real_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test gets the address from the real `backend/.env`, which holds the real data.
+
+    A test that checks `load_database_url` with its own folder still gets the answer.
+    """
+    read = bootstrap.load_database_url
+
+    def guarded(root: Path) -> str:
+        if (Path(root).resolve() / ".env") == BACKEND_ENV:
+            raise AssertionError(
+                "A test tried to read the real backend/.env. Use a temporary folder."
+            )
+        return read(root)
+
+    monkeypatch.setattr(bootstrap, "load_database_url", guarded)
 
 
 @pytest.fixture(autouse=True)

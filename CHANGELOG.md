@@ -16,6 +16,9 @@
 - Reading job offers from Himalayas and Jobicy in the v2 backend, which sends them only job titles, synonyms and places.
 - Rules in the v2 backend that filter offers without AI by title, profile filters and location, and join duplicates.
 - Searches in the v2 API: start one with a saved profile, follow its progress and read the last one. It reads Jobicy and Himalayas and saves the offers as they are found. The web app has no page for it yet. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
+- Each link of a job offer keeps its own places, text and closing date, and the v2 API gives the best one for a search profile first. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
+- A search that did not end goes on where it stopped, says what is missing and waits as long as a job source asks.
+- The offer list of the v2 API shows the ads of one job in several places as one row, and `POST /offers/mark` dismisses them or undoes it. New ads of a dismissed group arrive dismissed.
 - Delete a whole saved CV or search profile, from the web app and the v2 API, after a question. A CV that a search profile uses is not deleted, and the web app names those profiles.
 - A theme button in the web app to choose System, Light or Dark. System is the default, and the choice stays in this browser.
 - The look of the web app: light and dark, its own fonts, and a menu that moves to the bottom on the phone.

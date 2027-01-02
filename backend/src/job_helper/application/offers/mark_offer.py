@@ -4,8 +4,11 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
-from job_helper.application.offers.load_offer import load_offer
-from job_helper.application.offers.offer_content import OfferStatus, SavedOffer
+from job_helper.application.offers.offer_content import (
+    OfferStatus,
+    SavedOffer,
+    to_saved_offer,
+)
 from job_helper.application.ports import OfferStore
 from job_helper.shared.errors import OfferNotFoundError
 
@@ -20,4 +23,7 @@ def mark_offer(
     """Set the status and return the offer, or raise `OfferNotFoundError`."""
     if not offers.mark(offer_id, status, at=now()):
         raise OfferNotFoundError()
-    return load_offer(offers, offer_id)
+    offer = offers.load(offer_id)
+    if offer is None:
+        raise OfferNotFoundError()
+    return to_saved_offer(offer)
