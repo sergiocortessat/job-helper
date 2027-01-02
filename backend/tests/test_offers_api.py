@@ -41,6 +41,8 @@ LIST_FIELDS = {
     "added_at",
     "status_changed_at",
     "notices",
+    "closed",
+    "open_countries",
     "group",
 }
 

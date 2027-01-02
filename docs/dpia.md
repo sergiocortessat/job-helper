@@ -151,6 +151,7 @@ The same local database has the tables `offers`, `offer_sources` and `evaluation
 
 Contact details are not stored as fields of their own (DP-01; GDPR 5). `search_runs` holds no title, search term, company or other text of an offer or profile (DP-01, DP-09; GDPR 5, 25).
 
+- **Web app:** the Jobs page shows the offers, with the names in their text, and what the person decided, and marks them. It stores nothing new: copies stay in the memory of the browser tab, the address holds only ids and codes, and the title of the browser tab is fixed (DP-01, DP-09, DP-11; GDPR 5, 25, 32). The text is shown as text. A link to a source opens in a new tab without a referrer, and that site then sees the visit of this machine, as in any web request.
 - **Grouping:** the saved texts of offers of one company are compared in memory to show them as one row, and to save a new ad as `dismissed` when the person had dismissed the others. The comparison stores and sends nothing new.
 - **Links:** the API returns the text of one link only (the first for the profile asked for, or the one first saved). The details of a link are deleted with its offer.
 
@@ -168,7 +169,7 @@ Contact details are not stored as fields of their own (DP-01; GDPR 5). `search_r
 
 ## Job sources (v2)
 
-A search that the person starts from the API reads offers from Himalayas and Jobicy and [saves them](#offers-in-the-database-v2). No search runs on a schedule, and the web app has no page for it yet. The legal basis is the one in section 2: legitimate interest, the person's job search (DP-02; GDPR 6).
+A search that the person starts from the API reads offers from Himalayas and Jobicy and [saves them](#offers-in-the-database-v2). No search runs on a schedule, and the web app cannot start one yet. The legal basis is the one in section 2: legitimate interest, the person's job search (DP-02; GDPR 6).
 
 | Recipient | What it receives | Why |
 | --- | --- | --- |
@@ -191,7 +192,7 @@ This assessment describes the current tool. The changes below come with v2 ([ROA
 | Delivery | What changes | What to assess |
 | --- | --- | --- |
 | 1a | Search profiles move to a local Postgres database | Assessed: see [Search profiles in the database](#search-profiles-in-the-database-v2) |
-| 2 | Offers are saved in the local database, and job sources are searched | See [Offers in the database](#offers-in-the-database-v2) and [Job sources](#job-sources-v2). A search runs from the API and saves its results; the combination of sources is still to be weighed. The page of the web app is not built yet |
+| 2 | Offers are saved in the local database, and job sources are searched | See [Offers in the database](#offers-in-the-database-v2) and [Job sources](#job-sources-v2). A search runs from the API and saves its results; the combination of sources is still to be weighed. The web app shows and marks the offers, and cannot start a search yet |
 | 3 | Claude becomes the default, and scoring sends the CV without name or contact details | Whether each field sent is needed, Anthropic's processor contract and transfer safeguards |
 | 4 | JSearch and Adzuna receive job titles and countries | That no personal data is included, and their terms |
 | 7 | Semantic memory is removed; deletion after a year moves to Settings | That deletion covers every table and generated document |

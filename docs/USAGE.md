@@ -237,9 +237,29 @@ El día escribe `data/run-block` (un JSON con `signal` y `date`) y, mientras ese
 
 Para volver a ejecutar, revisa LinkedIn a mano en el Chrome de `scripts/start-chrome.sh` y borra `data/run-block`. El fichero lo escribe solo una señal de riesgo: `LOGIN_REQUIRED` no lo escribe.
 
+## Jobs page (v2)
+
+The web app opens on Jobs, at `http://localhost:3100` (`make dev`, [COMMANDS.md](COMMANDS.md#api-and-database-v2)). It shows the offers that [searches](#searches-in-the-api-v2) saved for a search profile, and marks them. A search is still started from the API.
+
+Choose the profile, then a tab: New, Saved, Applied, Interview or All. Open a row to read the offer and follow its links to the source. Filter by country, and in All also by status. The address keeps what is on screen, so it can be reloaded. The buttons, messages and states are in [DESIGN.md](DESIGN.md#jobs).
+
+| Status (API code) | Meaning |
+| --- | --- |
+| New (`new`) | The profile lists it and you have not decided |
+| Saved (`saved`) | You keep it for later |
+| Applied (`applied`) | You applied |
+| Interview (`interview`) | You have an interview |
+| I got an offer (`offer`) | The company offered you the job |
+| They said no (`rejected`) | The company said no |
+| Not for me (`dismissed`) | You do not want it. It stays only in All, and "Undo" or "Move back to New" brings it back |
+
+**New or Saved.** An offer sent back to New, with "Undo", "Move back to New" or the "Status" list, is New only if the chosen profile would list it as new: it passed that profile's rules in its last evaluation and is not closed. If not, for example because the profile that found it was deleted, it goes to Saved and the page says so, so it does not disappear.
+
+**Counts.** A [group](#groups-in-the-list) counts as one in New. Once dismissed, each of its ads counts in All on its own.
+
 ## Searches in the API (v2)
 
-A search reads Jobicy and then Himalayas with one saved search profile, and saves the offers as they are found. The web app has no page for it yet: use the `/docs` page of the API, `http://127.0.0.1:8000/docs`, after [setting up the database](COMMANDS.md#api-and-database-v2) and starting the API. It calls the real job sources. What they receive is in the [constitution](CONSTITUTION.md#datos-personales), under "Recipients".
+A search reads Jobicy and then Himalayas with one saved search profile, and saves the offers as they are found. The web app cannot start one yet: use the `/docs` page of the API, `http://127.0.0.1:8000/docs`, after [setting up the database](COMMANDS.md#api-and-database-v2) and starting the API. It calls the real job sources. What they receive is in the [constitution](CONSTITUTION.md#datos-personales), under "Recipients".
 
 | Route | What it does |
 | --- | --- |
@@ -248,6 +268,7 @@ A search reads Jobicy and then Himalayas with one saved search profile, and save
 | `GET /search-profiles/{id}/searches/last` | Reads the last search of a profile. |
 | `GET /search-profiles/{id}/offers` | Lists the offers, also while the search runs. |
 | `GET /offers/{id}?profile_id=<id>` | Reads one offer as that profile sees it. Without `profile_id`, as it is saved. |
+| `POST /offers/{id}/mark` | Sets the status of one offer. |
 | `POST /offers/mark` | Dismisses several offers, or undoes it. |
 
 - Only one search runs at a time. It uses the profile as it was saved at the start.
@@ -277,6 +298,18 @@ Each warning names its source:
 | `offers_left_unread` | The source had more offers than the pages the app reads. |
 | `unknown_places` | `count` place names matched no country or region, or were countries the source does not know. |
 | `entries_skipped` | `count` entries had no title, id or page link. |
+
+### Fields of offers and marks
+
+| Where | Field or parameter |
+| --- | --- |
+| Every offer | `closed`: its closing date is before today (UTC). |
+| Rows of the list and ads of a group | `open_countries`: the named countries and those of the named regions, sorted. `countries` comes in the order of the profile: work country, chosen countries as saved, then the rest by code. |
+| Ads of a group | `links`: `source` and `page_url` of each link, the best for the profile first. |
+| Group | `place_has_city`: `place` has more than the country. |
+| List | `work_country`: the country the profile works from, or `null`. |
+| Both mark routes | Optional `profile_id`. With it, `new` becomes `saved` when that profile would not list the offer as new ([New or Saved](#jobs-page-v2)); read `status`, or `saved_ids`. An unknown profile gives 404 `SEARCH_PROFILE_NOT_FOUND`. Without it, the status is the one asked. |
+| Answer of `POST /offers/mark` | `saved_ids`: the ids of `changed_ids` that went to `saved`. |
 
 ### Searching the same profile again
 
@@ -316,7 +349,7 @@ With "You work from": first the places that include that country, then worldwide
 
 Some companies publish one ad for each city. In the list, `new` offers of the same company whose titles are equal without the place, and whose texts are practically the same, are one row. Nothing is joined or saved differently.
 
-- **Place in a title:** `Country` or `City, Country` (up to three comma parts) after the last ` - `, ` – ` or ` | ` or inside final brackets; without those, only a country after the last comma. Country names are in English or Spanish.
+- **Place in a title:** `Country` or `City, Country` (up to three comma parts) after the last ` - `, ` – ` or ` | ` or inside final brackets; without those, only a country after the last comma. Country names are in English or Spanish. Parts that say how the job is done and not where (remote, hybrid, on-site, hourly, full-time, part-time, contract, freelance, permanent and temporary) are left out of the place shown, so "(Remote, Hourly, Ireland)" reads "Ireland". The title without the place, and so the groups, do not change.
 - **Same text:** the words the two texts share, counting repeats and ignoring order, capitals and accents, give a similarity of 0.95 or more. An ad without company, place or text is never grouped, and in doubt ads stay apart.
 - **The row:** it is at the position of its newest ad and is counted once. It has the fields of its best ad by [fit](#fit-of-a-place) and a `group` with the title without the place, that `place`, `ad_count`, `more_ads`, notices and every ad with its `place`. An offer on its own has `group: null`. If no ad fits, the group has the notice `location_check_hiring`.
 - **Marking:** saving or applying marks one ad. `POST /offers/mark` takes `offer_ids` (1 to 500) and `status` `dismissed` or `new`, changes in one step only the `new` offers (to dismiss) or the `dismissed` ones (to undo), and answers `changed_ids`.

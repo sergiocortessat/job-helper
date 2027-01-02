@@ -5,5 +5,5 @@ import { redirect } from "@/lib/i18n/navigation";
 export default function HomePage({ params }: PageProps<"/[locale]">) {
   const { locale } = use(params);
   setRequestLocale(locale);
-  redirect({ href: "/cvs", locale });
+  redirect({ href: "/jobs", locale });
 }

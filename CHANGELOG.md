@@ -15,11 +15,13 @@
 - Job offers in the v2 API: list the offers of a search profile, open one and mark it as new, saved, applied, interview, offer, rejected or "Not for me" (`dismissed`). The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
 - Reading job offers from Himalayas and Jobicy in the v2 backend, which sends them only job titles, synonyms and places.
 - Rules in the v2 backend that filter offers without AI by title, profile filters and location, and join duplicates.
-- Searches in the v2 API: start one with a saved profile, follow its progress and read the last one. It reads Jobicy and Himalayas and saves the offers as they are found. The web app has no page for it yet. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
+- Searches in the v2 API: start one with a saved profile, follow its progress and read the last one. It reads Jobicy and Himalayas and saves the offers as they are found. The web app cannot start one yet. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
 - Each link of a job offer keeps its own places, text and closing date, and the v2 API gives the best one for a search profile first. The database needs the new migration: `uv run alembic upgrade head`, from `backend/`.
 - A search that did not end goes on where it stopped, says what is missing and waits as long as a job source asks.
 - The offer list of the v2 API shows the ads of one job in several places as one row, and `POST /offers/mark` dismisses them or undoes it. New ads of a dismissed group arrive dismissed.
 - Delete a whole saved CV or search profile, from the web app and the v2 API, after a question. A CV that a search profile uses is not deleted, and the web app names those profiles.
+- The Jobs page in the web app, now its first page: the offers of a search profile by status, each one with its text and links, filters by country and status, marks and "Undo". The offer text is shown as text, and its links open in a new tab.
+- The v2 API says whether an offer is closed, the countries it is open to and the links of each ad of a group, and with `profile_id` an offer sent back to New goes to Saved when that profile would not list it as new.
 - A theme button in the web app to choose System, Light or Dark. System is the default, and the choice stays in this browser.
 - The look of the web app: light and dark, its own fonts, and a menu that moves to the bottom on the phone.
 - `Makefile` in the root: `make dev` starts the API and the web app, and each check covers both. Continuous integration also checks the web app.

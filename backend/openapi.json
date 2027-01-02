@@ -876,7 +876,7 @@
           "offers"
         ],
         "summary": "Set the status of an offer",
-        "description": "Change the status and return the offer. Marking the same status changes nothing.",
+        "description": "Change the status and return the offer. Marking the same status changes nothing.\n\nWith `profile_id`, an offer asked back to `new` gets `saved` if that profile does not\nlist it as new: read `status` in the answer.",
         "operationId": "mark_offer_offers__offer_id__mark_post",
         "parameters": [
           {
@@ -922,7 +922,7 @@
             }
           },
           "404": {
-            "description": "`OFFER_NOT_FOUND`",
+            "description": "`OFFER_NOT_FOUND` or `SEARCH_PROFILE_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
@@ -975,6 +975,16 @@
           },
           "503": {
             "description": "`DATABASE_UNAVAILABLE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SEARCH_PROFILE_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
@@ -1472,6 +1482,19 @@
             ],
             "title": "Status",
             "description": "`dismissed` is your \"Not for me\"; `rejected` means the company said no"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id",
+            "description": "With it, `new` becomes `saved` if this profile does not list the offer as new"
           }
         },
         "additionalProperties": false,
@@ -1502,6 +1525,19 @@
             ],
             "title": "Status",
             "description": "`dismissed` changes only `new` offers; `new` only `dismissed` ones"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id",
+            "description": "With it, `new` becomes `saved` if this profile does not list the offer as new"
           }
         },
         "additionalProperties": false,
@@ -1522,11 +1558,21 @@
             },
             "type": "array",
             "title": "Changed Ids"
+          },
+          "saved_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Saved Ids",
+            "description": "The ones of `changed_ids` that were asked back to `new` and went to `saved`"
           }
         },
         "type": "object",
         "required": [
-          "changed_ids"
+          "changed_ids",
+          "saved_ids"
         ],
         "title": "MarkOffersResponse",
         "description": "The offers whose status changed."
@@ -1768,6 +1814,11 @@
             "format": "date-time",
             "title": "Status Changed At"
           },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "The closing date is before today in UTC"
+          },
           "notices": {
             "items": {
               "type": "string"
@@ -1775,10 +1826,26 @@
             "type": "array",
             "title": "Notices"
           },
+          "open_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open Countries",
+            "description": "The named countries and those of the named regions"
+          },
           "place": {
             "type": "string",
             "title": "Place",
-            "description": "As the title writes it"
+            "description": "As the title writes it, without what is not a place"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/OfferLinkResponse"
+            },
+            "type": "array",
+            "title": "Links",
+            "description": "The best one for the profile first"
           }
         },
         "type": "object",
@@ -1794,8 +1861,11 @@
           "posted_on",
           "added_at",
           "status_changed_at",
+          "closed",
           "notices",
-          "place"
+          "open_countries",
+          "place",
+          "links"
         ],
         "title": "OfferAdResponse",
         "description": "One ad of a group, with the notices of the search profile."
@@ -1856,6 +1926,11 @@
             "title": "Place",
             "description": "The place of the first ad"
           },
+          "place_has_city": {
+            "type": "boolean",
+            "title": "Place Has City",
+            "description": "`place` has more than the country"
+          },
           "ad_count": {
             "type": "integer",
             "title": "Ad Count"
@@ -1885,6 +1960,7 @@
         "required": [
           "title",
           "place",
+          "place_has_city",
           "ad_count",
           "more_ads",
           "notices",
@@ -1892,6 +1968,25 @@
         ],
         "title": "OfferGroupResponse",
         "description": "The new ads of one job that a company published for several places."
+      },
+      "OfferLinkResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "page_url"
+        ],
+        "title": "OfferLinkResponse",
+        "description": "The page of an offer at one source."
       },
       "OfferResponse": {
         "properties": {
@@ -1978,6 +2073,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Status Changed At"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "The closing date is before today in UTC"
           },
           "description": {
             "anyOf": [
@@ -2096,6 +2196,7 @@
           "posted_on",
           "added_at",
           "status_changed_at",
+          "closed",
           "description",
           "salary_min",
           "salary_max",
@@ -2273,12 +2374,25 @@
             "format": "date-time",
             "title": "Status Changed At"
           },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "The closing date is before today in UTC"
+          },
           "notices": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Notices"
+          },
+          "open_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open Countries",
+            "description": "The named countries and those of the named regions"
           },
           "group": {
             "anyOf": [
@@ -2305,7 +2419,9 @@
           "posted_on",
           "added_at",
           "status_changed_at",
+          "closed",
           "notices",
+          "open_countries",
           "group"
         ],
         "title": "OfferSummaryResponse",
@@ -2322,12 +2438,25 @@
             },
             "type": "array",
             "title": "Offers"
+          },
+          "work_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Country",
+            "description": "The country the profile works from"
           }
         },
         "type": "object",
         "required": [
           "counts",
-          "offers"
+          "offers",
+          "work_country"
         ],
         "title": "ProfileOffersResponse",
         "description": "The offers of a search profile, newest saved first, and their counts."

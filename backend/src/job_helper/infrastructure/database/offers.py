@@ -34,9 +34,11 @@ from job_helper.domain.offers.offer import (
     Offer,
     OfferSource,
     OfferStatus,
+    is_closed,
 )
 from job_helper.domain.profiles.rules import REGIONS
 from job_helper.domain.search.duplicates import JoinedOffer, comparison_key
+from job_helper.domain.search.location import covered_countries
 from job_helper.domain.workplace import WORKPLACES
 from job_helper.infrastructure.database.base import Base
 from job_helper.infrastructure.database.search_profiles import SearchProfileRow
@@ -57,9 +59,10 @@ _COUNTRIES_ARE_CODES = (
 # The columns of a link that hold what it says about the offer. All NULL while unknown.
 _LINK_DETAIL_COLUMNS = ("worldwide", "regions", "countries", "description", "closes_on")
 
-# The key of the lock that a batch of a search, the recheck and a mark of several offers take
-# before anything else. Each locks many offers, in orders that can differ, and without it
-# Postgres would cut one of two that wait for each other. Any fixed number works.
+# The key of the lock that a batch of a search, the recheck, a mark of several offers and a
+# mark for a profile take before anything else. Each can lock many offers, in orders that can
+# differ, and without it Postgres would cut one of two that wait for each other. Any fixed
+# number works.
 _MANY_OFFERS_LOCK = 7_301_001
 
 
@@ -282,6 +285,25 @@ class PostgresOfferBatchWriter:
             for row in self._session.scalars(statement).all()
         ]
 
+    def lock_offers(self, offer_ids: Sequence[UUID]) -> list[Offer]:
+        statement = (
+            select(OfferRow)
+            .where(OfferRow.id.in_(offer_ids))
+            .order_by(OfferRow.added_at, OfferRow.id)
+            .with_for_update(of=OfferRow)
+        )
+        return [
+            _to_offer(row, self._session.scalars(_sources_of(row.id)).all())
+            for row in self._session.scalars(statement).all()
+        ]
+
+    def set_status(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> None:
+        self._session.execute(
+            update(OfferRow)
+            .where(OfferRow.id == offer_id)
+            .values(status=status, status_changed_at=at)
+        )
+
     def load_company_ads(self, company: str, profile_id: UUID) -> list[SavedAd]:
         # Locked, so that a mark made meanwhile waits for what is decided with them.
         statement = (
@@ -370,7 +392,10 @@ class PostgresOfferStore:
             .order_by(OfferRow.added_at.desc(), OfferRow.id)
         )
         with transaction(self._engine) as session:
-            return [_to_summary(row, notices) for row, notices in session.execute(statement)]
+            return [
+                _to_summary(row, notices, today=today)
+                for row, notices in session.execute(statement)
+            ]
 
     def load(self, offer_id: UUID) -> Offer | None:
         with transaction(self._engine) as session:
@@ -378,6 +403,19 @@ class PostgresOfferStore:
             if row is None:
                 return None
             return _to_offer(row, session.scalars(_sources_of(offer_id)).all())
+
+    def load_many(self, offer_ids: Sequence[UUID]) -> list[Offer]:
+        statement = (
+            select(OfferSourceRow)
+            .where(OfferSourceRow.offer_id.in_(offer_ids))
+            .order_by(OfferSourceRow.source, OfferSourceRow.external_id)
+        )
+        with transaction(self._engine) as session:
+            sources: dict[UUID, list[OfferSourceRow]] = {}
+            for source in session.scalars(statement):
+                sources.setdefault(source.offer_id, []).append(source)
+            rows = session.scalars(select(OfferRow).where(OfferRow.id.in_(offer_ids)))
+            return [_to_offer(row, sources.get(row.id, [])) for row in rows]
 
     def mark(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> bool:
         """Set the status, and say if there is such an offer.
@@ -492,7 +530,7 @@ def _to_source(row: OfferSourceRow) -> OfferSource:
     return OfferSource(row.source, row.external_id, row.page_url, row.apply_url, details)
 
 
-def _to_summary(row: OfferRow, notices: list[str] | None) -> OfferSummary:
+def _to_summary(row: OfferRow, notices: list[str] | None, *, today: date) -> OfferSummary:
     return OfferSummary(
         id=row.id,
         title=row.title,
@@ -507,6 +545,8 @@ def _to_summary(row: OfferRow, notices: list[str] | None) -> OfferSummary:
         added_at=row.added_at.astimezone(UTC),
         status_changed_at=row.status_changed_at.astimezone(UTC),
         notices=tuple(notices or ()),
+        closed=is_closed(row.closes_on, today=today),
+        open_countries=tuple(sorted(covered_countries(row.regions, row.countries))),
     )
 
 

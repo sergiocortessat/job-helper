@@ -344,7 +344,7 @@ class SearchProfileStore(Protocol):
 
 
 class OfferBatchWriter(Protocol):
-    """The reads and writes of a search on the saved offers, inside one transaction.
+    """The reads and writes of a search or a mark on the saved offers, in one transaction.
 
     An offer that is read here stays locked until the transaction ends, so a mark of the
     person waits for it and is not lost.
@@ -392,6 +392,14 @@ class OfferBatchWriter(Protocol):
         """
         ...
 
+    def lock_offers(self, offer_ids: Sequence[UUID]) -> list[Offer]:
+        """Return the offers that exist among these ids."""
+        ...
+
+    def set_status(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> None:
+        """Set the status of an offer and its date."""
+        ...
+
 
 class OfferStore(Protocol):
     """Saved offers. Each call is one transaction."""
@@ -410,6 +418,10 @@ class OfferStore(Protocol):
 
     def load(self, offer_id: UUID) -> Offer | None:
         """Return the offer, or `None` if it does not exist."""
+        ...
+
+    def load_many(self, offer_ids: Sequence[UUID]) -> list[Offer]:
+        """Return the offers that exist among these ids."""
         ...
 
     def mark(self, offer_id: UUID, status: OfferStatus, *, at: datetime) -> bool:

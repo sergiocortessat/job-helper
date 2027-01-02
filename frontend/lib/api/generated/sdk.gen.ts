@@ -161,6 +161,9 @@ export const loadOfferOffersOfferIdGet = <ThrowOnError extends boolean = false>(
  * Set the status of an offer
  *
  * Change the status and return the offer. Marking the same status changes nothing.
+ *
+ * With `profile_id`, an offer asked back to `new` gets `saved` if that profile does not
+ * list it as new: read `status` in the answer.
  */
 export const markOfferOffersOfferIdMarkPost = <ThrowOnError extends boolean = false>(options: Options<MarkOfferOffersOfferIdMarkPostData, ThrowOnError>): RequestResult<MarkOfferOffersOfferIdMarkPostResponses, MarkOfferOffersOfferIdMarkPostErrors, ThrowOnError> => (options.client ?? client).post<MarkOfferOffersOfferIdMarkPostResponses, MarkOfferOffersOfferIdMarkPostErrors, ThrowOnError>({
     url: '/offers/{offer_id}/mark',

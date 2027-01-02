@@ -189,6 +189,12 @@ export type MarkOfferRequest = {
      * `dismissed` is your "Not for me"; `rejected` means the company said no
      */
     status: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'dismissed';
+    /**
+     * Profile Id
+     *
+     * With it, `new` becomes `saved` if this profile does not list the offer as new
+     */
+    profile_id?: string | null;
 };
 
 /**
@@ -207,6 +213,12 @@ export type MarkOffersRequest = {
      * `dismissed` changes only `new` offers; `new` only `dismissed` ones
      */
     status: 'dismissed' | 'new';
+    /**
+     * Profile Id
+     *
+     * With it, `new` becomes `saved` if this profile does not list the offer as new
+     */
+    profile_id?: string | null;
 };
 
 /**
@@ -219,6 +231,12 @@ export type MarkOffersResponse = {
      * Changed Ids
      */
     changed_ids: Array<string>;
+    /**
+     * Saved Ids
+     *
+     * The ones of `changed_ids` that were asked back to `new` and went to `saved`
+     */
+    saved_ids: Array<string>;
 };
 
 /**
@@ -372,15 +390,33 @@ export type OfferAdResponse = {
      */
     status_changed_at: string;
     /**
+     * Closed
+     *
+     * The closing date is before today in UTC
+     */
+    closed: boolean;
+    /**
      * Notices
      */
     notices: Array<string>;
     /**
+     * Open Countries
+     *
+     * The named countries and those of the named regions
+     */
+    open_countries: Array<string>;
+    /**
      * Place
      *
-     * As the title writes it
+     * As the title writes it, without what is not a place
      */
     place: string;
+    /**
+     * Links
+     *
+     * The best one for the profile first
+     */
+    links: Array<OfferLinkResponse>;
 };
 
 /**
@@ -438,6 +474,12 @@ export type OfferGroupResponse = {
      */
     place: string;
     /**
+     * Place Has City
+     *
+     * `place` has more than the country
+     */
+    place_has_city: boolean;
+    /**
      * Ad Count
      */
     ad_count: number;
@@ -457,6 +499,22 @@ export type OfferGroupResponse = {
      * The best one for the profile first
      */
     ads: Array<OfferAdResponse>;
+};
+
+/**
+ * OfferLinkResponse
+ *
+ * The page of an offer at one source.
+ */
+export type OfferLinkResponse = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Page Url
+     */
+    page_url: string;
 };
 
 /**
@@ -509,6 +567,12 @@ export type OfferResponse = {
      * Status Changed At
      */
     status_changed_at: string;
+    /**
+     * Closed
+     *
+     * The closing date is before today in UTC
+     */
+    closed: boolean;
     /**
      * Description
      */
@@ -640,9 +704,21 @@ export type OfferSummaryResponse = {
      */
     status_changed_at: string;
     /**
+     * Closed
+     *
+     * The closing date is before today in UTC
+     */
+    closed: boolean;
+    /**
      * Notices
      */
     notices: Array<string>;
+    /**
+     * Open Countries
+     *
+     * The named countries and those of the named regions
+     */
+    open_countries: Array<string>;
     /**
      * With it, the row is the first ad of the group
      */
@@ -660,6 +736,12 @@ export type ProfileOffersResponse = {
      * Offers
      */
     offers: Array<OfferSummaryResponse>;
+    /**
+     * Work Country
+     *
+     * The country the profile works from
+     */
+    work_country: string | null;
 };
 
 /**
@@ -1749,7 +1831,7 @@ export type MarkOfferOffersOfferIdMarkPostData = {
 
 export type MarkOfferOffersOfferIdMarkPostErrors = {
     /**
-     * `OFFER_NOT_FOUND`
+     * `OFFER_NOT_FOUND` or `SEARCH_PROFILE_NOT_FOUND`
      */
     404: ErrorResponse;
     /**
@@ -1781,6 +1863,10 @@ export type MarkOffersOffersMarkPostData = {
 };
 
 export type MarkOffersOffersMarkPostErrors = {
+    /**
+     * `SEARCH_PROFILE_NOT_FOUND`
+     */
+    404: ErrorResponse;
     /**
      * `INVALID_REQUEST`
      */

@@ -12,7 +12,7 @@ Installs both parts, with the versions pinned in `uv.lock` and `frontend/pnpm-lo
 
 Agents may run it.
 
-Building the web app downloads its two fonts from `fonts.googleapis.com` and `fonts.gstatic.com`, and so does the first `make dev`. Without network the build fails. `make test` builds the web app, so it needs network too.
+Building the web app downloads its three fonts from `fonts.googleapis.com` and `fonts.gstatic.com`, and so does the first `make dev`. Without network the build fails. `make test` builds the web app, so it needs network too.
 
 ## Servicios locales
 
@@ -108,7 +108,7 @@ From the root:
 
 The four have to pass before a change is good, and agents run them. Each one fails if either part fails. To check one part alone, add `-backend` or `-frontend`, as in `make test-frontend`. The boundaries are described in [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras).
 
-The backend tests use fake pages, and open no browser and no network: a real HTTP request fails the test. The API of the end-to-end tests uses job sources that give nothing. The end-to-end tests start their own API on port 8100 and their own web app on port 3101, so `make dev` can stay open. They stop with an error if one of those ports is busy. They empty `job_helper_e2e`, create fictional CVs in it and refuse any other database; `E2E_DATABASE_URL` changes its address, not its name.
+The backend tests use fake pages, and open no browser and no network: a real HTTP request fails the test. The API of the end-to-end tests asks no real job source: its sources give the fictional offers of `backend/tests/e2e_offers.py` to job titles that carry `e2e`, and it saves one fictional closed offer when it starts. The end-to-end tests start their own API on port 8100 and their own web app on port 3101, so `make dev` can stay open. They stop with an error if one of those ports is busy. They empty `job_helper_e2e`, create fictional CVs, profiles and offers in it and refuse any other database; `E2E_DATABASE_URL` changes its address, not its name.
 
 `pytest` needs Postgres running and the `job_helper_test` database. It empties that database and refuses any other. `TEST_DATABASE_URL` changes its address, not its name; `DATABASE_URL` is never read by the tests.
 

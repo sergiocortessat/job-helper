@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from job_helper.domain.offers.offer import Offer
+from job_helper.domain.offers.offer import Offer, is_closed
 from job_helper.domain.search.duplicates import JoinedOffer, comparison_key
 from job_helper.domain.search.run import SearchCounts
 
@@ -17,8 +17,7 @@ def is_listed(offer: Offer, passed: bool | None, *, today: date) -> bool:
     """
     if offer.status != "new":
         return True
-    closed = offer.closes_on is not None and offer.closes_on < today
-    return passed is True and not closed
+    return passed is True and not is_closed(offer.closes_on, today=today)
 
 
 @dataclass
