@@ -56,6 +56,10 @@ DATABASE_URL=postgresql://localhost/job_helper
 | `uv run python -m job_helper.main` | Starts the API at `http://127.0.0.1:8000`. Its documentation page is `/docs`. Stop it with Ctrl+C. |
 | `make dev`, from the root | Starts that same API and the web app, at `http://localhost:3100`. Ctrl+C stops both. If one of them ends, the other stops too and a message says which one failed. |
 
+Run only one copy of the API on the same database. When an API starts, even one that then fails because the port is busy, it marks the running search of the other one as interrupted. What was saved stays.
+
+Starting a search from `/docs` calls the real job sources ([how](USAGE.md#searches-in-the-api-v2)), so only the person does it.
+
 To make a backup, or to restore it into an empty database:
 
 ```bash
@@ -63,7 +67,7 @@ $(brew --prefix postgresql@17)/bin/pg_dump --format=custom --file=job_helper.dum
 $(brew --prefix postgresql@17)/bin/pg_restore --dbname=job_helper job_helper.dump
 ```
 
-The backup holds the whole database: the CV, the search profiles and the offers. Keep it out of the repository and delete it when it is no longer needed.
+The backup holds the whole database: the CV, the search profiles, the offers and the searches. Keep it out of the repository and delete it when it is no longer needed.
 
 The person runs these commands, because they use the real database. An agent that needs to try them uses a temporary database.
 
@@ -102,7 +106,7 @@ From the root:
 
 The four have to pass before a change is good, and agents run them. Each one fails if either part fails. To check one part alone, add `-backend` or `-frontend`, as in `make test-frontend`. The boundaries are described in [ARCHITECTURE.md](ARCHITECTURE.md#verificación-de-fronteras).
 
-The backend tests use fake pages, and open no browser and no network. The end-to-end tests start their own API on port 8100 and their own web app on port 3101, so `make dev` can stay open. They stop with an error if one of those ports is busy. They empty `job_helper_e2e`, create fictional CVs in it and refuse any other database; `E2E_DATABASE_URL` changes its address, not its name.
+The backend tests use fake pages, and open no browser and no network: a real HTTP request fails the test. The API of the end-to-end tests uses job sources that give nothing. The end-to-end tests start their own API on port 8100 and their own web app on port 3101, so `make dev` can stay open. They stop with an error if one of those ports is busy. They empty `job_helper_e2e`, create fictional CVs in it and refuse any other database; `E2E_DATABASE_URL` changes its address, not its name.
 
 `pytest` needs Postgres running and the `job_helper_test` database. It empties that database and refuses any other. `TEST_DATABASE_URL` changes its address, not its name; `DATABASE_URL` is never read by the tests.
 

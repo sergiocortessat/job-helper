@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listProfileOffersSearchProfilesProfileIdOffersGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadOfferOffersOfferIdGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, markOfferOffersOfferIdMarkPost, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost } from '../sdk.gen';
-import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostError, MarkOfferOffersOfferIdMarkPostResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse } from '../types.gen';
+import { checkHealthHealthGet, deleteResumeResumesResumeIdDelete, deleteSearchProfileSearchProfilesProfileIdDelete, listProfileOffersSearchProfilesProfileIdOffersGet, listResumesResumesGet, listSearchProfilesSearchProfilesGet, loadLastSearchSearchProfilesProfileIdSearchesLastGet, loadOfferOffersOfferIdGet, loadResumeResumesResumeIdGet, loadSearchProfileSearchProfilesProfileIdGet, loadSearchSearchesSearchIdGet, markOfferOffersOfferIdMarkPost, type Options, previewResumeImportResumesImportPreviewPost, reviseResumeResumesResumeIdRevisePost, reviseSearchProfileSearchProfilesProfileIdRevisePost, saveResumeResumesPost, saveSearchProfileSearchProfilesPost, startSearchSearchProfilesProfileIdSearchesPost } from '../sdk.gen';
+import type { CheckHealthHealthGetData, CheckHealthHealthGetError, CheckHealthHealthGetResponse, DeleteResumeResumesResumeIdDeleteData, DeleteResumeResumesResumeIdDeleteError, DeleteResumeResumesResumeIdDeleteResponse, DeleteSearchProfileSearchProfilesProfileIdDeleteData, DeleteSearchProfileSearchProfilesProfileIdDeleteError, DeleteSearchProfileSearchProfilesProfileIdDeleteResponse, ListProfileOffersSearchProfilesProfileIdOffersGetData, ListProfileOffersSearchProfilesProfileIdOffersGetError, ListProfileOffersSearchProfilesProfileIdOffersGetResponse, ListResumesResumesGetData, ListResumesResumesGetError, ListResumesResumesGetResponse, ListSearchProfilesSearchProfilesGetData, ListSearchProfilesSearchProfilesGetError, ListSearchProfilesSearchProfilesGetResponse, LoadLastSearchSearchProfilesProfileIdSearchesLastGetData, LoadLastSearchSearchProfilesProfileIdSearchesLastGetError, LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse, LoadOfferOffersOfferIdGetData, LoadOfferOffersOfferIdGetError, LoadOfferOffersOfferIdGetResponse, LoadResumeResumesResumeIdGetData, LoadResumeResumesResumeIdGetError, LoadResumeResumesResumeIdGetResponse, LoadSearchProfileSearchProfilesProfileIdGetData, LoadSearchProfileSearchProfilesProfileIdGetError, LoadSearchProfileSearchProfilesProfileIdGetResponse, LoadSearchSearchesSearchIdGetData, LoadSearchSearchesSearchIdGetError, LoadSearchSearchesSearchIdGetResponse, MarkOfferOffersOfferIdMarkPostData, MarkOfferOffersOfferIdMarkPostError, MarkOfferOffersOfferIdMarkPostResponse, PreviewResumeImportResumesImportPreviewPostData, PreviewResumeImportResumesImportPreviewPostError, PreviewResumeImportResumesImportPreviewPostResponse, ReviseResumeResumesResumeIdRevisePostData, ReviseResumeResumesResumeIdRevisePostError, ReviseResumeResumesResumeIdRevisePostResponse, ReviseSearchProfileSearchProfilesProfileIdRevisePostData, ReviseSearchProfileSearchProfilesProfileIdRevisePostError, ReviseSearchProfileSearchProfilesProfileIdRevisePostResponse, SaveResumeResumesPostData, SaveResumeResumesPostError, SaveResumeResumesPostResponse, SaveSearchProfileSearchProfilesPostData, SaveSearchProfileSearchProfilesPostError, SaveSearchProfileSearchProfilesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostData, StartSearchSearchProfilesProfileIdSearchesPostError, StartSearchSearchProfilesProfileIdSearchesPostResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -330,3 +330,62 @@ export const markOfferOffersOfferIdMarkPostMutation = (options?: Partial<Options
     };
     return mutationOptions;
 };
+
+/**
+ * Start a search
+ *
+ * Start a search of the profile and answer at once. It goes on in the background.
+ */
+export const startSearchSearchProfilesProfileIdSearchesPostMutation = (options?: Partial<Options<StartSearchSearchProfilesProfileIdSearchesPostData>>): UseMutationOptions<StartSearchSearchProfilesProfileIdSearchesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostError, Options<StartSearchSearchProfilesProfileIdSearchesPostData>> => {
+    const mutationOptions: UseMutationOptions<StartSearchSearchProfilesProfileIdSearchesPostResponse, StartSearchSearchProfilesProfileIdSearchesPostError, Options<StartSearchSearchProfilesProfileIdSearchesPostData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startSearchSearchProfilesProfileIdSearchesPost({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const loadSearchSearchesSearchIdGetQueryKey = (options: Options<LoadSearchSearchesSearchIdGetData>) => createQueryKey('loadSearchSearchesSearchIdGet', options);
+
+/**
+ * Read a search
+ *
+ * Return the search with its progress, counters and warnings.
+ */
+export const loadSearchSearchesSearchIdGetOptions = (options: Options<LoadSearchSearchesSearchIdGetData>) => queryOptions<LoadSearchSearchesSearchIdGetResponse, LoadSearchSearchesSearchIdGetError, LoadSearchSearchesSearchIdGetResponse, ReturnType<typeof loadSearchSearchesSearchIdGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await loadSearchSearchesSearchIdGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: loadSearchSearchesSearchIdGetQueryKey(options)
+});
+
+export const loadLastSearchSearchProfilesProfileIdSearchesLastGetQueryKey = (options: Options<LoadLastSearchSearchProfilesProfileIdSearchesLastGetData>) => createQueryKey('loadLastSearchSearchProfilesProfileIdSearchesLastGet', options);
+
+/**
+ * Read the last search of a search profile
+ *
+ * Return the search of the profile that started last.
+ */
+export const loadLastSearchSearchProfilesProfileIdSearchesLastGetOptions = (options: Options<LoadLastSearchSearchProfilesProfileIdSearchesLastGetData>) => queryOptions<LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse, LoadLastSearchSearchProfilesProfileIdSearchesLastGetError, LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse, ReturnType<typeof loadLastSearchSearchProfilesProfileIdSearchesLastGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await loadLastSearchSearchProfilesProfileIdSearchesLastGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: loadLastSearchSearchProfilesProfileIdSearchesLastGetQueryKey(options)
+});

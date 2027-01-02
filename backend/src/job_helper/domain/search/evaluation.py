@@ -1,8 +1,9 @@
 """Says whether one offer stays in the results of a search profile."""
 
 from datetime import date
+from uuid import UUID
 
-from job_helper.domain.offers.offer import FoundOffer, Offer
+from job_helper.domain.offers.offer import Evaluation, FoundOffer, Offer
 from job_helper.domain.offers.title_match import title_matches
 from job_helper.domain.profiles.search_profile import SearchProfile
 from job_helper.domain.search.filters import check_filters
@@ -28,3 +29,14 @@ def evaluate_offer(offer: FoundOffer | Offer, profile: SearchProfile, *, today: 
         notices.append("salary_not_stated")
     # Each notice once, in the same order.
     return Verdict(notices=tuple(dict.fromkeys(notices)))
+
+
+def build_evaluation(offer_id: UUID, profile_id: UUID, verdict: Verdict) -> Evaluation:
+    """The verdict of a saved offer, as it is kept."""
+    return Evaluation(
+        offer_id=offer_id,
+        profile_id=profile_id,
+        passed=verdict.passed,
+        excluded_rule=verdict.excluded_rule,
+        notices=verdict.notices,
+    )

@@ -333,3 +333,13 @@ def test_entry_with_a_bad_page_link_is_skipped_and_counted(url: str) -> None:
 
     assert sum(batch.skipped for batch in batches) == 1
     assert [offer.source.external_id for batch in batches for offer in batch.offers] == ["1001"]
+
+
+@pytest.mark.parametrize("areas", [EUROPE, WORLDWIDE])
+def test_jobicy_has_no_countries_to_count(areas: SearchAreas) -> None:
+    clock = FakeClock()
+    source = FakeSource(_empty, clock)
+    batches = _read(source, clock, areas=areas)
+
+    assert batches
+    assert {(batch.countries_done, batch.countries_total) for batch in batches} == {(0, 0)}

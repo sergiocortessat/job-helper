@@ -1,6 +1,7 @@
 """Catálogo de errores del proyecto, con categoría (`kind`) y código (`code`) estables."""
 
 import os
+from datetime import datetime
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -475,3 +476,38 @@ class OfferSourceUnavailableError(JobHelperError):
             f"The job source {source} could not be read: {reason}",
             [ErrorDetail(field="source", message=reason, value=source)],
         )
+
+
+class SearchAlreadyRunningError(JobHelperError):
+    """Only one search runs at a time."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "SEARCH_ALREADY_RUNNING"
+
+    def __init__(self) -> None:
+        super().__init__("A search is already running. Wait until it ends.")
+
+
+class SearchTooSoonError(JobHelperError):
+    """The profile was searched too short a time ago. `available_at` is in UTC."""
+
+    kind: ClassVar[str] = "CONFLICT"
+    code: ClassVar[str] = "SEARCH_TOO_SOON"
+
+    def __init__(self, available_at: datetime) -> None:
+        self.available_at = available_at
+        time = available_at.isoformat()
+        super().__init__(
+            f"This profile can be searched again from {time}.",
+            [ErrorDetail(field="available_at", message=time)],
+        )
+
+
+class SearchNotFoundError(JobHelperError):
+    """There is no such search."""
+
+    kind: ClassVar[str] = "NOT_FOUND"
+    code: ClassVar[str] = "SEARCH_NOT_FOUND"
+
+    def __init__(self) -> None:
+        super().__init__("There is no such search.")

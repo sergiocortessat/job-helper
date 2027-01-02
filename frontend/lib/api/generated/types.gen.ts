@@ -796,6 +796,44 @@ export type SearchAreasBody = {
 };
 
 /**
+ * SearchCountsResponse
+ *
+ * The offers of the search, each counted once.
+ */
+export type SearchCountsResponse = {
+    /**
+     * New
+     *
+     * Listed now, and not listed before the search found them
+     */
+    new: number;
+    /**
+     * Already Listed
+     *
+     * Listed now, and listed before too
+     */
+    already_listed: number;
+    /**
+     * Excluded By Title
+     *
+     * Not listed because of their title
+     */
+    excluded_by_title: number;
+    /**
+     * Excluded By Rules
+     *
+     * Not listed because of another rule, or because they are closed
+     */
+    excluded_by_rules: number;
+    /**
+     * Read
+     *
+     * The sum of the other four
+     */
+    read: number;
+};
+
+/**
  * SearchProfileResponse
  *
  * A saved search profile.
@@ -867,6 +905,93 @@ export type SearchProfileSummaryResponse = {
      * Resume Id
      */
     resume_id: string;
+};
+
+/**
+ * SearchResponse
+ *
+ * A search: its progress, counters and warnings.
+ */
+export type SearchResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+    /**
+     * Profile Version
+     */
+    profile_version: number;
+    /**
+     * Status
+     */
+    status: 'running' | 'completed' | 'interrupted' | 'failed';
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Sources
+     */
+    sources: Array<SearchSourceResponse>;
+    counts: SearchCountsResponse;
+    /**
+     * Warnings
+     */
+    warnings: Array<SearchWarningResponse>;
+};
+
+/**
+ * SearchSourceResponse
+ *
+ * How far the search got with one source.
+ */
+export type SearchSourceResponse = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * State
+     */
+    state: 'pending' | 'running' | 'done' | 'failed';
+    /**
+     * Countries Done
+     */
+    countries_done: number;
+    /**
+     * Countries Total
+     *
+     * 0 for a source that is not read country by country
+     */
+    countries_total: number;
+};
+
+/**
+ * SearchWarningResponse
+ *
+ * Something to know about one source. `count` is a number for the codes that have one.
+ */
+export type SearchWarningResponse = {
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Code
+     */
+    code: 'no_answer' | 'rate_limited' | 'bad_answer' | 'offers_left_unread' | 'unknown_places' | 'entries_skipped';
+    /**
+     * Count
+     */
+    count: number | null;
 };
 
 /**
@@ -1464,3 +1589,121 @@ export type MarkOfferOffersOfferIdMarkPostResponses = {
 };
 
 export type MarkOfferOffersOfferIdMarkPostResponse = MarkOfferOffersOfferIdMarkPostResponses[keyof MarkOfferOffersOfferIdMarkPostResponses];
+
+export type StartSearchSearchProfilesProfileIdSearchesPostData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/search-profiles/{profile_id}/searches';
+};
+
+export type StartSearchSearchProfilesProfileIdSearchesPostErrors = {
+    /**
+     * `SEARCH_PROFILE_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `SEARCH_ALREADY_RUNNING` or `SEARCH_TOO_SOON`
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type StartSearchSearchProfilesProfileIdSearchesPostError = StartSearchSearchProfilesProfileIdSearchesPostErrors[keyof StartSearchSearchProfilesProfileIdSearchesPostErrors];
+
+export type StartSearchSearchProfilesProfileIdSearchesPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: SearchResponse;
+};
+
+export type StartSearchSearchProfilesProfileIdSearchesPostResponse = StartSearchSearchProfilesProfileIdSearchesPostResponses[keyof StartSearchSearchProfilesProfileIdSearchesPostResponses];
+
+export type LoadSearchSearchesSearchIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Search Id
+         */
+        search_id: string;
+    };
+    query?: never;
+    url: '/searches/{search_id}';
+};
+
+export type LoadSearchSearchesSearchIdGetErrors = {
+    /**
+     * `SEARCH_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type LoadSearchSearchesSearchIdGetError = LoadSearchSearchesSearchIdGetErrors[keyof LoadSearchSearchesSearchIdGetErrors];
+
+export type LoadSearchSearchesSearchIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResponse;
+};
+
+export type LoadSearchSearchesSearchIdGetResponse = LoadSearchSearchesSearchIdGetResponses[keyof LoadSearchSearchesSearchIdGetResponses];
+
+export type LoadLastSearchSearchProfilesProfileIdSearchesLastGetData = {
+    body?: never;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/search-profiles/{profile_id}/searches/last';
+};
+
+export type LoadLastSearchSearchProfilesProfileIdSearchesLastGetErrors = {
+    /**
+     * `SEARCH_PROFILE_NOT_FOUND` or `SEARCH_NOT_FOUND`
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_REQUEST`
+     */
+    422: ErrorResponse;
+    /**
+     * `DATABASE_UNAVAILABLE`
+     */
+    503: ErrorResponse;
+};
+
+export type LoadLastSearchSearchProfilesProfileIdSearchesLastGetError = LoadLastSearchSearchProfilesProfileIdSearchesLastGetErrors[keyof LoadLastSearchSearchProfilesProfileIdSearchesLastGetErrors];
+
+export type LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResponse;
+};
+
+export type LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponse = LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponses[keyof LoadLastSearchSearchProfilesProfileIdSearchesLastGetResponses];

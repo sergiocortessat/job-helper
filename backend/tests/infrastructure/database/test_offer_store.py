@@ -135,7 +135,7 @@ def test_a_new_offer_is_listed_only_for_a_profile_it_passed(store):
     )
     store.add_evaluation(make_evaluation(only_other.id, other.id))
 
-    listed = store.list_for_profile(profile.id)
+    listed = store.list_for_profile(profile.id, today=NOW.date())
 
     assert [item.id for item in listed] == [passed.id]
     assert listed[0].notices == ("Remote only",)
@@ -151,7 +151,7 @@ def test_an_offer_that_is_not_new_is_listed_whatever_the_profile_decided(store):
     unscored = make_offer(status="dismissed", status_changed_at=NOW)
     store.add(unscored)
 
-    listed = {item.id: item for item in store.list_for_profile(profile.id)}
+    listed = {item.id: item for item in store.list_for_profile(profile.id, today=NOW.date())}
 
     assert set(listed) == {applied.id, unscored.id}
     assert listed[applied.id].notices == ()
@@ -167,7 +167,10 @@ def test_the_list_is_newest_saved_first(store):
     store.add_evaluation(make_evaluation(older.id, profile.id))
     store.add_evaluation(make_evaluation(newer.id, profile.id))
 
-    assert [item.id for item in store.list_for_profile(profile.id)] == [newer.id, older.id]
+    assert [item.id for item in store.list_for_profile(profile.id, today=NOW.date())] == [
+        newer.id,
+        older.id,
+    ]
 
 
 def test_marking_changes_the_status_and_its_date(store):
@@ -214,6 +217,32 @@ def test_deleting_a_profile_removes_its_evaluations_and_keeps_the_offer(store):
         connection.execute(text("DELETE FROM search_profiles WHERE id = :id"), {"id": profile.id})
 
     assert store.load(offer.id) == offer
-    assert [item.id for item in store.list_for_profile(other.id)] == [offer.id]
+    assert [item.id for item in store.list_for_profile(other.id, today=NOW.date())] == [offer.id]
     assert count_rows(store._engine, "evaluations") == 1
     assert count_rows(store._engine, "offer_sources") == 1
+
+
+def test_a_new_offer_closed_yesterday_leaves_the_list_and_the_day_itself_does_not(store):
+    profile = add_profile(store._engine, "Backend")
+    closes_today = make_offer(title="Closes today", closes_on=NOW.date(), added_at=NOW)
+    closed_yesterday = make_offer(
+        title="Closed yesterday", closes_on=date(2026, 12, 31), added_at=NOW
+    )
+    without_date = make_offer(title="No date", closes_on=None, added_at=NOW)
+    marked = make_offer(
+        title="Marked",
+        status="dismissed",
+        status_changed_at=NOW,
+        closes_on=date(2026, 12, 31),
+        added_at=NOW,
+    )
+    for offer in (closes_today, closed_yesterday, without_date, marked):
+        store.add(offer)
+        store.add_evaluation(make_evaluation(offer.id, profile.id))
+
+    on_the_day = {item.id for item in store.list_for_profile(profile.id, today=NOW.date())}
+    the_day_after = {item.id for item in store.list_for_profile(profile.id, today=date(2027, 1, 2))}
+
+    assert on_the_day == {closes_today.id, without_date.id, marked.id}
+    assert the_day_after == {without_date.id, marked.id}
+    assert store.load(closed_yesterday.id).status == "new"

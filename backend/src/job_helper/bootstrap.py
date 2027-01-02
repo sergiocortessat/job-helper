@@ -4,7 +4,7 @@ import os
 import random
 import time
 import warnings
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -34,6 +34,7 @@ from job_helper.application.offer_results import (
 from job_helper.application.offers import list_profile_offers as list_profile_offers_use_case
 from job_helper.application.offers import load_offer as load_offer_use_case
 from job_helper.application.offers import mark_offer as mark_saved_offer_use_case
+from job_helper.application.ports import OfferFetcher, SearchRunner
 from job_helper.application.profiles import delete_search_profile as delete_profile_use_case
 from job_helper.application.profiles import list_search_profiles as list_profiles_use_case
 from job_helper.application.profiles import load_search_profile as load_profile_use_case
@@ -45,6 +46,9 @@ from job_helper.application.resumes import load_resume as load_resume_use_case
 from job_helper.application.resumes import preview_resume_import as preview_import_use_case
 from job_helper.application.resumes import revise_resume as revise_resume_use_case
 from job_helper.application.resumes import save_resume as save_resume_use_case
+from job_helper.application.search import load_last_search as load_last_search_use_case
+from job_helper.application.search import load_search as load_search_use_case
+from job_helper.application.search import start_search as start_search_use_case
 from job_helper.application.tailor_result import TailorResult
 from job_helper.domain.models import OfferState
 from job_helper.infrastructure import ollama_provider
@@ -60,6 +64,7 @@ from job_helper.infrastructure.database.connection import PostgresProbe, create_
 from job_helper.infrastructure.database.offers import PostgresOfferStore
 from job_helper.infrastructure.database.resumes import PostgresResumeStore
 from job_helper.infrastructure.database.search_profiles import PostgresSearchProfileStore
+from job_helper.infrastructure.database.search_runs import PostgresSearchRunStore
 from job_helper.infrastructure.linkedin.pacing import HumanPacer
 from job_helper.infrastructure.linkedin.session import connect
 from job_helper.infrastructure.linkedin.source import LinkedInJobSource
@@ -72,14 +77,18 @@ from job_helper.infrastructure.offer_state_store import (
 from job_helper.infrastructure.ollama_provider import OllamaProvider
 from job_helper.infrastructure.provider_registry import create_provider
 from job_helper.infrastructure.run_files import FileRunBlock, JsonlRunLog, RunBlockInfo
+from job_helper.infrastructure.search_thread import SearchThread
 from job_helper.infrastructure.semantic_memory import EMBEDDING_MODEL, Mem0SemanticMemory
 from job_helper.infrastructure.shortlist_files import MarkdownShortlistWriter
+from job_helper.infrastructure.sources.himalayas import HimalayasFetcher
+from job_helper.infrastructure.sources.jobicy import JobicyFetcher
 from job_helper.infrastructure.tailored_files import FileTailoredDocuments
 from job_helper.presentation.api.services import (
     ApiServices,
     OfferServices,
     ProfileServices,
     ResumeServices,
+    SearchServices,
 )
 from job_helper.shared.errors import (
     ConfigNotFoundError,
@@ -140,15 +149,36 @@ def load_database_url(root: Path) -> str:
     return database_url
 
 
-def create_api_services(database_url: str) -> ApiServices:
-    """Connect the use cases of the API with Postgres."""
+def create_offer_fetchers() -> dict[str, OfferFetcher]:
+    """The real job sources, by name. Creating them sends no request."""
+    return {"jobicy": JobicyFetcher(), "himalayas": HimalayasFetcher()}
+
+
+def create_api_services(
+    database_url: str,
+    *,
+    fetchers: Mapping[str, OfferFetcher] | None = None,
+    search_runner: SearchRunner | None = None,
+) -> ApiServices:
+    """Connect the use cases of the API with Postgres.
+
+    Without `fetchers`, searches ask the real sources: tests give their own.
+    """
     engine = create_database_engine(database_url)
     profiles = PostgresSearchProfileStore(engine)
+    offers = PostgresOfferStore(engine)
     return ApiServices(
         check_health=partial(check_health_use_case.check_health, PostgresProbe(engine)),
         resumes=_create_resume_services(PostgresResumeStore(engine)),
         profiles=_create_profile_services(profiles),
-        offers=_create_offer_services(PostgresOfferStore(engine), profiles),
+        offers=_create_offer_services(offers, profiles),
+        searches=_create_search_services(
+            PostgresSearchRunStore(engine),
+            profiles,
+            offers,
+            fetchers=fetchers if fetchers is not None else create_offer_fetchers(),
+            runner=search_runner if search_runner is not None else SearchThread(),
+        ),
     )
 
 
@@ -179,9 +209,38 @@ def _create_offer_services(
     store: PostgresOfferStore, profiles: PostgresSearchProfileStore
 ) -> OfferServices:
     return OfferServices(
-        list=partial(list_profile_offers_use_case.list_profile_offers, profiles, store),
+        list=partial(list_profile_offers_use_case.list_profile_offers, profiles, store, now=_now),
         load=partial(load_offer_use_case.load_offer, store),
         mark=partial(mark_saved_offer_use_case.mark_offer, store, now=_now),
+    )
+
+
+def _create_search_services(
+    runs: PostgresSearchRunStore,
+    profiles: PostgresSearchProfileStore,
+    offers: PostgresOfferStore,
+    *,
+    fetchers: Mapping[str, OfferFetcher],
+    runner: SearchRunner,
+) -> SearchServices:
+    def interrupt_unfinished() -> None:
+        runs.interrupt_running(_now())
+
+    return SearchServices(
+        start=partial(
+            start_search_use_case.start_search,
+            profiles,
+            runs,
+            offers,
+            fetchers,
+            runner,
+            new_id=uuid4,
+            now=_now,
+        ),
+        load=partial(load_search_use_case.load_search, runs),
+        load_last=partial(load_last_search_use_case.load_last_search, profiles, runs),
+        interrupt_unfinished=interrupt_unfinished,
+        close=runner.close,
     )
 
 

@@ -45,7 +45,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | --- | --- |
 | `main.py` | Builds the API and serves it on `127.0.0.1:8000`. With `--write-openapi` it writes the contract file instead. Outside the layers, like `cli.py`. |
 | `openapi.json` | The contract of the API. Only that command writes it, and `tests/test_openapi_file.py` fails when it differs from the application. |
-| `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. The checks run in this order: host name, origin, CORS. |
+| `presentation/api/app.py` | `create_app` connects the routes, the error responses and the checks on who is calling. The checks run in this order: host name, origin, CORS. When the API starts, it marks as `interrupted` the searches left `running`; when it closes, it asks the running one to stop. |
 | `presentation/api/services.py` | `ApiServices`: the use cases a route can call. `bootstrap.create_api_services` fills it. |
 | `presentation/api/routes/`, `presentation/api/schemas/` | One file per topic: the routes, and the shapes of requests and responses. `schemas/text.py` has the free text type that the CV and the search profiles share. |
 | `presentation/api/error_responses.py` | Turns each error into a status and a body with a stable code. |
@@ -55,20 +55,25 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `domain/resumes/` | `Resume`, and the rules about the items of a CV and their ids. The content is the `MasterCv` of `domain/documents/`. |
 | `application/profiles/` | Use cases of the search profiles: save, list, load, revise and delete. `profile_content.py` has the shapes they receive and return, and the codes the API accepts. |
 | `domain/profiles/` | `SearchProfile`, and the rules about what it may hold (`rules.py`). |
-| `application/offers/` | Use cases of the saved offers: list those of a search profile, load one and mark its status. `offer_content.py` has the shapes they return. |
+| `application/offers/` | Use cases of the saved offers: list those of a search profile, load one and mark its status. `offer_content.py` has the shapes they return. The list leaves out a `new` offer whose closing date is before today (UTC). |
 | `domain/offers/` | `Offer`, `OfferSource`, `Evaluation` and `FoundOffer` (an offer as a source gives it, not saved yet), and the codes of the statuses and salary periods. `title_match.py` has `title_matches`: whether a title has all the words of a job title or synonym. |
 | `domain/regions.py` | The countries of each region a search profile can choose. The file names its source and the differences. |
 | `domain/place_names.py` | The names of countries and regions in English and Spanish. |
-| `domain/search/` | The [rules without AI](ROADMAP.md#rules-without-ai). `evaluation.py` has `evaluate_offer` (one offer against one profile), `filters.py` the filters, `location.py` the location rule, `location_phrases.py` the reading of the text, `duplicates.py` the finding and joining of duplicates, and `verdict.py` the codes and the result. Nothing runs them yet. |
+| `domain/search/` | The [rules without AI](ROADMAP.md#rules-without-ai). `evaluation.py` has `evaluate_offer` (one offer against one profile), `filters.py` the filters, `location.py` the location rule, `location_phrases.py` the reading of the text, `duplicates.py` the finding and joining of duplicates, and `verdict.py` the codes and the result. |
+| `domain/search/run.py`, `repeat.py`, `tally.py`, `country_order.py` | `SearchRun` and the progress of each source; whether a profile can be searched again and with which sources; the counters of one search, kept in memory while it runs; and the order in which the countries are asked. |
+| `application/search/` | `start_search`, `run_search`, `save_found_offers`, `recheck_offers`, `load_search` and `load_last_search`. `search_content.py` has the shape they return. |
 | `application/offers/offer_batch.py` | `OfferBatch`: the offers of one answer of a source, the entries skipped, the unknown places and whether offers were left unread. |
-| `application/ports.py` | All the ports. `OfferFetcher` is the one of a job source: `fetch` receives the job titles and search areas and yields batches. |
+| `application/ports.py` | All the ports. `OfferFetcher` is the one of a job source: `fetch` receives the job titles and search areas and yields batches. `SearchRunStore` saves searches. `SearchRunner` runs one in the background: `launch_search` starts it (a test of the project rejects `.launch(` in the source) and `close` asks it to stop. `OfferStore.open_batch` gives an `OfferBatchWriter`, the reads and writes of a search in one transaction. |
 | `infrastructure/database/connection.py` | Creates the SQLAlchemy engine and implements `DatabaseProbe`. |
 | `infrastructure/database/base.py` | Base class of the tables, with predictable constraint names. |
 | `infrastructure/database/transaction.py` | One transaction, with its failures translated to the error catalogue. |
 | `infrastructure/database/resumes.py` | Table `resumes` and `PostgresResumeStore`, which implements `ResumeStore`. |
 | `infrastructure/database/search_profiles.py` | Table `search_profiles` and `PostgresSearchProfileStore`, which implements `SearchProfileStore`. |
-| `infrastructure/database/offers.py` | Tables `offers`, `offer_sources` and `evaluations`, and `PostgresOfferStore`, which implements `OfferStore`. Its methods that add an offer or an evaluation are not in the port: only tests call them. |
-| `infrastructure/sources/himalayas.py`, `jobicy.py` | `HimalayasFetcher` and `JobicyFetcher`, which implement `OfferFetcher`. |
+| `infrastructure/database/offers.py` | Tables `offers`, `offer_sources` and `evaluations`, and `PostgresOfferStore`, which implements `OfferStore`, with `PostgresOfferBatchWriter` for `open_batch`. `offers.duplicate_key` is an index to find the saved copy of an offer. Its methods that add an offer or an evaluation are not in the port: only tests call them. |
+| `infrastructure/sources/himalayas.py`, `jobicy.py` | `HimalayasFetcher` and `JobicyFetcher`, which implement `OfferFetcher`. Himalayas asks every term for one country before the next, and its batches say how many countries are done. |
+| `infrastructure/database/search_runs.py` | Table `search_runs` and `PostgresSearchRunStore`, which implements `SearchRunStore`. A unique partial index allows only one `running` row. |
+| `infrastructure/search_thread.py` | `SearchThread`, which implements `SearchRunner` with one daemon thread. Closing waits for it at most 2 seconds. |
+| `presentation/api/routes/searches.py`, `schemas/searches.py` | Start a search, read one and read the last one of a profile. |
 | `infrastructure/sources/common.py` | What both sources share: the search terms, and batches with no offer or unknown place twice and no closed offer. |
 | `infrastructure/sources/http.py` | `SourceClient`: requests one at a time, their pace and limits, the second try and the wait. |
 | `infrastructure/sources/html_text.py` | Turns the HTML of a description into plain text. |
@@ -76,7 +81,11 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 | `infrastructure/sources/offer_fields.py` | Reads the fields of an offer and leaves out what cannot be kept. |
 | `migrations/` | Alembic migrations. `env.py` reads `DATABASE_URL`; a test checks that they match the tables in the code. |
 
-**Job sources.** `fetch` yields one batch per answer, so the caller can count offers while it runs and keeps them when it fails. Nothing creates a source yet: `bootstrap.py` does not wire them.
+**Job sources.** `fetch` yields one batch per answer, so the caller can count offers while it runs and keeps them when it fails. `create_offer_fetchers` in `bootstrap.py` creates both, which sends no request; tests and the end-to-end API pass their own.
+
+**A search.** `start_search` saves it and hands `run_search` to the runner. The thread first checks again the `new` offers of the profile, then reads one source after the other. Each answer is saved in one transaction (`save_found_offers`), and then the progress. It checks between two requests whether it has to stop. It raises nothing: an unexpected error ends it as `failed`.
+
+**A mark during a search.** The transaction of an answer locks each saved offer it reads, so a mark of the person waits for it. `save_joined` never writes the status, its date or the date the offer was added. The same transaction locks the profile against deletion, not against edits.
 
 **Ids of a CV.** The tailoring step picks sections, projects, roles and bullets by id, so an id always means the same item:
 
@@ -88,7 +97,7 @@ Fuera de las capas: `scripts/` (arranque de Chrome), `templates/` (plantillas de
 
 The `revise` of a search profile works the same way. The foreign key of the table checks that the CV of a profile exists.
 
-**Deletion.** `delete` removes the whole CV or search profile for good. Like `revise`, it receives the version the person saw, and the `DELETE` compares it again, so an item edited at the same time stays. The same foreign key holds the rule that a CV used by a profile stays: Postgres refuses the delete and `PostgresResumeStore` raises `ResumeInUseError`, so a profile saved at the same moment is not left without its CV. Deleting a search profile also deletes its evaluations, and keeps the offers and their sources. The API answers 204, and CORS and the origin guard let the web app send `DELETE`.
+**Deletion.** `delete` removes the whole CV or search profile for good. Like `revise`, it receives the version the person saw, and the `DELETE` compares it again, so an item edited at the same time stays. The same foreign key holds the rule that a CV used by a profile stays: Postgres refuses the delete and `PostgresResumeStore` raises `ResumeInUseError`, so a profile saved at the same moment is not left without its CV. Deleting a search profile also deletes its evaluations and searches, also a running one, and keeps the offers and their sources. The API answers 204, and CORS and the origin guard let the web app send `DELETE`.
 
 ### Adaptador de LinkedIn
 
@@ -166,6 +175,7 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 - Verbs of the saved offers (v2): `list`, `load` and `mark`.
 - Job sources (v2): `fetch` reads offers from a source, and `title_matches` compares a title with the job titles.
 - Rules of a search (v2): `evaluate` an offer against a profile, `check` one group of rules, and `join` the copies of an offer.
+- Searches (v2): `start`, `run`, `load` and `interrupt` a search, and `recheck` the saved new offers.
 
 ## Errores de dominio
 
@@ -199,11 +209,14 @@ Verbos del negocio con los que se nombran casos de uso y métodos (R-EST-09). Si
 | `ResumeChangedError` | `CONFLICT` | `RESUME_CHANGED` | `revise_resume` when the edit started from an old version, and `delete_resume` when the version is old. |
 | `ResumeInUseError` | `CONFLICT` | `RESUME_IN_USE` | `PostgresResumeStore` when the foreign key of `search_profiles` refuses to delete a CV. With an old version, `RESUME_CHANGED` comes first. It carries no names. |
 | `InvalidSearchProfileError` | `VALIDATION` | `INVALID_SEARCH_PROFILE` | The rules of `domain/profiles/rules.py`, and `PostgresSearchProfileStore` when the CV does not exist. Each detail names its field, never its value. |
-| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile`, `revise_search_profile`, `delete_search_profile` and `list_profile_offers`. |
+| `SearchProfileNotFoundError` | `NOT_FOUND` | `SEARCH_PROFILE_NOT_FOUND` | `load_search_profile`, `revise_search_profile`, `delete_search_profile`, `list_profile_offers`, `start_search`, `load_last_search` and `PostgresSearchRunStore.add`. |
 | `SearchProfileNameTakenError` | `CONFLICT` | `SEARCH_PROFILE_NAME_TAKEN` | `PostgresSearchProfileStore` when another profile has that name, whatever the capitals. |
 | `SearchProfileChangedError` | `CONFLICT` | `SEARCH_PROFILE_CHANGED` | `revise_search_profile` when the edit started from an old version, and `delete_search_profile` when the version is old. |
 | `OfferNotFoundError` | `NOT_FOUND` | `OFFER_NOT_FOUND` | `load_offer` and `mark_offer`. |
-| `OfferSourceUnavailableError` | `UNAVAILABLE` | `OFFER_SOURCE_UNAVAILABLE` | The sources in `infrastructure/sources/`, with the reason `no_answer`, `rate_limited` or `bad_answer`. It stops that source only and names no search term, address or answer. No use case or route catches it yet. |
+| `OfferSourceUnavailableError` | `UNAVAILABLE` | `OFFER_SOURCE_UNAVAILABLE` | The sources in `infrastructure/sources/`, with the reason `no_answer`, `rate_limited` or `bad_answer`. It stops that source only and names no search term, address or answer. `run_search` catches it and keeps the reason as a warning of the search, so the API does not answer it. |
+| `SearchAlreadyRunningError` | `CONFLICT` | `SEARCH_ALREADY_RUNNING` | `SearchThread` while its thread is alive, and `PostgresSearchRunStore` when the database already has a `running` search. |
+| `SearchTooSoonError` | `CONFLICT` | `SEARCH_TOO_SOON` | `domain/search/repeat.py`, less than an hour after a complete search of the same profile version. The detail `available_at` has the time in UTC. |
+| `SearchNotFoundError` | `NOT_FOUND` | `SEARCH_NOT_FOUND` | `load_search` and `load_last_search`. |
 
 The API answers every error with `{"error": {"code", "message", "details"}}`, except an unknown host name, which gets a plain 400. The status comes from `kind`: `VALIDATION` is 422, `NOT_FOUND` is 404, `CONFLICT` is 409, `UNAVAILABLE` is 503 and the rest is 500. It adds codes that are not in the catalogue, because they belong to HTTP: `INVALID_REQUEST`, `ORIGIN_NOT_ALLOWED`, `INTERNAL_ERROR` and the standard names, such as `NOT_FOUND`. No response repeats the data that was sent. The web app can read every error answered to its own address, `INTERNAL_ERROR` included.
 
@@ -254,9 +267,10 @@ R-EST-02 no aplica: sin módulos (ver R-EST-07 en «Excepciones y decisiones»).
 | 2026-12-09 | R-ERR-17 | No hay una fábrica única de errores: cada error es una clase de `shared/errors.py` con su `kind` y su `code`. | Con quince errores, una fábrica añade indirección sin ganancia de lectura. |
 | 2026-12-09 | R-ERR-02 | Los `code` son identificadores como `INVALID_CRITERIA`, no `etiqueta.razón`. | Cada clase de error ya identifica su etiqueta; el código plano es estable y suficiente para un proyecto de una persona. |
 | 2026-12-29 | R-EST-07 | The v2 code uses a folder per topic inside each layer (`domain/resumes/`, `application/resumes/`). | Decided in [ROADMAP.md](ROADMAP.md#backend-layers). |
-| 2026-12-29 | R-APL-05 | Each call to a store is its own transaction, opened in infrastructure. | Every use case writes once. `revise` compares the version inside that write, so reading before does not need the same transaction. |
+| 2026-12-29 | R-APL-05 | Each call to a store is its own transaction, opened in infrastructure. A search is the exception: `recheck_offers` and `save_found_offers` open one with `OfferStore.open_batch`. | `start_search` and `run_search` write several times, and each of those writes stands on its own. The other use cases write once. `revise` compares the version inside that write, so reading before does not need the same transaction. |
 | 2026-12-29 | R-ERR-03 | `DatabaseRejectedDataError` and `DatabaseNotConfiguredError` do not keep their cause. | Postgres writes the rejected row in its message, and an address can hold a password: the cause would take them to the log. |
 | 2027-01-01 | R-ERR-03 | `OfferSourceUnavailableError` does not keep its cause. | The errors of `httpx` and of JSON hold the address, which has the search terms, or the answer. |
+| 2027-01-01 | R-ERR-03 | An unexpected error in a search is logged by its type only, without its message, cause or trace. | The text of an error can repeat a title or a search term. |
 
 ## Frontend
 

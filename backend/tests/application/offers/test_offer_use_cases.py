@@ -50,7 +50,7 @@ class FakeOffers:
     offers: dict = field(default_factory=dict)
     marks: list = field(default_factory=list)
 
-    def list_for_profile(self, profile_id):
+    def list_for_profile(self, profile_id, *, today):
         return list(self.listed)
 
     def load(self, offer_id):
@@ -76,7 +76,7 @@ def _with_status(offer, status, at):
 def test_a_profile_without_offers_lists_nothing_and_counts_zero():
     profiles = FakeProfiles({PROFILE})
 
-    listed = list_profile_offers(profiles, FakeOffers(), profile_id=PROFILE)
+    listed = list_profile_offers(profiles, FakeOffers(), profile_id=PROFILE, now=lambda: NOW)
 
     assert listed.offers == ()
     assert listed.counts.__dict__ == dict.fromkeys(OFFER_STATUSES, 0)
@@ -85,7 +85,7 @@ def test_a_profile_without_offers_lists_nothing_and_counts_zero():
 def test_the_counts_match_the_listed_offers_in_every_status():
     listed = [summary(status) for status in OFFER_STATUSES] + [summary("new")]
     result = list_profile_offers(
-        FakeProfiles({PROFILE}), FakeOffers(listed=listed), profile_id=PROFILE
+        FakeProfiles({PROFILE}), FakeOffers(listed=listed), profile_id=PROFILE, now=lambda: NOW
     )
 
     assert len(result.offers) == len(listed)
@@ -96,7 +96,7 @@ def test_the_counts_match_the_listed_offers_in_every_status():
 
 def test_an_unknown_profile_is_not_found():
     with pytest.raises(SearchProfileNotFoundError) as caught:
-        list_profile_offers(FakeProfiles(), FakeOffers(), profile_id=PROFILE)
+        list_profile_offers(FakeProfiles(), FakeOffers(), profile_id=PROFILE, now=lambda: NOW)
 
     assert caught.value.code == "SEARCH_PROFILE_NOT_FOUND"
 
